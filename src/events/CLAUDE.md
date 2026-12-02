@@ -1,34 +1,38 @@
-# src/events/ – event bus, ShakeDirector, shake event pool
+# src/events/ – įvykių magistralė, ShakeDirector, CurseDirector, purtymo įvykiai
 
-Typed `mitt` bus (`bus.ts`), ordered cancellable `HookBus` (`hooks.ts`), the `ShakeDirector`
-and general shake events (`general/`). Design: `docs/PLAN.md` §3.5 and §3.14.
+Tipizuota `mitt` magistralė (`bus.ts`), tvarkinga atšaukiama `HookBus` (`hooks.ts`),
+`ShakeDirector`, `CurseDirector` ir bendri purtymo įvykiai (`general/`). Projektas:
+`docs/PLAN.md` §3.5 ir §3.14. (Aplankas dar tuščias – planas 12-03 ir 12-07.)
 
-## Contract
+## Sutartis
 
-- The `Events` and `Hooks` type maps in `bus.ts` define every event name. Add new events there
-  with a typed payload; never emit untyped strings.
-- `ShakeDirector.request(source, strength)` → hook `shake:before` (cancel/scale) → cooldown
-  (`shake.cooldown` stat) → `GlobeShaker.kick` + control lock → at peak pick one `ShakeEventDef`
-  (filter `condition`, `minGlobe`, `cooldownShakes`; weighted pick with `rng.fork('shake')`) →
-  `apply` → `shake:peak` → on settle run cleanups → `shake:settled`.
-- `registerEvent` / `registerTrigger` return disposers; rules call them through `RuleContext`.
-- `force(eventId)` exists for the debug panel and tests.
+- `Events` ir `Hooks` tipų žemėlapiai `bus.ts` apibrėžia visus įvykių pavadinimus. Naują įvykį
+  pridėk ten su tipizuotu turiniu; niekada neskleisk netipizuotų eilučių.
+- `ShakeDirector.request(source, strength)` → kabliukas `shake:before` (atšaukti / keisti) →
+  pertrauka (`shake.cooldown` stat'as) → `GlobeShaker.kick` + valdymo užraktas → viršūnėje
+  `CurseDirector.unlockNext(1–2)` ir vienas `ShakeEventDef` (filtrai `condition`, `minGlobe`,
+  `cooldownShakes`; svorinis pasirinkimas su `rng.fork('shake')`) → `apply` → `shake:peak` →
+  nurimus – valymas → `shake:settled`.
+- `CurseDirector` atrakina prakeiksmus dienų tvarka, laikosi aktyvių ribos gaubliui ir `conflicts`.
+- `registerEvent` / `registerTrigger` grąžina atšaukimo funkcijas; taisyklės juos kviečia per
+  `RuleContext`.
+- `force(eventId)` – derinimo skydeliui ir testams.
 
-## Invariants
+## Invariantai
 
-- Sim events are queued during a tick and flushed at its end, in emit order. Handlers never run
-  in the middle of a system.
-- At most one shake at a time; requests during a shake are dropped or merged, never queued
-  forever.
-- Event selection is deterministic for a given globe seed and shake history.
-- Shake events never move terrain colliders. Grid changes go through the grid API and trigger
-  re-validation of reachability.
-- Every cleanup returned by `apply` runs on settle or on rule teardown, whichever comes first.
+- Simuliacijos įvykiai kaupiami žingsnio metu ir išsiunčiami jo gale, ta pačia tvarka. Apdorotojai
+  niekada nevykdomi sistemos viduryje.
+- Vienu metu – tik vienas purtymas; prašymai purtymo metu atmetami arba sujungiami, niekada
+  nekaupiami be galo.
+- Įvykio pasirinkimas deterministinis pagal gaublio sėklą ir purtymų istoriją.
+- Purtymo įvykiai niekada nejudina reljefo kolaiderių. Tinklelio pakeitimai – tik per tinklelio
+  API su pakartotine pasiekiamumo patikra.
+- Kiekvienas `apply` grąžintas valymas įvykdomas nurimus arba išjungiant taisyklę (kas anksčiau).
 
-## Pitfalls
+## Spąstai
 
-- Emitting an event from a handler of the same event → loops; the per-tick queue prevents
-  re-entry, keep it that way.
-- Weight functions returning 0 for everything: the pick must handle an empty pool (no event,
-  the shake still happens).
-- Listeners added outside `RuleContext` leak across globes; use `ctx.on` or keep the disposer.
+- To paties įvykio skleidimas jo apdorotojuje → ciklas; žingsnio eilė to neleidžia – taip ir palik.
+- Svoriai, visiems grąžinantys 0: pasirinkimas turi susitvarkyti su tuščiu rinkiniu (įvykio nėra,
+  purtymas vis tiek įvyksta).
+- Klausytojai, pridėti ne per `RuleContext`, „nuteka“ tarp gaublių; naudok `ctx` arba laikyk
+  atšaukimo funkciją.

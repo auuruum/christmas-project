@@ -1,28 +1,32 @@
-# src/world/ – procedural globe generator and tile grid
+# src/world/ – procedūrinis gaublio generatorius ir plytelių tinklelis
 
-Pure function `generateWorld(opts, hooks) → WorldData` plus `TileGrid`. Design:
-`docs/PLAN.md` §3.7–3.8.
+Gryna funkcija `generateWorld(opts, hooks) → WorldData` ir `TileGrid`. Projektas: `docs/PLAN.md`
+§3.7–3.8. Dabar veikia laikinas `createFlatWorld` (plokščias apvalus pasaulis su aikšte, egle,
+keliais ir nameliais); tikras generatorius – 12-04, su ta pačia `WorldData` forma.
 
-## Contract
+## Sutartis
 
-- Stages in order: `heightmap → terraces → biomes → pois → roads → goals → props → rules →
-validate`. Rules hook in at stage `rules` (sorted by rule id) via `WorldGenHook`.
-- `validate` flood-fills from spawn over walkable tiles (same terrace level or ramp). Every POI
-  and goal target must be reachable and the tree plaza clear. Failure → retry with `seed + 1`
-  (max 20) → hand-made `fallback.ts` layout. Generation never throws to the caller.
-- Runtime `TileGrid` changes go through `setFlag` / level setters, which emit `grid:changed`.
+- Etapai tokia tvarka: `heightmap → terraces → biomes → pois → roads → goals → props → rules →
+validate`. Taisyklės įsiterpia etape `rules` (pagal taisyklės id) per `WorldGenHook`.
+- `validate` užlieja nuo pradžios per praeinamas plyteles (tas pats terasos lygis arba rampa).
+  Kiekvienas POI ir tikslas pasiekiamas, eglės aikštė laisva. Nepavykus → `seed + 1` (iki 20
+  kartų) → ranka sukurtas `fallback.ts`. Generavimas niekada nemeta klaidos kvietėjui.
+- `WorldData.protectedTiles` – plytelės, kurių taisyklės niekada negali uždengti ar užblokuoti
+  (pradžia, durys, tikslai).
+- Tinklelio pakeitimai žaidimo metu – per `setFlag` / lygio keitiklius (vėliau skleis `grid:changed`).
 
-## Invariants
+## Invariantai
 
-- Deterministic: same `seed` + options + hooks → identical `WorldData` (tested by hashing).
-  Randomness only from `draft.rng` (fork `worldgen`) or the `rng` passed to a hook.
-- Headless: no three.js scene objects, no DOM. Meshes are built in presentation code from data.
-- 1 tile = 1 m, terrace step 0.5 m, grid is a square clipped to a circle of `radius` tiles.
-- Spawn, tree plaza and goal targets are never blocked by props, water or rule hooks.
+- Deterministiška: ta pati `seed` + parinktys + kabliukai → identiškas `WorldData` (tikrinama).
+  Atsitiktinumas tik iš `rng.fork('worldgen')` arba kabliukui perduoto `rng`.
+- Be grafikos: jokių three.js scenos objektų, jokio DOM. Tinklai kuriami pateikimo kode iš duomenų.
+- 1 plytelė = 1 m, terasos žingsnis 0,5 m, tinklelis – kvadratas, apkirptas `radius` plytelių
+  apskritimu; plytelės (x, z) centras pasaulyje – (x − radius, z − radius).
+- Pradžios, eglės aikštės ir tikslų plytelių niekada neužblokuoja daiktai, vanduo ar taisyklės.
 
-## Pitfalls
+## Spąstai
 
-- A new random call in an early stage shifts every later stage: give new features their own
-  `fork(key)` so existing seeds keep their layout.
-- Neighbouring terrace levels must differ by ≤ 1, or ramps can't connect them.
-- Changing validation can silently break old seeds: run the 500-seed test.
+- Naujas atsitiktinis kvietimas ankstyvame etape pakeičia visus vėlesnius: naujai funkcijai duok
+  savo `fork(raktas)`, kad senos sėklos išlaikytų išdėstymą.
+- Kaimyniniai terasų lygiai turi skirtis ≤ 1, kitaip rampa jų nesujungs.
+- Pakeista patikra gali tyliai sugadinti senas sėklas: paleisk 500 sėklų testą.

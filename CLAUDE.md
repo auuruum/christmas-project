@@ -1,112 +1,119 @@
 # CLAUDE.md
 
-Isometric, procedurally generated Christmas game inside a **snow globe** (Three.js + TypeScript +
-Rapier), built for a Lithuanian month-long game-dev challenge. The player is an elf restoring
-cursed globes; the Grinch shakes the globe when cheer rises, and each shake fires an event.
-Every daily "Grinčo trukdis" (disruption) is a `Rule` module shown in game as a curse card.
-**The full design is in [`docs/PLAN.md`](docs/PLAN.md); read the relevant section before
-touching a system.** Disruption log: [`docs/TRUKDZIAI.md`](docs/TRUKDZIAI.md).
+**Supurtytos Kalėdos** – izometrinis, procedūriškai generuojamas kalėdinis žaidimas **sniego
+gaublio viduje** (Three.js + TypeScript, vėliau Rapier), kuriamas lietuviškam mėnesio trukmės
+žaidimų kūrimo iššūkiui. Žaidėjas – elfas, gelbstintis užkeiktus gaublius; kai džiaugsmas kyla,
+Grinčas papurto gaublį, o kiekvienas purtymas sukelia įvykį. Kiekvienas kasdienis „Grinčo trukdis“
+– tai `Rule` modulis, žaidime rodomas kaip prakeiksmo kortelė. **Visas projektas aprašytas
+[`docs/PLAN.md`](docs/PLAN.md) (sprendimai – §0); prieš liesdamas sistemą perskaityk atitinkamą
+skyrių.** Trukdžių žurnalas: [`docs/TRUKDZIAI.md`](docs/TRUKDZIAI.md).
 
-## Challenge rules that affect code
+## Iššūkio taisyklės, svarbios kodui
 
-- 21 disruptions, posted each morning Dec 2–22. Final deadline **2027-01-04 23:59 Europe/Vilnius**;
-  later commits are not judged. Feature freeze Jan 2.
-- **New changes must never break earlier disruptions or features.** Judges score stability and
-  playing start to finish without softlocks.
-- **One commit per disruption.** Commit history is judged; keep it clean and consistent.
-- Judging uses only this repo and its README (Lithuanian).
+- 21 trukdis, skelbiamas kiekvieną rytą 12-02 – 12-22. Galutinė riba **2027-01-04 23:59
+  Europe/Vilnius**; vėlesni commit'ai nevertinami. Funkcijų užšaldymas – 01-02.
+- **Nauji pakeitimai niekada negali sugadinti ankstesnių trukdžių ar funkcijų.** Vertinamas
+  stabilumas ir žaidimas nuo pradžios iki galo be užstrigimų.
+- **Vienas commit'as vienam trukdžiui.** Commit'ų istorija vertinama – švari ir nuosekli.
+- Vertinama tik ši repozitorija ir jos README.
+- Vienas kitas žmogus teikia PR; juos tikrina CI ir CodeRabbit, sujungiama „squash“ būdu.
 
-## Commands
+## Komandos
 
 ```sh
-pnpm install          # deps (pnpm 12, Node >= 24)
-pnpm dev              # Vite dev server
-pnpm build            # production build to dist/ (base /christmas-project/)
-pnpm preview          # serve dist/
+pnpm install          # priklausomybės (pnpm 12, Node >= 24)
+pnpm dev              # Vite kūrimo serveris
+pnpm build            # dist/ (base /christmas-project/)
+pnpm preview          # dist/ per :4173
 pnpm typecheck        # tsc --noEmit
 pnpm lint             # eslint + prettier --check
 pnpm format           # prettier --write
-pnpm test             # vitest run (unit, headless sim, Rapier in Node)
-pnpm test:e2e         # playwright smoke + playthrough against vite preview
-pnpm check            # lint + typecheck + test + build + test:e2e (run before every commit)
+pnpm test             # vitest run (vienetų testai, simuliacija be grafikos)
+pnpm test:e2e         # playwright prieš vite preview (pirma pnpm build)
+pnpm check            # lint + typecheck + test + build + test:e2e (prieš kiekvieną commit'ą)
 ```
 
-Debug in the browser: `?debug=1` (lil-gui panel, `window.__game`), `?seed=<n>`.
+Pirmą kartą: `pnpm exec playwright install chromium`. Naršyklėje: `?debug=1` (`window.__game`),
+`?seed=<n>`.
 
-## Architecture rules
+## Architektūros taisyklės
 
-- **Simulation is headless and deterministic.** Code under `src/{core,sim,world,nav,entities,stats,
-zones,events,rules,disruptions,goals,physics,input}` must run in Node: no DOM, no renderer, no
-  loaders. `three` math classes (`Vector3`, `Quaternion`, `MathUtils`) are fine.
-- **Fixed timestep 1/60 s.** Gameplay logic runs in sim ticks; rendering interpolates.
-- **Gameplay never reads wall-clock time** (`Date.now`, `performance.now`, `setTimeout` for
-  game logic). Use `SimClock` and `Scheduler`. Only `src/core/loop.ts` reads the clock.
-- **All randomness from the seeded RNG** (`src/core/rng.ts`), via a named `fork()`. Never
-  `Math.random()`. Add a new fork key instead of reusing another system's stream.
-- **Rapier is imported only inside `src/physics/`.** Everything else uses the `PhysicsWorld`
-  interface. Terrain colliders never move; shakes tilt gravity and apply impulses.
-  Zones, snow particles and pathfinding never use Rapier.
-- **Disruptions only via the Rule API** in `src/disruptions/NN-slug/`. A disruption must not edit
-  another disruption's folder or patch core code paths with `if (ruleActive)`. If a hook is
-  missing, add a generic hook to the core (own commit, with tests).
-- **Every tunable number a rule might change is a stat** (`src/stats/`). Rules change behaviour
-  through stat modifiers, zones, hooks, shake events/triggers, input transforms, view slots.
-- **Everything a rule registers goes through its `RuleContext`** so teardown is automatic. A rule
-  toggled off in the debug panel must leave no trace.
-- **Player-facing text only through i18n**: `t('key')` with keys in `src/i18n/lt.ts`. No literal
-  UI strings in code.
-- Presentation (`render`, `globe` views, `camera`, `ui`, `audio`, `room`) reads sim state and bus
-  events; it never mutates sim state except through input actions or explicit APIs.
-- Asset URLs via `import.meta.env.BASE_URL`. Every file in `public/` is listed in `ASSETS.md`.
-- Pinned toolchain: TypeScript 6.0.x (typescript-eslint does not support TS 7 yet). Don't
-  upgrade dependencies after Dec 20 unless fixing a bug.
+- **Simuliacija be grafikos ir deterministinė.** Kodas `src/{core,sim,world,nav,entities,stats,
+zones,events,rules,goals,physics,input}` ir trukdžių logika turi veikti Node: jokio DOM, atvaizdavimo
+  ar krovėjų. `three` matematikos klasės ir `import type` leidžiami.
+- **Fiksuotas žingsnis 1/60 s.** Žaidimo logika vyksta simuliacijos žingsniuose; vaizdas
+  interpoliuoja.
+- **Žaidimo kodas niekada neskaito realaus laiko** (`Date.now`, `performance.now`, `setTimeout`
+  logikai). Naudok `SimClock` / `Scheduler`. Laiką skaito tik `src/core/loop.ts` (ESLint tai tikrina).
+- **Visas atsitiktinumas – iš sėklinio RNG** (`src/core/rng.ts`) per pavadintą `fork()`. Niekada
+  `Math.random()`. Naujai sistemai – nauja šaka, ne svetima seka.
+- **Rapier importuojamas tik `src/physics/`** (ESLint tai tikrina). Reljefo kolaideriai niekada
+  nejuda; purtymas = pasukta gravitacija + impulsai. Zonos, sniegas ir kelio paieška – be Rapier.
+- **Trukdžiai – tik per Rule API** `src/disruptions/NN-pavadinimas/`. Trukdis nekeičia kito trukdžio
+  aplanko ir neprideda `if (ruleActive)` į branduolį. Trūksta kabliuko – pridėk bendrą kabliuką
+  branduolyje (atskiras commit'as su testais).
+- **Kiekvienas skaičius, kurį taisyklė gali keisti, yra stat'as** (`src/stats/`). Taisyklės keičia
+  elgesį per stat'ų modifikatorius, zonas, kabliukus, purtymo įvykius / trigerius, įvesties
+  transformacijas, vaizdo vietas.
+- **Viskas, ką taisyklė registruoja, eina per jos `RuleContext`**, todėl išjungimas automatinis.
+  Išjungta taisyklė neturi palikti pėdsakų.
+- **Žaidėjui matomas tekstas – tik per `t('raktas')`**, raktai `src/i18n/lt.ts`. Jokių tekstų kode.
+  Žaidimas tik lietuviškas.
+- Pateikimas (`render`, `globe`, `camera`, `ui`, `audio`, `room`) skaito simuliacijos būseną ir
+  įvykius; simuliacijos būsenos nekeičia, išskyrus per įvestį ar aiškias API.
+- Išteklių adresai per `import.meta.env.BASE_URL`. Kiekvienas `public/` failas įrašomas `ASSETS.md`
+  (tik CC0 / CC-BY arba DI sugeneruoti, su šaltiniu).
+- Įrankiai užrakinti: TypeScript 6.0.x (typescript-eslint kol kas nepalaiko TS 7). Po 12-20
+  priklausomybių neatnaujinti, nebent taisant klaidą. Build be įspėjimų.
 
-Module-specific contracts: `src/disruptions/CLAUDE.md`, `src/events/CLAUDE.md`,
-`src/physics/CLAUDE.md`, `src/world/CLAUDE.md`, `src/stats/CLAUDE.md`.
+Modulių sutartys: `src/disruptions/CLAUDE.md`, `src/events/CLAUDE.md`, `src/physics/CLAUDE.md`,
+`src/world/CLAUDE.md`, `src/stats/CLAUDE.md`.
 
-## Disruption workflow (short form; full version in docs/PLAN.md §5)
+## Trukdžio darbo eiga (trumpai; pilnai – PLAN §5)
 
-Time box: thin version within 3 h, whole day ≤ 5 h. Thinnest viable version first.
+Laiko riba: plona versija per 3 h, visa diena ≤ 5 h. Pirma – ploniausia veikianti versija.
 
-1. Copy the original LT task text into `docs/TRUKDZIAI.md`; write the interpretation and
-   acceptance check (fits globe/shake concept, visible, counterable).
-2. Map it to systems (PLAN §6). Missing hook → add it to the core first, own commit.
-3. Implement `src/disruptions/NN-slug/index.ts` (default export `RuleDef`), register it in
+1. Originalų tekstą įrašyk į `docs/TRUKDZIAI.md`; parašyk interpretaciją ir priėmimo kriterijų
+   (tinka gaublio / purtymo idėjai, matomas, įveikiamas).
+2. Susiek su sistemomis (PLAN §6). Trūksta kabliuko → pirma branduolys, atskiras commit'as.
+3. `src/disruptions/NN-pavadinimas/index.ts` (`default export RuleDef`), įregistruok
    `src/disruptions/index.ts`.
-4. Tests: literal requirement with exact numbers + teardown test; `allRules.test.ts` still green.
-5. LT strings `rules.trukdisNN.{name,description,task}` + icon → curse card and catalog.
-6. Update `docs/TRUKDZIAI.md` row and the README table.
-7. `pnpm check`, then play a globe with the curse on (`?debug=1`) and try 3 older curses.
-8. One commit, push, confirm CI green and the Pages build updated.
+4. Testai: pažodinis reikalavimas su tiksliais skaičiais + išjungimo testas; `allRules.test.ts`
+   žalias; e2e `tests/e2e/trukdis-NN.spec.ts`, jei matoma žaidime.
+5. Tekstai `rules.trukdisNN.{name,description,task}` → kortelė ir sąrašas.
+6. Atnaujink `docs/TRUKDZIAI.md` ir README lentelę.
+7. `pnpm check`, tada sužaisk gaublį su prakeiksmu (`?debug=1`).
+8. Vienas commit'as, push, patikrink, kad CI žalias ir Pages atnaujinta.
 
-## Before every commit
+## Prieš kiekvieną commit'ą
 
-- `pnpm check` passes with no new warnings. Never commit failing or untested work.
-- Bug fix → add a regression test.
-- Things tests can't cover (visuals, sound, feel, camera transition, performance): say so and
-  list what to check by hand.
-- No generated files (`dist/`, `node_modules/`, `test-results/`, `playwright-report/`, coverage).
-- No secrets, tokens or personal data.
+- `pnpm check` praeina be naujų įspėjimų. Niekada nekomituok neveikiančio ar netestuoto darbo.
+- Pataisyta klaida → regresijos testas.
+- Ko testai nepatikrina (vaizdas, garsas, pojūtis, kameros perėjimas, našumas) – pasakyk ir
+  išvardyk, ką patikrinti ranka.
+- Jokių sugeneruotų failų (`dist/`, `node_modules/`, `test-results/`, `playwright-report/`).
+- Jokių paslapčių, raktų ar asmens duomenų.
 
-## Commits
+## Commit'ai
 
-- Conventional Commits. Subject ≤ 72 chars, body in English (what and why, how to see it in game).
-- Disruptions: `feat(trukdis-NN): <LT name> – <what>`, e.g.
-  `feat(trukdis-01): Klampios pusnys – snowdrift zones halve movement speed`.
-  Deepening later: `feat(trukdis-NN): <LT name> – deepen <what>`.
-- Other scopes: `feat(core|world|physics|globe|ui|audio|camera)`, `fix(...)`, `test`, `docs`,
-  `ci`, `chore`, `perf`, `refactor`.
-- One feature per commit. No `Co-Authored-By` lines.
-- External PRs are squash-merged with a subject that follows this convention.
+- Conventional Commits, **viskas lietuviškai** (antraštė ≤ 72 simboliai, tekstas – kas ir kodėl,
+  kaip pamatyti žaidime).
+- Trukdžiai: `feat(trukdis-NN): <pavadinimas> – <kas padaryta>`, pvz.
+  `feat(trukdis-01): Klampios pusnys – pusnys perpus sulėtina elfą`.
+  Gilinimas: `feat(trukdis-NN): <pavadinimas> – pagilinta: <kas>`.
+- Kiti: `feat(core|world|physics|globe|ui|audio|camera)`, `fix(...)`, `test`, `docs`, `ci`,
+  `chore`, `perf`, `refactor`.
+- Viena funkcija – vienas commit'as. Jokių `Co-Authored-By` eilučių.
 
-## Language
+## Kalba
 
-- Code, identifiers, comments, commit bodies, docs/PLAN.md, CLAUDE.md files: **English**.
-- Everything the player sees, README.md and docs/TRUKDZIAI.md: **Lithuanian** (correct diacritics:
-  ą č ę ė į š ų ū ž). Keep i18n structured so `en.ts` can be added later.
-- Comments only when the code can't say it (non-obvious reason, workaround, library quirk).
+- Kodas, identifikatoriai ir kodo komentarai – **angliškai**.
+- Visa kita – **lietuviškai**: žaidimo tekstai, README, `docs/`, CLAUDE.md failai, commit'ai,
+  PR aprašai. Taisyklingos raidės: ą č ę ė į š ų ū ž.
+- Komentarai tik tada, kai kodas pats to nepasako (neakivaizdi priežastis, apėjimas, bibliotekos
+  ypatybė).
 
-## When unsure
+## Kai neaišku
 
-Read `docs/PLAN.md`. If it doesn't answer the question, ask instead of inventing scope. Don't add
-features, globes, mechanics or dependencies that the plan or the current disruption doesn't need.
+Skaityk `docs/PLAN.md`. Jei ten atsakymo nėra – klausk, o ne sugalvok apimties. Nepridėk funkcijų,
+gaublių, mechanikų ar priklausomybių, kurių nereikia planui ar dabartiniam trukdžiui.

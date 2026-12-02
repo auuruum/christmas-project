@@ -1,7 +1,5 @@
 # Supurtytos Kalėdos
 
-_(darbinis pavadinimas)_
-
 Izometrinis, procedūriškai generuojamas kalėdinis žaidimas, kuris vyksta **sniego gaublio
 viduje**. Tu – mažas elfas, gyvenantis lentynoje su sniego gaubliais. Grinčas juos užkeikė:
 užgeso žiburiai, išsibarstė dovanos. Įšok į kiekvieną gaublį, skleisk Kalėdų džiaugsmą ir
@@ -14,25 +12,37 @@ viduje pasikeičia. Kiekvienas kasdienis Grinčo trukdis žaidime virsta nauju p
 
 ## Paleidimas
 
-Netrukus. Žaidimas bus žaidžiamas naršyklėje per GitHub Pages, o čia atsiras nuoroda ir
-instrukcijos, kaip jį paleisti savo kompiuteryje.
+Žaisti naršyklėje per GitHub Pages bus galima netrukus (nuoroda atsiras čia).
+
+Savo kompiuteryje (reikia [Node.js](https://nodejs.org/) 24+ ir [pnpm](https://pnpm.io/) 12):
+
+```sh
+pnpm install
+pnpm dev        # atidaryk adresą, kurį parodys Vite
+```
+
+Kitos komandos: `pnpm build` (versija `dist/` aplanke), `pnpm test` (testai), `pnpm check`
+(visos patikros). Žaidimo adresui galima pridėti `?seed=123`, kad pasaulis būtų visada tas pats.
 
 ## Valdymas
 
-Netrukus.
+| Klavišas    | Veiksmas     |
+| ----------- | ------------ |
+| WASD / ↑←↓→ | Judėti       |
+| Q / E       | Sukti kamerą |
 
 ## Grinčo trukdžiai
 
 Visas trukdžių žurnalas su interpretacijomis: [docs/TRUKDZIAI.md](docs/TRUKDZIAI.md).
 
-| #   | Data       | Pavadinimas     | Kas žaidime                                                          | Būsena          |
-| --- | ---------- | --------------- | -------------------------------------------------------------------- | --------------- |
-| 1   | 2026-12-02 | Klampios pusnys | Po purtymo ant kelių nusėda pusnys, kuriose elfas juda perpus lėčiau | atlikta (plona) |
+| #   | Data       | Pavadinimas     | Kas žaidime                                                   | Būsena          |
+| --- | ---------- | --------------- | ------------------------------------------------------------- | --------------- |
+| 1   | 2026-12-02 | Klampios pusnys | Ant kelių supustytos pusnys, kuriose elfas juda perpus lėčiau | atlikta (plona) |
 
 ## Technologijos
 
 Three.js, TypeScript, Vite, Rapier (fizika). Išsamiau – netrukus.
-Projekto planas (anglų k.): [docs/PLAN.md](docs/PLAN.md).
+Projekto planas: [docs/PLAN.md](docs/PLAN.md).
 
 ## Licencija
 

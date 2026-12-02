@@ -1,34 +1,35 @@
-# src/physics/ – the only place that imports Rapier
+# src/physics/ – vienintelė vieta, importuojanti Rapier
 
-Wraps `@dimforge/rapier3d-compat` (0.21.x) behind the `PhysicsWorld` interface. Design:
-`docs/PLAN.md` §3.12.
+Apgaubia `@dimforge/rapier3d-compat` (0.21.x) sąsaja `PhysicsWorld`. Projektas: `docs/PLAN.md`
+§3.12. (Aplankas dar tuščias – planas 12-05; ESLint jau draudžia Rapier importą kitur.)
 
-## Contract
+## Sutartis
 
-- `initPhysics()` wraps `await RAPIER.init()`; called once during `Loading`.
-- `createPhysicsWorld()` → `PhysicsWorld` with opaque `PhysicsHandle` / `CharacterHandle`.
-  No Rapier type leaves this folder.
-- `step()` runs exactly one fixed 1/60 s step, called only from the sim tick.
-- Character: kinematic character controller (`createCharacterController`,
-  `computeColliderMovement` → `computedMovement`, `computedGrounded`); autostep max height below
-  the terrace step (0.5 m), so terraces need ramps.
-- Sensors report through `drainSensorEvents()` once per tick.
+- `initPhysics()` apgaubia `await RAPIER.init()`; kviečiama vieną kartą per `Loading`.
+- `createPhysicsWorld()` → `PhysicsWorld` su nepermatomais `PhysicsHandle` / `CharacterHandle`.
+  Joks Rapier tipas neišeina iš šio aplanko.
+- `step()` atlieka lygiai vieną fiksuotą 1/60 s žingsnį, kviečiamas tik iš simuliacijos žingsnio.
+- Veikėjas: kinematinis veikėjo valdiklis (`createCharacterController`,
+  `computeColliderMovement` → `computedMovement`, `computedGrounded`); autostep aukštis mažesnis už
+  terasos žingsnį (0,5 m), todėl terasoms reikia rampų.
+- Jutikliai praneša per `drainSensorEvents()` kartą per žingsnį.
 
-## Invariants
+## Invariantai
 
-- Terrain and dome-ring colliders are static and never move. A shake = rotated/scaled gravity +
-  impulses on loose bodies + `wakeAll()`; the visual globe tilts, physics space does not.
-- Zones, snow particles and pathfinding do not use Rapier.
-- Deterministic for the same inputs: same creation order, fixed timestep, no wall-clock reads.
-- Nothing escapes the dome: ring colliders + an out-of-bounds check (respawn/remove) every tick.
-- `dispose()` frees all WASM objects (`world.free()`); called on globe teardown.
+- Reljefo ir kupolo žiedo kolaideriai statiški ir niekada nejuda. Purtymas = pasukta / sustiprinta
+  gravitacija + impulsai laisviems kūnams + `wakeAll()`; sukasi vaizdas, ne fizikos erdvė.
+- Zonos, sniego dalelės ir kelio paieška Rapier nenaudoja.
+- Deterministiška su tais pačiais įvesties duomenimis: ta pati kūrimo tvarka, fiksuotas žingsnis,
+  joks realaus laiko skaitymas.
+- Niekas neiškrenta iš kupolo: žiedo kolaideriai + ribų patikra kiekvieną žingsnį.
+- `dispose()` atlaisvina visus WASM objektus (`world.free()`), kviečiama išjungiant gaublį.
 
-## Pitfalls
+## Spąstai
 
-- `ColliderDesc.heightfield` expects heights in **column-major** order.
-- Rapier objects are WASM-backed: keep handles, free removed bodies/colliders, never touch a body
-  after `removeRigidBody`.
-- The compat build inlines the WASM (~1.65 MB gzip): import it dynamically so it becomes a
-  separate chunk loaded behind the loading screen.
-- Small fast props can tunnel: enable CCD on them and clamp shake impulses.
-- Changing the character's size means recreating its collider, not mutating it.
+- `ColliderDesc.heightfield` aukščius tikisi **stulpelių tvarka**.
+- Rapier objektai gyvena WASM: laikyk rankenas, atlaisvink pašalintus kūnus / kolaiderius, nelietk
+  kūno po `removeRigidBody`.
+- Compat versija įterpia WASM (~1,65 MB gzip): importuok dinamiškai, kad būtų atskiras gabalas,
+  įkeliamas už įkėlimo ekrano.
+- Maži greiti daiktai gali „pratekėti“: įjunk CCD ir ribok purtymo impulsus.
+- Veikėjo dydžio pakeitimas reikalauja naujo kolaiderio, ne esamo keitimo.

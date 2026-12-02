@@ -1,35 +1,36 @@
-# src/disruptions/ – Grinch disruptions (Grinčo trukdžiai)
+# src/disruptions/ – Grinčo trukdžiai
 
-One folder per daily disruption: `NN-slug/` (e.g. `01-klampios-pusnys/`), default export a
-`RuleDef` with `kind: 'disruption'`, registered in `index.ts`. Rule API and context:
-`docs/PLAN.md` §3.15. Log of every disruption: `docs/TRUKDZIAI.md`.
+Vienas aplankas kiekvienam kasdieniam trukdžiui: `NN-pavadinimas/` (pvz. `01-klampios-pusnys/`),
+`default export` – `RuleDef` su `kind: 'disruption'`, įregistruotas `index.ts`. Rule API:
+`docs/PLAN.md` §3.15. Visų trukdžių žurnalas: `docs/TRUKDZIAI.md`.
 
-## Contract
+## Sutartis
 
-- `id: 'trukdis-NN'`, `day: NN`, `released: 'YYYY-MM-DD'`; `name`/`description`/`task` are i18n
-  keys `rules.trukdisNN.*` in `src/i18n/lt.ts` (task = the original Grinch post, verbatim).
-- `setup(ctx)` registers everything through `ctx` (stat modifiers, zones, shake events/triggers,
-  input transforms, hooks, `onTick`, view slots). Terrain/layout changes go in `worldGen` hooks
-  (they run before reachability validation).
-- Files inside the folder: `index.ts`, optional `logic.ts` (pure, testable), `view.ts`
-  (presentation, only via `ctx.view`, which is undefined in headless tests), `*.test.ts`.
+- `id: 'trukdis-NN'`, `day: NN`, `released: 'YYYY-MM-DD'`, `activation`; `name` / `description` /
+  `task` – i18n raktai `rules.trukdisNN.*` faile `src/i18n/lt.ts` (`task` – originalus Grinčo
+  įrašas pažodžiui).
+- `setup(ctx)` viską registruoja per `ctx` (stat'ų modifikatoriai, zonos, `onTick`, `own`, vaizdo
+  vietos; vėliau – purtymo įvykiai / trigeriai, įvesties transformacijos, kabliukai). Reljefo /
+  išdėstymo pakeitimai – per `worldGen` kabliukus (jie vyksta prieš pasiekiamumo patikrą).
+- Aplanko failai: `index.ts`, nebūtinas `logic.ts` (gryna, testuojama logika), `view.ts`
+  (pateikimas, tik per `ctx.view`, kurio testuose nėra), `*.test.ts`.
 
-## Invariants
+## Invariantai
 
-- Never edit another disruption's folder. Never add `if (isActive('trukdis-xx'))` to core code;
-  add a generic hook instead (own commit, with tests).
-- Teardown is complete: after `deactivate`, stats, zones, listeners, triggers and entities are
-  back to baseline. Every rule has a teardown test.
-- Works combined with every other rule (`src/rules/allRules.test.ts` covers this automatically)
-  and with any seed. Must not create softlocks: never block spawn, goal targets or the only path
-  to them.
-- Deterministic: randomness only from `ctx.rng`, time only from `ctx.clock` / `ctx.scheduler`.
-- The literal task from the post is satisfied exactly and asserted with exact numbers in a test.
+- Niekada nekeisk kito trukdžio aplanko. Niekada nepridėk `if (isActive('trukdis-xx'))` į
+  branduolį – pridėk bendrą kabliuką (atskiras commit'as su testais).
+- Išjungimas pilnas: po `deactivate` stat'ai, zonos, žingsnio kabliukai, indikatoriai ir objektai
+  grįžta į pradinę būseną. Kiekviena taisyklė turi išjungimo testą.
+- Veikia kartu su visomis kitomis taisyklėmis (`src/rules/allRules.test.ts` tai tikrina
+  automatiškai) ir su bet kuria sėkla. Negali sukurti užstrigimo: niekada neužblokuoti pradžios,
+  tikslų ar vienintelio kelio iki jų (`world.protectedTiles`).
+- Deterministiška: atsitiktinumas tik iš `ctx.rng`, laikas tik iš `ctx.clock`.
+- Pažodinė užduotis įvykdyta tiksliai ir patikrinta testu su tiksliais skaičiais.
 
-## Pitfalls
+## Spąstai
 
-- Using `ctx.view` without checking it exists → crashes headless tests.
-- An ease/lerp that only approaches its target: land exactly on it (fixed tick count) so tests
-  and the literal requirement hold.
-- Stacking: decide explicitly whether overlapping effects stack (#1 uses `min`, no stacking).
-- Missing curse-card strings or README/TRUKDZIAI rows means the disruption is not done.
+- `ctx.view` naudojimas be patikrinimo → testai be grafikos lūžta.
+- Švelninimas, kuris tik artėja prie tikslo: pasiek jį tiksliai (fiksuotas žingsnių skaičius),
+  kad testai ir pažodinis reikalavimas galiotų.
+- Sumavimas: aiškiai nuspręsk, ar persidengiantys efektai sumuojasi (#1 – ne).
+- Be kortelės tekstų ar README / TRUKDZIAI eilučių trukdis nėra padarytas.
