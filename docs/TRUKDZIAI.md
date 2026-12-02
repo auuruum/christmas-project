@@ -1,0 +1,89 @@
+# Grinčo trukdžiai
+
+Visų iššūkio trukdžių žurnalas. Kiekvienas trukdis žaidime yra atskira taisyklė (`Rule`)
+kataloge `src/disruptions/NN-pavadinimas/` ir rodomas kaip **Grinčo prakeiksmo kortelė**
+(meniu → „Grinčo trukdžiai“ arba žaidime klavišu Tab).
+
+Būsenos: `planuojama` · `daroma` · `atlikta (plona)` (minimali versija) · `atlikta` · `gilinama`
+
+## Suvestinė
+
+| # | Data | Pavadinimas | Originali užduotis | Mūsų interpretacija | Kur žaidime | Failai | Commit | Būsena |
+|---|------|-------------|--------------------|---------------------|-------------|--------|--------|--------|
+| 1 | 2026-12-02 | Klampios pusnys | Sukurti zonas, kuriose veikėjas juda dvigubai lėčiau. | Po kiekvieno purtymo sniegas nusėda pusnimis, dažniausiai ant kelių; pusnyje elfas eina lygiai 0,5× greičiu | Visi gaubliai, kai prakeiksmas aktyvus; pradinės pusnys ant kelių + naujos po purtymo | `src/disruptions/01-klampios-pusnys/` | – | planuojama |
+| 2 | 2026-12-03 | | | | | | | |
+| 3 | 2026-12-04 | | | | | | | |
+| 4 | 2026-12-05 | | | | | | | |
+| 5 | 2026-12-06 | | | | | | | |
+| 6 | 2026-12-07 | | | | | | | |
+| 7 | 2026-12-08 | | | | | | | |
+| 8 | 2026-12-09 | | | | | | | |
+| 9 | 2026-12-10 | | | | | | | |
+| 10 | 2026-12-11 | | | | | | | |
+| 11 | 2026-12-12 | | | | | | | |
+| 12 | 2026-12-13 | | | | | | | |
+| 13 | 2026-12-14 | | | | | | | |
+| 14 | 2026-12-15 | | | | | | | |
+| 15 | 2026-12-16 | | | | | | | |
+| 16 | 2026-12-17 | | | | | | | |
+| 17 | 2026-12-18 | | | | | | | |
+| 18 | 2026-12-19 | | | | | | | |
+| 19 | 2026-12-20 | | | | | | | |
+| 20 | 2026-12-21 | | | | | | | |
+| 21 | 2026-12-22 | | | | | | | |
+
+---
+
+## Šablonas (kopijuoti kiekvienam naujam trukdžiui)
+
+```markdown
+## #NN – <Pavadinimas>
+
+- **Data:** YYYY-MM-DD
+- **Originali užduotis:** > <tikslus Grinčo įrašo tekstas>
+- **Ką reikia padaryti pažodžiui:** <vienas sakinys>
+- **Mūsų interpretacija:** <kaip tai susiję su sniego gaubliu, purtymu ir Grinču>
+- **Kur žaidime:** <kuriuose gaubliuose, kaip jį pamatyti, kaip išbandyti iš katalogo>
+- **Kaip įveikti / atsvara:** <palaiminimas ar veiksmas, jei yra>
+- **Priėmimo kriterijus (testas):** <tikslūs skaičiai, kuriuos tikrina testas>
+- **Failai:** `src/disruptions/NN-.../`, ...
+- **Commit:** <hash ir nuoroda>
+- **Būsena:** planuojama / daroma / atlikta (plona) / atlikta / gilinama
+- **Gilinti vėliau:** <idėjos, kurios netilpo į laiko ribą>
+```
+
+---
+
+## #1 – Klampios pusnys
+
+- **Data:** 2026-12-02
+- **Originali užduotis:**
+  > Klampios pusnys. Grinčas supustė sniegą ant kelių. Užduotis: sukurti zonas, kuriose veikėjas
+  > juda dvigubai lėčiau.
+- **Ką reikia padaryti pažodžiui:** zonos, kuriose veikėjo greitis yra lygiai perpus mažesnis.
+- **Mūsų interpretacija:** kai Grinčas papurto gaublį, sniegas nusėda netolygiai ir suformuoja
+  **pusnis**, dažniausiai ant kelių ir takų (70 % ant kelio plytelių, 30 % bet kur, kur galima
+  vaikščioti). Kiekviename gaublyje, kuriame prakeiksmas aktyvus, keletas pusnių ant kelių yra
+  jau nuo pradžios, o po kiekvieno purtymo atsiranda 3–6 naujos.
+- **Taisyklės:**
+  - Pusnyje elfas juda **lygiai 0,5×** tuo greičiu, kokiu judėtų už jos (net su greičio
+    palaiminimais).
+  - Įeinant ir išeinant greitis pasikeičia sklandžiai per 0,15 s (9 simuliacijos žingsnius), bet pusnies viduje
+    yra lygiai 0,5×.
+  - Persidengiančios pusnys **nesisumuoja** (imamas mažiausias koeficientas, t. y. vis tiek 0,5×).
+  - Pusnys niekada neuždengia pradžios taško ir užduočių tikslų, todėl negali užblokuoti žaidimo.
+- **Kur žaidime:** visi gaubliai, kai „Klampios pusnys“ yra tarp aktyvių prakeiksmų (pirmame
+  gaublyje visada); katalogas → „Išbandyti“. Vaizdas: iškilusi sniego krūva su blizgesiu, pėdsakai,
+  lėtesnė eisena, sniego pūstelėjimas įėjus; HUD rodo „Klampu! ×0,5“.
+- **Kaip įveikti / atsvara:** palaiminimas **Sniego kastuvas** – veiksmu (F) nukasa pusnis 2 m
+  spinduliu, 8 s pertrauka.
+- **Priėmimo kriterijus (testas):** elfo greitis pusnyje po 9 žingsnių = lygiai 0,5 × greičio už
+  pusnies; dviejose persidengusiose pusnyse – taip pat 0,5×; su +50 % greičio palaiminimu –
+  0,5 × padidinto greičio; išėjus – 1×; išjungus taisyklę neliko nė vienos pusnies ir
+  modifikatoriaus; 200 sėklų – pusnys niekada ant pradžios ar tikslo plytelių.
+- **Failai (planuojami):** `src/disruptions/01-klampios-pusnys/index.ts`, `logic.ts`, `view.ts`,
+  `klampios-pusnys.test.ts`; `src/rules/blessings/shovel.ts`; eilutės `src/i18n/lt.ts`.
+- **Commit:** –
+- **Būsena:** planuojama
+- **Gilinti vėliau:** pusnies gylis iš sniego lauko (gilesnė = didesnė, bet greitis vis tiek 0,5×);
+  NPC ir rogės taip pat lėtėja; pusnys tirpsta prie laužo.
