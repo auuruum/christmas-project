@@ -8,29 +8,29 @@ Būsenos: `planuojama` · `daroma` · `atlikta (plona)` (minimali versija) · `a
 
 ## Suvestinė
 
-| # | Data | Pavadinimas | Originali užduotis | Mūsų interpretacija | Kur žaidime | Failai | Commit | Būsena |
-|---|------|-------------|--------------------|---------------------|-------------|--------|--------|--------|
-| 1 | 2026-12-02 | Klampios pusnys | Sukurti zonas, kuriose veikėjas juda dvigubai lėčiau. | Po kiekvieno purtymo sniegas nusėda pusnimis, dažniausiai ant kelių; pusnyje elfas eina lygiai 0,5× greičiu | Visi gaubliai, kai prakeiksmas aktyvus; pradinės pusnys ant kelių + naujos po purtymo | `src/disruptions/01-klampios-pusnys/` | – | planuojama |
-| 2 | 2026-12-03 | | | | | | | |
-| 3 | 2026-12-04 | | | | | | | |
-| 4 | 2026-12-05 | | | | | | | |
-| 5 | 2026-12-06 | | | | | | | |
-| 6 | 2026-12-07 | | | | | | | |
-| 7 | 2026-12-08 | | | | | | | |
-| 8 | 2026-12-09 | | | | | | | |
-| 9 | 2026-12-10 | | | | | | | |
-| 10 | 2026-12-11 | | | | | | | |
-| 11 | 2026-12-12 | | | | | | | |
-| 12 | 2026-12-13 | | | | | | | |
-| 13 | 2026-12-14 | | | | | | | |
-| 14 | 2026-12-15 | | | | | | | |
-| 15 | 2026-12-16 | | | | | | | |
-| 16 | 2026-12-17 | | | | | | | |
-| 17 | 2026-12-18 | | | | | | | |
-| 18 | 2026-12-19 | | | | | | | |
-| 19 | 2026-12-20 | | | | | | | |
-| 20 | 2026-12-21 | | | | | | | |
-| 21 | 2026-12-22 | | | | | | | |
+| #   | Data       | Pavadinimas     | Originali užduotis                                    | Mūsų interpretacija                                                                                         | Kur žaidime                                                                           | Failai                                | Commit | Būsena     |
+| --- | ---------- | --------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------- | ------ | ---------- |
+| 1   | 2026-12-02 | Klampios pusnys | Sukurti zonas, kuriose veikėjas juda dvigubai lėčiau. | Po kiekvieno purtymo sniegas nusėda pusnimis, dažniausiai ant kelių; pusnyje elfas eina lygiai 0,5× greičiu | Visi gaubliai, kai prakeiksmas aktyvus; pradinės pusnys ant kelių + naujos po purtymo | `src/disruptions/01-klampios-pusnys/` | –      | planuojama |
+| 2   | 2026-12-03 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 3   | 2026-12-04 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 4   | 2026-12-05 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 5   | 2026-12-06 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 6   | 2026-12-07 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 7   | 2026-12-08 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 8   | 2026-12-09 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 9   | 2026-12-10 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 10  | 2026-12-11 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 11  | 2026-12-12 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 12  | 2026-12-13 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 13  | 2026-12-14 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 14  | 2026-12-15 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 15  | 2026-12-16 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 16  | 2026-12-17 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 17  | 2026-12-18 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 18  | 2026-12-19 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 19  | 2026-12-20 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 20  | 2026-12-21 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
+| 21  | 2026-12-22 |                 |                                                       |                                                                                                             |                                                                                       |                                       |        |            |
 
 ---
 

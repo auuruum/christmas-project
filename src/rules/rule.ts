@@ -1,0 +1,68 @@
+import type { Object3D } from 'three';
+import type { Rng } from '../core/rng';
+import type { StringKey } from '../i18n';
+import type { StatModifier } from '../stats/stats';
+import type { Zone, ZoneQuery, ZoneSpec } from '../zones/zones';
+import type { WorldData } from '../world/flatWorld';
+import type { SimClock } from '../sim/clock';
+
+export type RuleKind = 'disruption' | 'blessing' | 'core';
+export type TickPhase = 'pre' | 'post';
+
+export interface RuleDef {
+  id: string;
+  kind: RuleKind;
+  /** Disruption number 1..21. */
+  day?: number;
+  /** ISO date the disruption was posted. */
+  released?: string;
+  name: StringKey;
+  description: StringKey;
+  /** The original task text from the Grinch post. */
+  task?: StringKey;
+  /** Curses unlock over time: active from this globe on. */
+  activation?: { fromGlobe: number };
+  setup(ctx: RuleContext): void;
+}
+
+export interface HudIndicator {
+  id: string;
+  text: () => string;
+  visible: () => boolean;
+}
+
+/** Presentation hooks; undefined in headless runs and tests. */
+export interface RuleViewContext {
+  addToWorld(obj: Object3D): void;
+  addIndicator(ind: HudIndicator): void;
+  onFrame(fn: (alpha: number) => void): void;
+}
+
+/** Implemented by the presentation layer; every call returns its undo. */
+export interface ViewHost {
+  addToWorld(obj: Object3D): () => void;
+  addIndicator(ind: HudIndicator): () => void;
+  onFrame(fn: (alpha: number) => void): () => void;
+}
+
+export interface PlayerView {
+  readonly x: number;
+  readonly z: number;
+}
+
+/** Everything registered through this context is undone when the rule is deactivated. */
+export interface RuleContext {
+  readonly ruleId: string;
+  readonly rng: Rng;
+  readonly clock: SimClock;
+  readonly world: WorldData;
+  readonly player: PlayerView;
+  readonly stats: { addModifier(m: Omit<StatModifier, 'source'>): void };
+  readonly zones: ZoneQuery & {
+    add(spec: Omit<ZoneSpec, 'source'>): Zone;
+    remove(id: string): void;
+  };
+  readonly view: RuleViewContext | undefined;
+  onTick(fn: () => void, phase?: TickPhase): void;
+  own(dispose: () => void): void;
+}

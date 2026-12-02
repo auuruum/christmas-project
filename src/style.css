@@ -1,0 +1,130 @@
+:root {
+  --snow: #f4f7fb;
+  --night: #1b2440;
+  --berry: #c8323c;
+  --gold: #e9b949;
+  --card: #fbf6ec;
+  --ink: #2a2a35;
+  font-family: system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--night);
+}
+
+#app {
+  position: relative;
+}
+
+canvas {
+  display: block;
+}
+
+.start-screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(27 36 64 / 55%);
+}
+
+.card {
+  max-width: 28rem;
+  padding: 2rem 2.5rem;
+  border-radius: 1rem;
+  border-top: 0.4rem solid var(--berry);
+  background: var(--card);
+  text-align: center;
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 35%);
+}
+
+.card h1 {
+  margin: 0 0 0.5rem;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 2.2rem;
+  color: var(--berry);
+}
+
+.card button {
+  margin: 1rem 0;
+  padding: 0.7rem 2.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--berry);
+  color: var(--snow);
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.card button:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.card .controls {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hud-indicators {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.5rem;
+}
+
+.hud-indicator {
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: rgb(244 247 251 / 92%);
+  color: var(--night);
+  font-weight: 700;
+}
+
+.hud-curses {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  max-width: 18rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.6rem;
+  border-left: 0.3rem solid #6b8f3a;
+  background: rgb(251 246 236 / 90%);
+  font-size: 0.85rem;
+}
+
+.hud-curses h2 {
+  margin: 0 0 0.3rem;
+  font-size: 0.95rem;
+}
+
+.hud-curses ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud-curses li span {
+  display: block;
+  opacity: 0.8;
+}

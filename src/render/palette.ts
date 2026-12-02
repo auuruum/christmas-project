@@ -1,0 +1,14 @@
+export const PALETTE = {
+  snow: 0xf4f7fb,
+  snowAlt: 0xe8eef6,
+  plaza: 0xd6dfea,
+  road: 0xb7a58c,
+  shadowBlue: 0x9db4d3,
+  pine: 0x2f5d50,
+  berry: 0xc8323c,
+  warm: 0xffc874,
+  gold: 0xe9b949,
+  wood: 0x8a5a3b,
+  night: 0x1b2440,
+  grinch: 0x6b8f3a,
+} as const;

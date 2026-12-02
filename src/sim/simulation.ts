@@ -1,0 +1,143 @@
+import { DT } from '../core/loop';
+import { createRng, hash32, type Rng } from '../core/rng';
+import { RuleManager } from '../rules/manager';
+import type { RuleDef, TickPhase, ViewHost } from '../rules/rule';
+import { Stats } from '../stats/stats';
+import { createFlatWorld, type WorldData } from '../world/flatWorld';
+import { ZoneSystem } from '../zones/zones';
+import { MutableClock } from './clock';
+
+export const PLAYER_ID = 1;
+const PLAYER_RADIUS = 0.35;
+
+export interface InputFrame {
+  /** World-space movement direction (x, z), length <= 1. */
+  moveX: number;
+  moveZ: number;
+}
+
+export const IDLE: InputFrame = { moveX: 0, moveZ: 0 };
+
+export interface PlayerState {
+  x: number;
+  z: number;
+  prevX: number;
+  prevZ: number;
+  facing: number;
+  /** Distance moved in the last tick divided by DT. */
+  speed: number;
+}
+
+export interface SimOptions {
+  seed: number;
+  globeIndex?: number;
+  rules?: readonly RuleDef[];
+  /** Rule ids to activate; defaults to every curse unlocked for this globe. */
+  activeRules?: readonly string[];
+  view?: ViewHost;
+}
+
+/** Headless, deterministic game state. No DOM, no renderer. */
+export class Simulation {
+  readonly clock = new MutableClock();
+  readonly rng: Rng;
+  readonly world: WorldData;
+  readonly stats = new Stats();
+  readonly zones: ZoneSystem;
+  readonly player: PlayerState;
+  readonly rules: RuleManager;
+  readonly globeIndex: number;
+  private readonly tickFns: Record<TickPhase, Set<() => void>> = {
+    pre: new Set(),
+    post: new Set(),
+  };
+
+  constructor(opts: SimOptions) {
+    this.globeIndex = opts.globeIndex ?? 1;
+    this.rng = createRng(hash32(opts.seed, this.globeIndex));
+    this.world = createFlatWorld(opts.seed);
+    this.zones = new ZoneSystem(this.world.grid);
+    const { x, z } = this.world.spawn;
+    this.player = { x, z, prevX: x, prevZ: z, facing: 0, speed: 0 };
+    this.rules = new RuleManager(this, opts.rules ?? [], opts.view);
+    for (const id of opts.activeRules ?? this.rules.unlockedFor(this.globeIndex)) {
+      this.rules.activate(id);
+    }
+  }
+
+  onTick(fn: () => void, phase: TickPhase): () => void {
+    const set = this.tickFns[phase];
+    set.add(fn);
+    return () => set.delete(fn);
+  }
+
+  tickHookCount(): number {
+    return this.tickFns.pre.size + this.tickFns.post.size;
+  }
+
+  tick(input: InputFrame): void {
+    for (const fn of [...this.tickFns.pre]) fn();
+    this.move(input);
+    for (const fn of [...this.tickFns.post]) fn();
+    this.clock.tick++;
+  }
+
+  advance(n: number, input: InputFrame = IDLE): void {
+    for (let i = 0; i < n; i++) this.tick(input);
+  }
+
+  teleport(x: number, z: number): void {
+    const p = this.player;
+    p.x = p.prevX = x;
+    p.z = p.prevZ = z;
+    p.speed = 0;
+  }
+
+  stateHash(): number {
+    const p = this.player;
+    return hash32(this.clock.tick, p.x, p.z, p.facing, this.zones.version);
+  }
+
+  private move(input: InputFrame): void {
+    const p = this.player;
+    p.prevX = p.x;
+    p.prevZ = p.z;
+    let dx = input.moveX;
+    let dz = input.moveZ;
+    const len = Math.hypot(dx, dz);
+    if (len > 1) {
+      dx /= len;
+      dz /= len;
+    }
+    if (len === 0) {
+      p.speed = 0;
+      return;
+    }
+    const speed = this.stats.get('player.moveSpeed', PLAYER_ID);
+    p.x += dx * speed * DT;
+    p.z += dz * speed * DT;
+    p.facing = Math.atan2(dx, dz);
+    this.resolveCollisions();
+    p.speed = Math.hypot(p.x - p.prevX, p.z - p.prevZ) / DT;
+  }
+
+  private resolveCollisions(): void {
+    const p = this.player;
+    for (const o of this.world.obstacles) {
+      const dx = p.x - o.x;
+      const dz = p.z - o.z;
+      const min = o.r + PLAYER_RADIUS;
+      const d = Math.hypot(dx, dz);
+      if (d < min && d > 1e-6) {
+        p.x = o.x + (dx / d) * min;
+        p.z = o.z + (dz / d) * min;
+      }
+    }
+    const limit = this.world.grid.radius - 0.5;
+    const r = Math.hypot(p.x, p.z);
+    if (r > limit) {
+      p.x *= limit / r;
+      p.z *= limit / r;
+    }
+  }
+}

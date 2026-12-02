@@ -6,7 +6,7 @@ Pure function `generateWorld(opts, hooks) → WorldData` plus `TileGrid`. Design
 ## Contract
 
 - Stages in order: `heightmap → terraces → biomes → pois → roads → goals → props → rules →
-  validate`. Rules hook in at stage `rules` (sorted by rule id) via `WorldGenHook`.
+validate`. Rules hook in at stage `rules` (sorted by rule id) via `WorldGenHook`.
 - `validate` flood-fills from spawn over walkable tiles (same terrace level or ramp). Every POI
   and goal target must be reachable and the tree plaza clear. Failure → retry with `seed + 1`
   (max 20) → hand-made `fallback.ts` layout. Generation never throws to the caller.

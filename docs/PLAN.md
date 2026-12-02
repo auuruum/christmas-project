@@ -22,16 +22,16 @@ judge can see all of them in one list, and the shake is a natural in-world excus
 
 **Light story (5 beats).**
 
-1. *Intro (menu room).* A cozy room at night. On the windowsill, a row of snow globes; one is dark
+1. _Intro (menu room)._ A cozy room at night. On the windowsill, a row of snow globes; one is dark
    and smells of Grinch (the final globe, visible on the shelf from the start).
-2. *Globes 1–4.* The elf restores each globe (lights, presents, tree). The Grinch watches from
+2. _Globes 1–4._ The elf restores each globe (lights, presents, tree). The Grinch watches from
    outside the glass, his meter of annoyance rising; he shakes the globe and leaves a curse.
    Short Grinch notes between globes (one line each, LT) tell his side: he hates the noise.
-3. *Grinch's globe (final).* A dark, windy mountain globe with one lonely house. All curses met so
+3. _Grinch's globe (final)._ A dark, windy mountain globe with one lonely house. All curses met so
    far can appear here. Goals: light his house, bring him a present, decorate his crooked tree.
-4. *Ending.* On the last goal the Grinch's meter overflows into a heart; he stops shaking, the dark
+4. _Ending._ On the last goal the Grinch's meter overflows into a heart; he stops shaking, the dark
    globe lights up on the shelf, camera pulls back to the whole lit shelf and the room.
-5. *Credits.* Scroll with the list of every disruption ("Grinčo trukdžiai, kuriuos įveikei"),
+5. _Credits._ Scroll with the list of every disruption ("Grinčo trukdžiai, kuriuos įveikei"),
    asset credits and the challenge mention.
 
 Lithuanian flavour, low-cost: šiaudinukai (straw ornaments) as tree decorations, Kūčių table
@@ -59,13 +59,13 @@ Enter globe (seeded) ──► goals shown (1–3) ──► play: walk, interac
 
 ### Run structure (target 35–50 min for a first run)
 
-| Globe | Name (LT, draft) | Grid radius (tiles) | Goals | Active curses | Target time |
-|-------|------------------|---------------------|-------|---------------|-------------|
-| 1 | Kaimelis | 11 | 1 (tutorial: light 3 houses) | 1 (always #1) | 4–6 min |
-| 2 | Pušynas | 13 | 2 | 2 | 6–8 min |
-| 3 | Ežeras | 15 | 2 | 3 | 7–9 min |
-| 4 | Miestelis | 17 | 3 | 3–4 | 8–10 min |
-| 5 | Grinčo kalnas (final) | 17 | 3 fixed story goals | all unlocked, 4 picked | 8–12 min |
+| Globe | Name (LT, draft)      | Grid radius (tiles) | Goals                        | Active curses          | Target time |
+| ----- | --------------------- | ------------------- | ---------------------------- | ---------------------- | ----------- |
+| 1     | Kaimelis              | 11                  | 1 (tutorial: light 3 houses) | 1 (always #1)          | 4–6 min     |
+| 2     | Pušynas               | 13                  | 2                            | 2                      | 6–8 min     |
+| 3     | Ežeras                | 15                  | 2                            | 3                      | 7–9 min     |
+| 4     | Miestelis             | 17                  | 3                            | 3–4                    | 8–10 min    |
+| 5     | Grinčo kalnas (final) | 17                  | 3 fixed story goals          | all unlocked, 4 picked | 8–12 min    |
 
 - **Goals** come from a data-driven pool (`src/goals/defs.ts`): light houses, collect presents
   and bring them to the tree, hang šiaudinukai on the central tree, wake sleeping reindeer with a
@@ -100,7 +100,7 @@ Enter globe (seeded) ──► goals shown (1–3) ──► play: walk, interac
 Two layers, enforced by folder rules:
 
 - **Simulation** (headless, deterministic): world, entities, stats, zones, physics, events, rules,
-  goals. Runs in Node under Vitest without a renderer or DOM. May import `three` *math* classes
+  goals. Runs in Node under Vitest without a renderer or DOM. May import `three` _math_ classes
   (`Vector3`, `Quaternion`, `MathUtils`) but never `WebGLRenderer`, materials, loaders or DOM.
 - **Presentation**: rendering, globe visuals, cameras, particles, UI, audio. Reads simulation
   state and listens to the event bus; never mutates simulation state except through input
@@ -126,9 +126,9 @@ Two layers, enforced by folder rules:
 export const DT = 1 / 60;
 
 export interface SimClock {
-  readonly tick: number;        // increments once per fixed step
-  readonly time: number;        // tick * DT, seconds
-  readonly timeScale: number;   // 0 while paused; slow-mo stays deterministic by skipping ticks
+  readonly tick: number; // increments once per fixed step
+  readonly time: number; // tick * DT, seconds
+  readonly timeScale: number; // 0 while paused; slow-mo stays deterministic by skipping ticks
 }
 
 export interface FixedLoop {
@@ -136,11 +136,12 @@ export interface FixedLoop {
   stop(): void;
   /** Advance exactly n ticks synchronously (tests, debug fast-forward, autoplay bot). */
   advance(n: number): void;
-  onTick(fn: (clock: SimClock) => void): () => void;    // simulation
+  onTick(fn: (clock: SimClock) => void): () => void; // simulation
   onFrame(fn: (alpha: number, frameDt: number) => void): () => void; // presentation only
 }
 
-export interface Scheduler {   // sim-time timers, owned per globe, auto-cleared on teardown
+export interface Scheduler {
+  // sim-time timers, owned per globe, auto-cleared on teardown
   after(seconds: number, fn: () => void): () => void;
   every(seconds: number, fn: () => void): () => void;
 }
@@ -161,12 +162,21 @@ Boot ─► Loading ─► Menu ─► TransitionIn ─► Playing ⇄ Paused
 
 ```ts
 export type GameState =
-  | 'Boot' | 'Loading' | 'Menu' | 'TransitionIn' | 'Playing' | 'Paused'
-  | 'BlessingPick' | 'TransitionOut' | 'Shelf' | 'Ending' | 'Credits';
+  | 'Boot'
+  | 'Loading'
+  | 'Menu'
+  | 'TransitionIn'
+  | 'Playing'
+  | 'Paused'
+  | 'BlessingPick'
+  | 'TransitionOut'
+  | 'Shelf'
+  | 'Ending'
+  | 'Credits';
 
 export interface StateMachine {
   readonly current: GameState;
-  go(next: GameState, payload?: unknown): void;   // throws on an illegal transition
+  go(next: GameState, payload?: unknown): void; // throws on an illegal transition
   can(next: GameState): boolean;
 }
 ```
@@ -181,12 +191,20 @@ Abstract actions; game code never reads keys.
 ```ts
 export type Axis = 'moveX' | 'moveY';
 export type Action =
-  | 'interact' | 'useTool' | 'ringBell' | 'rotateCamLeft' | 'rotateCamRight'
-  | 'pause' | 'confirm' | 'cancel' | 'toggleCurses';
+  | 'interact'
+  | 'useTool'
+  | 'ringBell'
+  | 'rotateCamLeft'
+  | 'rotateCamRight'
+  | 'pause'
+  | 'confirm'
+  | 'cancel'
+  | 'toggleCurses';
 
-export interface InputFrame {           // sampled once per tick
-  axes: Record<Axis, number>;           // -1..1, already camera-relative after the iso transform
-  pressed: ReadonlySet<Action>;         // edge-triggered this tick (buffered between frames)
+export interface InputFrame {
+  // sampled once per tick
+  axes: Record<Axis, number>; // -1..1, already camera-relative after the iso transform
+  pressed: ReadonlySet<Action>; // edge-triggered this tick (buffered between frames)
   held: ReadonlySet<Action>;
 }
 
@@ -200,7 +218,7 @@ export interface InputTransform {
 export interface InputSystem {
   sample(clock: SimClock): InputFrame;
   addTransform(t: InputTransform): () => void;
-  setSource(src: InputSource): void;    // keyboard+mouse, gamepad, scripted (tests/bot)
+  setSource(src: InputSource): void; // keyboard+mouse, gamepad, scripted (tests/bot)
 }
 ```
 
@@ -223,15 +241,18 @@ export type ShotId = 'room.wide' | 'room.globe' | 'globe.iso' | 'room.shelf' | '
 export interface Shot {
   id: ShotId;
   camera: 'perspective' | 'ortho';
-  position: Vector3; target: Vector3; fov?: number; orthoHeight?: number;
+  position: Vector3;
+  target: Vector3;
+  fov?: number;
+  orthoHeight?: number;
 }
 
 export interface CameraDirector {
   readonly active: THREE.Camera;
   cut(shot: ShotId): void;
   transition(to: ShotId, opts?: { duration?: number; skippable?: boolean }): Promise<void>;
-  skip(): void;                          // jump to the end pose (click / Esc)
-  addModifier(m: CameraModifier): () => void;  // rules: zoom, lock rotation, wobble
+  skip(): void; // jump to the end pose (click / Esc)
+  addModifier(m: CameraModifier): () => void; // rules: zoom, lock rotation, wobble
 }
 ```
 
@@ -266,7 +287,7 @@ export type Events = {
   'globe:completed': { index: number };
   'goal:progress': { goalId: string; current: number; target: number };
   'goal:completed': { goalId: string };
-  'cheer': { amount: number; source: string };
+  cheer: { amount: number; source: string };
   'grinch:meter': { value: number; max: number };
   'shake:requested': { source: ShakeSource; strength: number };
   'shake:started': { strength: number };
@@ -274,7 +295,7 @@ export type Events = {
   'shake:settled': {};
   'zone:enter': { zoneId: string; entityId: EntityId; tags: readonly string[] };
   'zone:exit': { zoneId: string; entityId: EntityId; tags: readonly string[] };
-  'interact': { entityId: EntityId; targetId: EntityId };
+  interact: { entityId: EntityId; targetId: EntityId };
   'item:picked': { entityId: EntityId; itemId: EntityId; kind: string };
   'item:dropped': { entityId: EntityId; itemId: EntityId; kind: string };
   'player:respawn': { reason: 'fell' | 'stuck' | 'hazard' };
@@ -289,7 +310,12 @@ export type Bus = Emitter<Events>;
 export type Hooks = {
   'interact:before': { actor: EntityId; target: EntityId; cancel(): void };
   'cheer:before': { amount: number; source: string; setAmount(n: number): void };
-  'shake:before': { source: ShakeSource; strength: number; cancel(): void; setStrength(n: number): void };
+  'shake:before': {
+    source: ShakeSource;
+    strength: number;
+    cancel(): void;
+    setStrength(n: number): void;
+  };
   'respawn:before': { reason: string; setPosition(p: Vector3): void };
 };
 export interface HookBus {
@@ -307,17 +333,17 @@ mulberry32 core; string-keyed **forks** so adding a new consumer never shifts an
 
 ```ts
 export interface Rng {
-  next(): number;                       // [0, 1)
+  next(): number; // [0, 1)
   int(minIncl: number, maxIncl: number): number;
   range(min: number, max: number): number;
   pick<T>(items: readonly T[]): T;
   weighted<T>(items: readonly { item: T; weight: number }[]): T;
   shuffle<T>(items: T[]): T[];
   chance(p: number): boolean;
-  fork(key: string): Rng;               // seed = hash32(parentSeed, key)
+  fork(key: string): Rng; // seed = hash32(parentSeed, key)
 }
 export function createRng(seed: number): Rng;
-export function hash32(...parts: (number | string)[]): number;  // FNV-1a/murmur-style mix
+export function hash32(...parts: (number | string)[]): number; // FNV-1a/murmur-style mix
 ```
 
 Seeds: `runSeed` (random at new run, shown in pause menu, can be typed in `?seed=`),
@@ -332,26 +358,28 @@ Pure function from seed + options to a `WorldData`. Pipeline of named stages so 
 export interface WorldGenOptions {
   seed: number;
   globeIndex: number;
-  radius: number;               // tiles
-  terraceLevels: number;        // e.g. 4
+  radius: number; // tiles
+  terraceLevels: number; // e.g. 4
   biomeSet: BiomeId[];
   goals: GoalDefId[];
 }
 
-export interface WorldDraft {     // mutable during generation
+export interface WorldDraft {
+  // mutable during generation
   grid: TileGrid;
-  pois: Poi[];                  // tree (center), houses, lake, reindeer pen, spawn
+  pois: Poi[]; // tree (center), houses, lake, reindeer pen, spawn
   roads: TilePath[];
   props: PropSpawn[];
   goalTargets: GoalTargetSpawn[];
-  zones: ZoneSpec[];            // initial zones (e.g. drifts) to create at load
-  rng: Rng;                     // forked 'worldgen'
+  zones: ZoneSpec[]; // initial zones (e.g. drifts) to create at load
+  rng: Rng; // forked 'worldgen'
 }
 
 export type GenStage =
-  | 'heightmap' | 'terraces' | 'biomes' | 'pois' | 'roads' | 'goals' | 'props' | 'rules' | 'validate';
+  'heightmap' | 'terraces' | 'biomes' | 'pois' | 'roads' | 'goals' | 'props' | 'rules' | 'validate';
 
-export interface WorldGenHook {   // registered by rules (stage 'rules' runs all of them)
+export interface WorldGenHook {
+  // registered by rules (stage 'rules' runs all of them)
   ruleId: string;
   stage: Exclude<GenStage, 'validate'>;
   apply(draft: WorldDraft, rng: Rng): void;
@@ -374,7 +402,7 @@ Stages:
 6. **goals**: place goal targets from the chosen `GoalDef`s near suitable POIs.
 7. **props**: trees, rocks, fences, loose physics props (presents, barrels, sleds) by biome density.
 8. **rules**: run `WorldGenHook`s of active rules in rule-id order (e.g. #1 places initial drifts
-   on roads). Rules that change terrain do it here, *before* validation.
+   on roads). Rules that change terrain do it here, _before_ validation.
 9. **validate**: flood-fill from spawn over walkable tiles (same level or ramp); every POI and goal
    target must be reachable and the tree plaza must be clear. On failure regenerate with
    `seed + 1` (up to 20 attempts, logged in dev); after that fall back to a hand-made safe layout
@@ -383,24 +411,36 @@ Stages:
 ### 3.8 Tiles and pathfinding (`src/world/grid.ts`, `src/nav/`)
 
 ```ts
-export const enum TileFlag { Walkable = 1, Road = 2, Water = 4, Ice = 8, Blocked = 16, Ramp = 32, Plaza = 64 }
+export const enum TileFlag {
+  Walkable = 1,
+  Road = 2,
+  Water = 4,
+  Ice = 8,
+  Blocked = 16,
+  Ramp = 32,
+  Plaza = 64,
+}
 
 export interface TileGrid {
-  readonly size: number;            // square side, circle clipped by radius
+  readonly size: number; // square side, circle clipped by radius
   readonly radius: number;
-  level: Uint8Array;                // terrace level per tile
+  level: Uint8Array; // terrace level per tile
   flags: Uint16Array;
   biome: Uint8Array;
   idx(x: number, z: number): number;
   inGlobe(x: number, z: number): boolean;
   worldToTile(p: Vector3): { x: number; z: number } | null;
   tileCenter(x: number, z: number): Vector3;
-  setFlag(x: number, z: number, f: TileFlag, on: boolean): void;   // emits 'grid:changed'
+  setFlag(x: number, z: number, f: TileFlag, on: boolean): void; // emits 'grid:changed'
 }
 
 export interface NavQuery {
-  findPath(from: TileRef, to: TileRef, opts?: { costFn?: (t: TileRef) => number; maxNodes?: number }): TileRef[] | null;
-  reachable(from: TileRef): Uint8Array;   // flood-fill mask, used by validation and the stuck check
+  findPath(
+    from: TileRef,
+    to: TileRef,
+    opts?: { costFn?: (t: TileRef) => number; maxNodes?: number },
+  ): TileRef[] | null;
+  reachable(from: TileRef): Uint8Array; // flood-fill mask, used by validation and the stuck check
 }
 ```
 
@@ -416,7 +456,7 @@ export type EntityId = number & { readonly __brand: 'EntityId' };
 
 export interface Components {
   transform: { pos: Vector3; rotY: number };
-  body: PhysicsHandle;                       // from src/physics
+  body: PhysicsHandle; // from src/physics
   mover: { baseSpeed: number; velocity: Vector3; controlLock: number };
   interactable: { radius: number; verb: StringKey };
   carryable: { kind: string };
@@ -424,7 +464,7 @@ export interface Components {
   goalTarget: { goalId: string; done: boolean };
   light: { on: boolean; intensity: number };
   ai: { behavior: string; state: Record<string, unknown> };
-  view: { model: string; scale?: number };  // presentation looks this up; sim never reads it
+  view: { model: string; scale?: number }; // presentation looks this up; sim never reads it
 }
 
 export interface EntityStore {
@@ -435,8 +475,8 @@ export interface EntityStore {
   has(id: EntityId, tag: string): boolean;
   addTag(id: EntityId, tag: string): void;
   removeTag(id: EntityId, tag: string): void;
-  query(tags: readonly string[]): Iterable<EntityId>;            // AND of tags
-  near(pos: Vector3, radius: number, tag?: string): EntityId[];  // spatial hash, cell 2 m
+  query(tags: readonly string[]): Iterable<EntityId>; // AND of tags
+  near(pos: Vector3, radius: number, tag?: string): EntityId[]; // spatial hash, cell 2 m
 }
 ```
 
@@ -450,39 +490,58 @@ Every tunable number that a rule or blessing could change is a **stat**, read ev
 
 ```ts
 export type StatId =
-  | 'player.moveSpeed' | 'player.accel' | 'player.friction' | 'player.interactRadius'
-  | 'player.carryCapacity' | 'player.scale' | 'player.controlLockOnShake'
-  | 'grinch.meterGain' | 'grinch.meterMax'
-  | 'shake.strength' | 'shake.cooldown' | 'shake.controlLock'
-  | 'physics.gravityScale' | 'world.visibility' | 'world.snowRate'
-  | 'camera.zoom' | 'audio.musicRate';
+  | 'player.moveSpeed'
+  | 'player.accel'
+  | 'player.friction'
+  | 'player.interactRadius'
+  | 'player.carryCapacity'
+  | 'player.scale'
+  | 'player.controlLockOnShake'
+  | 'grinch.meterGain'
+  | 'grinch.meterMax'
+  | 'shake.strength'
+  | 'shake.cooldown'
+  | 'shake.controlLock'
+  | 'physics.gravityScale'
+  | 'world.visibility'
+  | 'world.snowRate'
+  | 'camera.zoom'
+  | 'audio.musicRate';
 
 export type ModPhase = 'add' | 'mul' | 'cap' | 'final';
 
 export interface StatModifier {
-  id: string;                    // unique, e.g. 'trukdis-01:drift'
+  id: string; // unique, e.g. 'trukdis-01:drift'
   stat: StatId;
   phase: ModPhase;
   op: 'add' | 'mul' | 'min' | 'max' | 'set';
   value: number | ((ctx: StatContext) => number);
-  order?: number;                // within a phase; ties broken by id (deterministic)
-  source: string;                // rule id, for the debug panel
+  order?: number; // within a phase; ties broken by id (deterministic)
+  source: string; // rule id, for the debug panel
   when?: (ctx: StatContext) => boolean;
 }
 
-export interface StatContext { entity: EntityId | null; clock: SimClock; zones: ZoneQuery; store: EntityStore }
+export interface StatContext {
+  entity: EntityId | null;
+  clock: SimClock;
+  zones: ZoneQuery;
+  store: EntityStore;
+}
 
 export interface Stats {
   base(stat: StatId): number;
   setBase(stat: StatId, v: number): void;
   get(stat: StatId, entity?: EntityId | null): number;
-  explain(stat: StatId, entity?: EntityId | null): { base: number; steps: { id: string; op: string; value: number; after: number }[] };
+  explain(
+    stat: StatId,
+    entity?: EntityId | null,
+  ): { base: number; steps: { id: string; op: string; value: number; after: number }[] };
   addModifier(m: StatModifier): () => void;
 }
 ```
 
 Evaluation: `base → add → mul → cap (min/max) → final`. Within each phase sort by
-`(order, id)`. `final` is for effects that must hold *exactly* regardless of other modifiers;
+`(order, id)`. `final` is for effects that must hold _exactly_ regardless of other modifiers;
 disruption #1 uses `final` so "inside a drift = exactly 0.5 × the speed you'd have outside"
 even with speed blessings and caps. `explain()` feeds the debug panel.
 
@@ -494,15 +553,15 @@ Gameplay areas live outside Rapier (cheap, deterministic, easy to test).
 export type ZoneShape =
   | { kind: 'circle'; x: number; z: number; r: number }
   | { kind: 'rect'; x: number; z: number; hw: number; hd: number; rotY?: number }
-  | { kind: 'tiles'; tiles: readonly number[] };            // grid indices
+  | { kind: 'tiles'; tiles: readonly number[] }; // grid indices
 
 export interface Zone {
   id: string;
-  tags: readonly string[];          // 'drift', 'ice', 'fog', 'portal', ...
+  tags: readonly string[]; // 'drift', 'ice', 'fog', 'portal', ...
   shape: ZoneShape;
   data?: Record<string, number | string>;
-  source: string;                   // rule id
-  expiresAt?: number;               // sim time
+  source: string; // rule id
+  expiresAt?: number; // sim time
 }
 
 export interface ZoneQuery {
@@ -520,7 +579,7 @@ export interface ZoneSystem extends ZoneQuery {
 
 /** Continuous per-tile values (snow depth, wind, warmth, fog density). */
 export interface Field<T extends number | Vector2> {
-  sample(x: number, z: number): T;   // bilinear
+  sample(x: number, z: number): T; // bilinear
   set(tileIdx: number, v: T): void;
 }
 ```
@@ -538,11 +597,16 @@ export type PhysicsHandle = number & { readonly __brand: 'PhysicsHandle' };
 export interface PhysicsWorld {
   /** Fixed 1/60 step; called by the sim tick only. */
   step(): void;
-  setGravity(dir: Vector3, scale: number): void;     // tilted during shakes
-  addTerrain(grid: TileGrid): void;                   // heightfield or merged cuboids per terrace
+  setGravity(dir: Vector3, scale: number): void; // tilted during shakes
+  addTerrain(grid: TileGrid): void; // heightfield or merged cuboids per terrace
   addDomeRing(radius: number, height: number, segments: number): void;
   addStaticBox(pos: Vector3, half: Vector3, rotY?: number): PhysicsHandle;
-  addLoose(desc: { pos: Vector3; half: Vector3; mass: number; shape: 'box' | 'cylinder' | 'ball' }): PhysicsHandle;
+  addLoose(desc: {
+    pos: Vector3;
+    half: Vector3;
+    mass: number;
+    shape: 'box' | 'cylinder' | 'ball';
+  }): PhysicsHandle;
   addSensor(pos: Vector3, radius: number, entity: EntityId): PhysicsHandle;
   addCharacter(pos: Vector3, radius: number, halfHeight: number): CharacterHandle;
   moveCharacter(c: CharacterHandle, desired: Vector3): { pos: Vector3; grounded: boolean };
@@ -554,7 +618,7 @@ export interface PhysicsWorld {
   remove(h: PhysicsHandle): void;
   dispose(): void;
 }
-export function initPhysics(): Promise<void>;          // wraps `await RAPIER.init()`
+export function initPhysics(): Promise<void>; // wraps `await RAPIER.init()`
 export function createPhysicsWorld(): PhysicsWorld;
 ```
 
@@ -587,15 +651,20 @@ Implementation notes (verified against the 0.21.0 typings):
   biome, flat shading), one draw call per globe.
 
 ```ts
-export interface ShakeParams { stiffness: number; damping: number; maxTiltDeg: number; rattleHz: number }
+export interface ShakeParams {
+  stiffness: number;
+  damping: number;
+  maxTiltDeg: number;
+  rattleHz: number;
+}
 
 export interface GlobeShaker {
   /** Add an impulse to the tilt spring (pitch/roll) with a small yaw rattle. */
   kick(strength: number, dir?: Vector2): void;
-  update(dt: number): void;              // damped spring, semi-implicit Euler, sim tick
+  update(dt: number): void; // damped spring, semi-implicit Euler, sim tick
   readonly tilt: { pitch: number; roll: number; yaw: number };
-  readonly angularAccel: Vector3;        // for snow particles and gravity tilt
-  readonly energy: number;               // 0 when settled; 'shake:settled' when < epsilon for 0.3 s
+  readonly angularAccel: Vector3; // for snow particles and gravity tilt
+  readonly energy: number; // 0 when settled; 'shake:settled' when < epsilon for 0.3 s
 }
 ```
 
@@ -620,19 +689,23 @@ export interface ShakeEventDef {
   kind: 'general' | 'disruption';
   weight: number | ((ctx: ShakeContext) => number);
   condition?: (ctx: ShakeContext) => boolean;
-  cooldownShakes?: number;        // can't repeat within N shakes
+  cooldownShakes?: number; // can't repeat within N shakes
   minGlobe?: number;
   /** At shake peak. Return an optional cleanup that runs on 'shake:settled' or teardown. */
   apply(ctx: ShakeContext, strength: number): void | (() => void);
 }
 
-export interface ShakeContext extends RuleContext { shakeIndex: number; strength: number; history: readonly string[] }
+export interface ShakeContext extends RuleContext {
+  shakeIndex: number;
+  strength: number;
+  history: readonly string[];
+}
 
 export interface ShakeDirector {
-  request(source: ShakeSource, strength: number): void;   // queued, runs hooks 'shake:before'
+  request(source: ShakeSource, strength: number): void; // queued, runs hooks 'shake:before'
   registerEvent(def: ShakeEventDef): () => void;
   registerTrigger(t: ShakeTrigger): () => void;
-  force(eventId: string, strength?: number): void;         // debug + tests
+  force(eventId: string, strength?: number): void; // debug + tests
   readonly busy: boolean;
 }
 ```
@@ -657,24 +730,24 @@ The heart of adaptability. A rule is one folder, one default export.
 export type RuleKind = 'disruption' | 'blessing' | 'core';
 
 export interface RuleDef {
-  id: string;                   // 'trukdis-01', 'blessing-shovel'
+  id: string; // 'trukdis-01', 'blessing-shovel'
   kind: RuleKind;
-  day?: number;                 // disruption number 1..21
-  released?: string;            // ISO date, disruptions only
-  name: StringKey;              // 'rules.trukdis01.name'
-  description: StringKey;       // what the player experiences
-  task?: StringKey;             // original Grinch task text (LT), for the curse card back
-  icon: string;                 // UI icon id
+  day?: number; // disruption number 1..21
+  released?: string; // ISO date, disruptions only
+  name: StringKey; // 'rules.trukdis01.name'
+  description: StringKey; // what the player experiences
+  task?: StringKey; // original Grinch task text (LT), for the curse card back
+  icon: string; // UI icon id
   /** When this rule is active as a curse. Default: picked by the curse selector per globe. */
   activation?: { always?: boolean; minGlobe?: number; weight?: number };
-  conflicts?: string[];         // rule ids that must not be active at the same time
+  conflicts?: string[]; // rule ids that must not be active at the same time
   worldGen?: Omit<WorldGenHook, 'ruleId'>[];
   setup(ctx: RuleContext): void | (() => void);
 }
 
 export interface RuleContext {
   readonly ruleId: string;
-  readonly rng: Rng;                          // forked 'rule:<id>' from the globe seed
+  readonly rng: Rng; // forked 'rule:<id>' from the globe seed
   readonly clock: SimClock;
   readonly bus: Bus;
   readonly hooks: HookBus;
@@ -690,7 +763,7 @@ export interface RuleContext {
   readonly scheduler: Scheduler;
   readonly goals: GoalRegistry;
   /** Presentation hooks; undefined in headless tests. */
-  readonly view?: RuleViewContext;            // hud indicators, post-fx slots, camera mods, audio, particles
+  readonly view?: RuleViewContext; // hud indicators, post-fx slots, camera mods, audio, particles
   onTick(fn: (clock: SimClock) => void, phase?: 'pre' | 'post'): void;
   on<K extends keyof Events>(type: K, fn: (e: Events[K]) => void): void;
   /** Register any extra cleanup. */
@@ -707,7 +780,7 @@ count back to baseline after teardown).
 
 ```ts
 export interface RuleManager {
-  all(): readonly RuleDef[];                      // from src/disruptions/index.ts + src/rules/
+  all(): readonly RuleDef[]; // from src/disruptions/index.ts + src/rules/
   active(): readonly string[];
   activate(id: string): void;
   deactivate(id: string): void;
@@ -742,10 +815,10 @@ so a new rule shows up in the in-game list automatically.
 
 ```ts
 export interface GoalDef {
-  id: string;                         // 'light-houses'
+  id: string; // 'light-houses'
   name: StringKey;
   minGlobe?: number;
-  place(draft: WorldDraft, rng: Rng): GoalTargetSpawn[];   // called by world gen
+  place(draft: WorldDraft, rng: Rng): GoalTargetSpawn[]; // called by world gen
   create(ctx: RuleContext): GoalInstance;
 }
 export interface GoalInstance {
@@ -754,7 +827,10 @@ export interface GoalInstance {
   readonly done: boolean;
   dispose(): void;
 }
-export interface GoalRegistry { register(def: GoalDef): () => void; active(): readonly GoalInstance[] }
+export interface GoalRegistry {
+  register(def: GoalDef): () => void;
+  active(): readonly GoalInstance[];
+}
 ```
 
 Completion of all active goals → `BlessingPick`. Goals emit `cheer` on progress, which feeds
@@ -783,8 +859,17 @@ HTML/CSS overlay above the canvas, no framework (small typed DOM helpers). All t
   reduced motion (defaults from `prefers-reduced-motion`), key hints.
 
 ```ts
-export interface HudIndicator { id: string; icon: string; text: () => string; visible: () => boolean; priority: number }
-export interface Hud { addIndicator(i: HudIndicator): () => void; toast(key: StringKey, params?: object): void }
+export interface HudIndicator {
+  id: string;
+  icon: string;
+  text: () => string;
+  visible: () => boolean;
+  priority: number;
+}
+export interface Hud {
+  addIndicator(i: HudIndicator): () => void;
+  toast(key: StringKey, params?: object): void;
+}
 ```
 
 ### 3.19 Audio (`src/audio/`)
@@ -797,8 +882,8 @@ export interface AudioManager {
   play(id: SoundId, opts?: { volume?: number; rate?: number; loop?: boolean; bus?: Bus3 }): number;
   stop(id: SoundId | number): void;
   setBusVolume(bus: Bus3, v: number): void;
-  setRate(bus: Bus3, rate: number): void;     // rules: e.g. slowed music
-  unlock(): void;                             // first user gesture
+  setRate(bus: Bus3, rate: number): void; // rules: e.g. slowed music
+  unlock(): void; // first user gesture
 }
 ```
 
@@ -838,15 +923,15 @@ Saved only **between globes** (on `Shelf`) and on settings change, never mid-phy
 export interface SaveV1 {
   version: 1;
   runSeed: number;
-  globeIndex: number;                  // next globe to play
-  completedGlobes: { index: number; seed: number; name: string }[];  // shelf display
+  globeIndex: number; // next globe to play
+  completedGlobes: { index: number; seed: number; name: string }[]; // shelf display
   blessings: string[];
   seenRules: string[];
   finished: boolean;
 }
 export interface SaveStore {
-  load(): SaveV1 | null;               // validates shape; corrupt → null + toast
-  save(s: SaveV1): void;               // try/catch (quota, private mode)
+  load(): SaveV1 | null; // validates shape; corrupt → null + toast
+  save(s: SaveV1): void; // try/catch (quota, private mode)
   clear(): void;
 }
 ```
@@ -967,38 +1052,38 @@ If a disruption does not fit the concept at all: implement it literally as a sep
 Plausible future disruption types and which system absorbs them. This is the reason the
 interfaces in §3 exist; if a disruption needs a hook that is missing, add it to the core.
 
-| # | Kind | Example | Absorbed by | Hook that must exist |
-|---|------|---------|-------------|----------------------|
-| 1 | Slow zones | Deep snowdrifts (#1) | Zones + stat `final` mul | `ZoneSystem`, `StatModifier.phase` |
-| 2 | Slippery ground | Ice: momentum, can't stop | Movement uses accel/friction stats | `player.accel`, `player.friction`, zone tag `ice` |
-| 3 | Reversed / rotated controls | Left is right | Input transforms | `InputTransform` |
-| 4 | Input delay / sticky keys | 0.5 s lag | Input transform with a tick buffer | `InputTransform` + `SimClock` |
-| 5 | Reduced visibility | Fog, blizzard | Post-fx slot + `world.visibility` stat + fog field | `view.postFx.add`, `Field` |
-| 6 | Darkness | Lights out, carry a lantern | Lighting controller + `light` component | `view.lighting`, entities |
-| 7 | Chasing enemies | Grinch's snowmen | Entities + `ai` component + nav | `EntityStore`, `NavQuery`, `respawn:before` |
-| 8 | Projectiles | Snowballs knock you back | Loose physics bodies + sensor events | `addLoose`, `drainSensorEvents`, control lock |
-| 9 | Time limit | Finish before midnight | Scheduler on sim time + HUD timer + setback | `Scheduler`, `HudIndicator` |
-| 10 | Wind / forces | Gusts push the elf | Vector field sampled in movement + impulses | `Field<Vector2>`, movement reads forces |
-| 11 | Gravity change | Low gravity, bouncy | Physics gravity scale stat | `physics.gravityScale`, `setGravity` |
-| 12 | More shakes | Earthquake every 30 s | New shake trigger | `registerTrigger`, `shake.cooldown` stat |
-| 13 | Item theft | Grinch steals presents | Inventory + events + hooks | `inventory`, `item:dropped`, scheduler |
-| 14 | Economy | Pay coins to open gates | Counters + interact hooks | `interact:before` cancel, HUD indicator |
-| 15 | Audio | Music reversed / off-key | Audio bus rate/volume | `view.audio.setRate`, `audio.musicRate` |
-| 16 | UI sabotage | HUD hidden, fake meter | HUD visibility flags + indicator API | `Hud` flags, `HudIndicator` |
-| 17 | Camera sabotage | Rotation locked, zoom out, flipped | Camera modifiers | `CameraDirector.addModifier` |
-| 18 | Portals / teleports | Chimneys teleport | Zone `onEnter` + physics teleport | `zone:enter`, `teleport` |
-| 19 | Fake / mimic objects | Cursed presents | Tags + interact hooks + shake request | `interact:before`, `shake.request` |
-| 20 | Breaking world | Bridge collapses, lights go out | Grid mutation + re-validation | `grid.setFlag`, `nav.reachable`, `grid:changed` |
-| 21 | Weather | Blizzard, thaw | Particles + fields + stats | `world.snowRate`, `Field`, view particles |
-| 22 | Extra objective | Also find the Grinch's dog | New goal type | `GoalRegistry.register` |
-| 23 | Story / dialogue | Grinch taunts | Toasts / speech bubbles via i18n | `ui:toast`, `view.speech` |
-| 24 | Size change | Elf shrinks | Scale stat → recreate character collider | `player.scale`, physics re-add |
-| 25 | Random chaos | Random effect every N s | Scheduler + force shake event | `Scheduler`, `ShakeDirector.force` |
-| 26 | Colour theft | World goes grey | Post-fx slot (`HueSaturationEffect`) | `view.postFx.add` |
-| 27 | Day / night | Time of day cycle | Lighting controller driven by sim time | `view.lighting`, `SimClock` |
-| 28 | Mini-game | Sled race inside a globe | Mode inside `Playing` with its own goals | `GoalRegistry`, rule `setup` |
-| 29 | Meta / save | Grinch "steals" a shelf globe | Save layer events | `SaveStore`, shelf view |
-| 30 | Second character | Play as reindeer | Character config from stats + model swap | `view.model` component, stats |
+| #   | Kind                        | Example                            | Absorbed by                                        | Hook that must exist                              |
+| --- | --------------------------- | ---------------------------------- | -------------------------------------------------- | ------------------------------------------------- |
+| 1   | Slow zones                  | Deep snowdrifts (#1)               | Zones + stat `final` mul                           | `ZoneSystem`, `StatModifier.phase`                |
+| 2   | Slippery ground             | Ice: momentum, can't stop          | Movement uses accel/friction stats                 | `player.accel`, `player.friction`, zone tag `ice` |
+| 3   | Reversed / rotated controls | Left is right                      | Input transforms                                   | `InputTransform`                                  |
+| 4   | Input delay / sticky keys   | 0.5 s lag                          | Input transform with a tick buffer                 | `InputTransform` + `SimClock`                     |
+| 5   | Reduced visibility          | Fog, blizzard                      | Post-fx slot + `world.visibility` stat + fog field | `view.postFx.add`, `Field`                        |
+| 6   | Darkness                    | Lights out, carry a lantern        | Lighting controller + `light` component            | `view.lighting`, entities                         |
+| 7   | Chasing enemies             | Grinch's snowmen                   | Entities + `ai` component + nav                    | `EntityStore`, `NavQuery`, `respawn:before`       |
+| 8   | Projectiles                 | Snowballs knock you back           | Loose physics bodies + sensor events               | `addLoose`, `drainSensorEvents`, control lock     |
+| 9   | Time limit                  | Finish before midnight             | Scheduler on sim time + HUD timer + setback        | `Scheduler`, `HudIndicator`                       |
+| 10  | Wind / forces               | Gusts push the elf                 | Vector field sampled in movement + impulses        | `Field<Vector2>`, movement reads forces           |
+| 11  | Gravity change              | Low gravity, bouncy                | Physics gravity scale stat                         | `physics.gravityScale`, `setGravity`              |
+| 12  | More shakes                 | Earthquake every 30 s              | New shake trigger                                  | `registerTrigger`, `shake.cooldown` stat          |
+| 13  | Item theft                  | Grinch steals presents             | Inventory + events + hooks                         | `inventory`, `item:dropped`, scheduler            |
+| 14  | Economy                     | Pay coins to open gates            | Counters + interact hooks                          | `interact:before` cancel, HUD indicator           |
+| 15  | Audio                       | Music reversed / off-key           | Audio bus rate/volume                              | `view.audio.setRate`, `audio.musicRate`           |
+| 16  | UI sabotage                 | HUD hidden, fake meter             | HUD visibility flags + indicator API               | `Hud` flags, `HudIndicator`                       |
+| 17  | Camera sabotage             | Rotation locked, zoom out, flipped | Camera modifiers                                   | `CameraDirector.addModifier`                      |
+| 18  | Portals / teleports         | Chimneys teleport                  | Zone `onEnter` + physics teleport                  | `zone:enter`, `teleport`                          |
+| 19  | Fake / mimic objects        | Cursed presents                    | Tags + interact hooks + shake request              | `interact:before`, `shake.request`                |
+| 20  | Breaking world              | Bridge collapses, lights go out    | Grid mutation + re-validation                      | `grid.setFlag`, `nav.reachable`, `grid:changed`   |
+| 21  | Weather                     | Blizzard, thaw                     | Particles + fields + stats                         | `world.snowRate`, `Field`, view particles         |
+| 22  | Extra objective             | Also find the Grinch's dog         | New goal type                                      | `GoalRegistry.register`                           |
+| 23  | Story / dialogue            | Grinch taunts                      | Toasts / speech bubbles via i18n                   | `ui:toast`, `view.speech`                         |
+| 24  | Size change                 | Elf shrinks                        | Scale stat → recreate character collider           | `player.scale`, physics re-add                    |
+| 25  | Random chaos                | Random effect every N s            | Scheduler + force shake event                      | `Scheduler`, `ShakeDirector.force`                |
+| 26  | Colour theft                | World goes grey                    | Post-fx slot (`HueSaturationEffect`)               | `view.postFx.add`                                 |
+| 27  | Day / night                 | Time of day cycle                  | Lighting controller driven by sim time             | `view.lighting`, `SimClock`                       |
+| 28  | Mini-game                   | Sled race inside a globe           | Mode inside `Playing` with its own goals           | `GoalRegistry`, rule `setup`                      |
+| 29  | Meta / save                 | Grinch "steals" a shelf globe      | Save layer events                                  | `SaveStore`, shelf view                           |
+| 30  | Second character            | Play as reindeer                   | Character config from stats + model swap           | `view.model` component, stats                     |
 
 Design consequences baked into §3: movement reads all speed/accel/friction from stats and sums
 external forces; every rule registration is disposable; there are ordered cancellable hooks for
@@ -1074,20 +1159,20 @@ that rules can fill without touching core view code.
 
 ## 9. Performance budget
 
-| Item | Budget |
-|------|--------|
-| Target | 60 FPS at 1080p on integrated GPU (Intel Iris Xe class); 30 FPS floor on "Žema" |
-| Draw calls (gameplay) | ≤ 150 (terrain 1, instanced props per type, particles 1) |
-| Triangles | ≤ 300 k gameplay, ≤ 400 k menu room |
-| Snow particles | 4 000 (Aukšta 8 000, Žema 1 500), one `InstancedMesh` |
-| Shadows | one directional light, 2048 map (Žema: 1024, or off) |
-| Pixel ratio | `min(devicePixelRatio, 1.5)`; Žema 1.0 |
-| Post-fx | one `EffectPass` merging SMAA, Bloom, Vignette, ToneMapping (+ TiltShift on Aukšta) |
-| Physics | ≤ 150 dynamic bodies, sleep enabled; step ≤ 2 ms |
-| JS (gzip, excluding Rapier) | ≤ 600 KB |
-| Rapier compat | ≈ 1.65 MB gzip (WASM inlined as base64; 4.3 MB raw), separate chunk via dynamic import during Loading |
-| Assets total | ≤ 15 MB; models Draco/meshopt-compressed; audio .ogg ≤ 3 MB total music |
-| Time to loading screen | < 1 s (tiny HTML/CSS loader before any JS chunk) |
+| Item                        | Budget                                                                                                |
+| --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Target                      | 60 FPS at 1080p on integrated GPU (Intel Iris Xe class); 30 FPS floor on "Žema"                       |
+| Draw calls (gameplay)       | ≤ 150 (terrain 1, instanced props per type, particles 1)                                              |
+| Triangles                   | ≤ 300 k gameplay, ≤ 400 k menu room                                                                   |
+| Snow particles              | 4 000 (Aukšta 8 000, Žema 1 500), one `InstancedMesh`                                                 |
+| Shadows                     | one directional light, 2048 map (Žema: 1024, or off)                                                  |
+| Pixel ratio                 | `min(devicePixelRatio, 1.5)`; Žema 1.0                                                                |
+| Post-fx                     | one `EffectPass` merging SMAA, Bloom, Vignette, ToneMapping (+ TiltShift on Aukšta)                   |
+| Physics                     | ≤ 150 dynamic bodies, sleep enabled; step ≤ 2 ms                                                      |
+| JS (gzip, excluding Rapier) | ≤ 600 KB                                                                                              |
+| Rapier compat               | ≈ 1.65 MB gzip (WASM inlined as base64; 4.3 MB raw), separate chunk via dynamic import during Loading |
+| Assets total                | ≤ 15 MB; models Draco/meshopt-compressed; audio .ogg ≤ 3 MB total music                               |
+| Time to loading screen      | < 1 s (tiny HTML/CSS loader before any JS chunk)                                                      |
 
 Quality preset auto-picked from a 2-second FPS probe in the menu, adjustable in settings.
 Debug panel shows FPS, `renderer.info.render.calls`, triangles.
@@ -1124,22 +1209,22 @@ is not used).
 
 ## 11. Milestones and schedule (Europe/Vilnius)
 
-| Date | Milestone / focus | Disruption |
-|------|-------------------|------------|
-| Wed Dec 2 | Plan + CLAUDE.md; scaffold (Vite, TS, three, CI, Pages); flat iso grid, capsule elf, drift zones 0.5× (thin) | #1 thin |
-| Thu Dec 3 | Fixed loop, input actions, stat pipeline, Rule API; #1 retrofitted onto it | #2 |
-| Fri Dec 4 | World generator v1 (heightmap → terraces → roads → validation) | #3 |
-| Sat Dec 5 | Rapier wrapper, character controller, loose props, dome ring | #4 |
-| Sun Dec 6 | Globe view, glass shader, GlobeShaker, snow particles | #5 |
-| Mon Dec 7 | ShakeDirector + general events, Grinch meter, goals v1 | #6 |
-| Tue Dec 8 | HUD, curse cards, i18n wiring, save/load | #7 |
-| **Wed Dec 9** | **Core complete**: menu room + fly-in v1; one globe playable start to finish | #8 |
-| Dec 10–16 | Multiple globes, blessings, shelf, audio pass, art pass 1, deepen #1–#5 | #9–#15 |
-| Dec 17–22 | Grinch's globe + ending + credits skeleton, playthrough e2e, deepen #6–#12 | #16–#21 |
-| Dec 23 – Jan 1 | Story text, polish (animation, sound, juice), catch-up / deepen remaining disruptions, perf on a weak laptop, accessibility | catch-up |
-| **Sat Jan 2** | **Feature freeze**: bug fixes, docs, screenshots only | – |
-| Sun Jan 3 | Full regression (all 21 curses in catalog, 2 full runs, 3 browsers), README final | – |
-| **Mon Jan 4** | Final: tag `v1.0.0` by 20:00, only typo/README fixes after; 23:59 deadline | – |
+| Date           | Milestone / focus                                                                                                           | Disruption |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Wed Dec 2      | Plan + CLAUDE.md; scaffold (Vite, TS, three, CI, Pages); flat iso grid, capsule elf, drift zones 0.5× (thin)                | #1 thin    |
+| Thu Dec 3      | Fixed loop, input actions, stat pipeline, Rule API; #1 retrofitted onto it                                                  | #2         |
+| Fri Dec 4      | World generator v1 (heightmap → terraces → roads → validation)                                                              | #3         |
+| Sat Dec 5      | Rapier wrapper, character controller, loose props, dome ring                                                                | #4         |
+| Sun Dec 6      | Globe view, glass shader, GlobeShaker, snow particles                                                                       | #5         |
+| Mon Dec 7      | ShakeDirector + general events, Grinch meter, goals v1                                                                      | #6         |
+| Tue Dec 8      | HUD, curse cards, i18n wiring, save/load                                                                                    | #7         |
+| **Wed Dec 9**  | **Core complete**: menu room + fly-in v1; one globe playable start to finish                                                | #8         |
+| Dec 10–16      | Multiple globes, blessings, shelf, audio pass, art pass 1, deepen #1–#5                                                     | #9–#15     |
+| Dec 17–22      | Grinch's globe + ending + credits skeleton, playthrough e2e, deepen #6–#12                                                  | #16–#21    |
+| Dec 23 – Jan 1 | Story text, polish (animation, sound, juice), catch-up / deepen remaining disruptions, perf on a weak laptop, accessibility | catch-up   |
+| **Sat Jan 2**  | **Feature freeze**: bug fixes, docs, screenshots only                                                                       | –          |
+| Sun Jan 3      | Full regression (all 21 curses in catalog, 2 full runs, 3 browsers), README final                                           | –          |
+| **Mon Jan 4**  | Final: tag `v1.0.0` by 20:00, only typo/README fixes after; 23:59 deadline                                                  | –          |
 
 Daily rhythm Dec 2–22: morning disruption (time-boxed, §5) → commit + push → rest of the day on
 the milestone. Early disruptions may ship thin on the scaffold and be deepened when the core
@@ -1150,20 +1235,20 @@ history honest and daily.
 
 ## 12. Risk register
 
-| Risk | Likelihood | Impact | Mitigation |
-|------|-----------|--------|------------|
-| Scope creep (3D room, camera, physics, procgen, 21 disruptions) | High | High | Milestones with cuts: shelf animation, TiltShift, gamepad, heightfield, extra biomes are optional. Core first, thin disruptions always |
-| A disruption doesn't fit the globe concept | Medium | Medium | Rule API covers meta/UI/input/camera too; fallback "Grinch's trick" framing; literal version first |
-| Physics instability (tunnelling, jitter, props escaping) | Medium | High | Fixed step, terrain colliders never move, dome ring, CCD on small props, clamp impulses, out-of-bounds respawn, tests under max shake |
-| Performance on weak laptops | Medium | High | Budget §9, quality presets with FPS probe, instancing, Rapier sleeping, pixel ratio cap |
-| New disruption breaks earlier ones | High | High | Rules isolated in folders, auto-teardown, `allRules.test.ts`, per-rule tests forever, e2e smoke in CI, regression checklist |
-| Softlocks from procgen or shakes | Medium | High | Validation + fallback layout, re-validation on grid change, respawn at tree always available |
-| Rapier WASM loading fails / slow | Low | High | Loading screen with error message + retry; compat build (no separate .wasm fetch) |
-| Missed days (illness, travel, holidays) | Medium | Medium | Rules allow catch-up before Jan 4; thin version takes ≤ 3 h; keep notes per day |
-| Burnout | Medium | High | 5 h cap on disruption work, one rest evening per week (core work only), freeze Jan 2 |
-| Toolchain churn (TS 7 vs typescript-eslint) | Medium | Low | Pin TS 6.0.x (typescript-eslint 8.74 supports `<6.1`), lockfile, no upgrades after Dec 20 |
-| External PRs break history or code | Low | Medium | Branch protection, CI required, squash-merge with convention |
-| IP (Grinch look, assets) | Low | Medium | Original Grinch design, CC0/CC-BY assets only, `ASSETS.md` check |
+| Risk                                                            | Likelihood | Impact | Mitigation                                                                                                                             |
+| --------------------------------------------------------------- | ---------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Scope creep (3D room, camera, physics, procgen, 21 disruptions) | High       | High   | Milestones with cuts: shelf animation, TiltShift, gamepad, heightfield, extra biomes are optional. Core first, thin disruptions always |
+| A disruption doesn't fit the globe concept                      | Medium     | Medium | Rule API covers meta/UI/input/camera too; fallback "Grinch's trick" framing; literal version first                                     |
+| Physics instability (tunnelling, jitter, props escaping)        | Medium     | High   | Fixed step, terrain colliders never move, dome ring, CCD on small props, clamp impulses, out-of-bounds respawn, tests under max shake  |
+| Performance on weak laptops                                     | Medium     | High   | Budget §9, quality presets with FPS probe, instancing, Rapier sleeping, pixel ratio cap                                                |
+| New disruption breaks earlier ones                              | High       | High   | Rules isolated in folders, auto-teardown, `allRules.test.ts`, per-rule tests forever, e2e smoke in CI, regression checklist            |
+| Softlocks from procgen or shakes                                | Medium     | High   | Validation + fallback layout, re-validation on grid change, respawn at tree always available                                           |
+| Rapier WASM loading fails / slow                                | Low        | High   | Loading screen with error message + retry; compat build (no separate .wasm fetch)                                                      |
+| Missed days (illness, travel, holidays)                         | Medium     | Medium | Rules allow catch-up before Jan 4; thin version takes ≤ 3 h; keep notes per day                                                        |
+| Burnout                                                         | Medium     | High   | 5 h cap on disruption work, one rest evening per week (core work only), freeze Jan 2                                                   |
+| Toolchain churn (TS 7 vs typescript-eslint)                     | Medium     | Low    | Pin TS 6.0.x (typescript-eslint 8.74 supports `<6.1`), lockfile, no upgrades after Dec 20                                              |
+| External PRs break history or code                              | Low        | Medium | Branch protection, CI required, squash-merge with convention                                                                           |
+| IP (Grinch look, assets)                                        | Low        | Medium | Original Grinch design, CC0/CC-BY assets only, `ASSETS.md` check                                                                       |
 
 ---
 
@@ -1195,8 +1280,8 @@ history honest and daily.
 
 ## 14. Open questions
 
-1. **Title.** Options: *Supurtytos Kalėdos* (working title), *Stiklinės Kalėdos*,
-   *Grinčas sniego rutulyje*. Which one?
+1. **Title.** Options: _Supurtytos Kalėdos_ (working title), _Stiklinės Kalėdos_,
+   _Grinčas sniego rutulyje_. Which one?
 2. **Run length.** 5 globes (~35–50 min) as proposed, or shorter (4 globes, ~25 min) to make it
    easier for judges to finish?
 3. **Failure.** OK with "no hard game over, only setbacks"? Or do you want a lose state?
@@ -1219,5 +1304,5 @@ history honest and daily.
     unsupported by typescript-eslint 8.74). OK?
 13. **Tonight.** Scaffold + thin #1 today (Dec 2) so the history shows #1 on its day?
 14. **Commit subject language.** Proposed `feat(trukdis-01): Klampios pusnys – snowdrift zones
-    halve movement speed` (LT name, English "what"). Or Lithuanian "what" too?
+halve movement speed` (LT name, English "what"). Or Lithuanian "what" too?
 15. **Characters.** Name for the elf? Should the Grinch talk (short LT lines between globes)?

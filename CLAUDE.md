@@ -36,7 +36,7 @@ Debug in the browser: `?debug=1` (lil-gui panel, `window.__game`), `?seed=<n>`.
 ## Architecture rules
 
 - **Simulation is headless and deterministic.** Code under `src/{core,sim,world,nav,entities,stats,
-  zones,events,rules,disruptions,goals,physics,input}` must run in Node: no DOM, no renderer, no
+zones,events,rules,disruptions,goals,physics,input}` must run in Node: no DOM, no renderer, no
   loaders. `three` math classes (`Vector3`, `Quaternion`, `MathUtils`) are fine.
 - **Fixed timestep 1/60 s.** Gameplay logic runs in sim ticks; rendering interpolates.
 - **Gameplay never reads wall-clock time** (`Date.now`, `performance.now`, `setTimeout` for

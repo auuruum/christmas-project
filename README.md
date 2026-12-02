@@ -1,6 +1,6 @@
 # Supurtytos Kalėdos
 
-*(darbinis pavadinimas)*
+_(darbinis pavadinimas)_
 
 Izometrinis, procedūriškai generuojamas kalėdinis žaidimas, kuris vyksta **sniego gaublio
 viduje**. Tu – mažas elfas, gyvenantis lentynoje su sniego gaubliais. Grinčas juos užkeikė:
@@ -25,9 +25,9 @@ Netrukus.
 
 Visas trukdžių žurnalas su interpretacijomis: [docs/TRUKDZIAI.md](docs/TRUKDZIAI.md).
 
-| # | Data | Pavadinimas | Kas žaidime | Būsena |
-|---|------|-------------|-------------|--------|
-| 1 | 2026-12-02 | Klampios pusnys | Po purtymo ant kelių nusėda pusnys, kuriose elfas juda perpus lėčiau | planuojama |
+| #   | Data       | Pavadinimas     | Kas žaidime                                                          | Būsena     |
+| --- | ---------- | --------------- | -------------------------------------------------------------------- | ---------- |
+| 1   | 2026-12-02 | Klampios pusnys | Po purtymo ant kelių nusėda pusnys, kuriose elfas juda perpus lėčiau | planuojama |
 
 ## Technologijos
 

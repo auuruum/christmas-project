@@ -1,0 +1,96 @@
+import { Disposer } from '../core/disposer';
+import type { Simulation } from '../sim/simulation';
+import type { RuleContext, RuleDef, ViewHost } from './rule';
+
+export class RuleManager {
+  private readonly defs = new Map<string, RuleDef>();
+  private readonly active = new Map<string, Disposer>();
+
+  constructor(
+    private readonly sim: Simulation,
+    defs: readonly RuleDef[],
+    private readonly view: ViewHost | undefined,
+  ) {
+    for (const d of defs) {
+      if (this.defs.has(d.id)) throw new Error(`Duplicate rule id: ${d.id}`);
+      this.defs.set(d.id, d);
+    }
+  }
+
+  all(): RuleDef[] {
+    return [...this.defs.values()];
+  }
+
+  activeIds(): string[] {
+    return [...this.active.keys()];
+  }
+
+  isActive(id: string): boolean {
+    return this.active.has(id);
+  }
+
+  /** Rules whose curse has unlocked by this globe, in id order. */
+  unlockedFor(globeIndex: number): string[] {
+    return this.all()
+      .filter((d) => d.activation && d.activation.fromGlobe <= globeIndex)
+      .map((d) => d.id)
+      .sort();
+  }
+
+  activate(id: string): void {
+    if (this.active.has(id)) return;
+    const def = this.defs.get(id);
+    if (!def) throw new Error(`Unknown rule: ${id}`);
+    const d = new Disposer();
+    this.active.set(id, d);
+    def.setup(this.createContext(def, d));
+  }
+
+  deactivate(id: string): void {
+    const d = this.active.get(id);
+    if (!d) return;
+    this.active.delete(id);
+    d.dispose();
+  }
+
+  private createContext(def: RuleDef, d: Disposer): RuleContext {
+    const sim = this.sim;
+    const id = def.id;
+    const view = this.view;
+    return {
+      ruleId: id,
+      rng: sim.rng.fork(`rule:${id}`),
+      clock: sim.clock,
+      world: sim.world,
+      player: sim.player,
+      stats: {
+        addModifier: (m) => d.add(sim.stats.addModifier({ ...m, source: id })),
+      },
+      zones: {
+        add: (spec) => {
+          const z = sim.zones.add({ ...spec, source: id });
+          d.add(() => sim.zones.remove(z.id));
+          return z;
+        },
+        remove: (zoneId) => {
+          sim.zones.remove(zoneId);
+        },
+        at: (x, z, tag) => sim.zones.at(x, z, tag),
+        any: (x, z, tag) => sim.zones.any(x, z, tag),
+      },
+      view: view && {
+        addToWorld: (obj) => {
+          d.add(view.addToWorld(obj));
+        },
+        addIndicator: (ind) => {
+          d.add(view.addIndicator(ind));
+        },
+        onFrame: (fn) => {
+          d.add(view.onFrame(fn));
+        },
+      },
+      onTick: (fn, phase = 'pre') => d.add(sim.onTick(fn, phase)),
+      own: (fn) => d.add(fn),
+    };
+  }
+}

@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit has no Lithuanian locale, so reviews are requested in Lithuanian via tone_instructions.
+language: en-US
+tone_instructions: 'Rašyk apžvalgas ir komentarus lietuviškai: trumpai, aiškiai, be pertekliaus.'
+reviews:
+  profile: chill
+  poem: false
+  in_progress_fortune: false
+  high_level_summary: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - '!pnpm-lock.yaml'
+    - '!dist/**'
+  path_instructions:
+    - path: 'src/**'
+      instructions: >-
+        Check the rules in CLAUDE.md: no Math.random/Date.now/performance.now in gameplay code
+        (use the seeded RNG and SimClock), Rapier imported only in src/physics/, player-facing
+        text only through t() from src/i18n, simulation code must not import DOM or renderer APIs.
+    - path: 'src/disruptions/**'
+      instructions: >-
+        Each disruption is a self-contained Rule. It must not edit other disruptions, must clean
+        up everything it registers on teardown, and must have tests for the literal task and for
+        teardown. Flag anything that could break earlier disruptions or cause a softlock.
+chat:
+  auto_reply: true
