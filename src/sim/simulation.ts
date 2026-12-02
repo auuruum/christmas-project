@@ -8,7 +8,7 @@ import { ZoneSystem } from '../zones/zones';
 import { MutableClock } from './clock';
 
 export const PLAYER_ID = 1;
-const PLAYER_RADIUS = 0.35;
+export const PLAYER_RADIUS = 0.35;
 
 export interface InputFrame {
   /** World-space movement direction (x, z), length <= 1. */

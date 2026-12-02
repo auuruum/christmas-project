@@ -4,6 +4,7 @@ export const lt = {
   'menu.play': 'Žaisti',
   'menu.controls': 'WASD / rodyklės – judėti · Q / E – sukti kamerą',
   'menu.noWebgl': 'Tavo naršyklė nepalaiko WebGL, todėl žaidimo paleisti nepavyko.',
+  'menu.startFailed': 'Žaidimo paleisti nepavyko. Pabandyk perkrauti puslapį arba kitą sėklą.',
   'hud.curses': 'Grinčo prakeiksmai',
   'hud.noCurses': 'Kol kas jokių',
   'hud.drift': 'Klampu! ×0,5',

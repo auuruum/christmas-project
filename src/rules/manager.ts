@@ -43,7 +43,13 @@ export class RuleManager {
     if (!def) throw new Error(`Unknown rule: ${id}`);
     const d = new Disposer();
     this.active.set(id, d);
-    def.setup(this.createContext(def, d));
+    try {
+      def.setup(this.createContext(def, d));
+    } catch (err) {
+      this.active.delete(id);
+      d.dispose();
+      throw err;
+    }
   }
 
   deactivate(id: string): void {
@@ -57,6 +63,11 @@ export class RuleManager {
     const sim = this.sim;
     const id = def.id;
     const view = this.view;
+    const ownedZones = new Set<string>();
+    d.add(() => {
+      for (const zoneId of ownedZones) sim.zones.remove(zoneId);
+      ownedZones.clear();
+    });
     return {
       ruleId: id,
       rng: sim.rng.fork(`rule:${id}`),
@@ -69,10 +80,13 @@ export class RuleManager {
       zones: {
         add: (spec) => {
           const z = sim.zones.add({ ...spec, source: id });
-          d.add(() => sim.zones.remove(z.id));
+          ownedZones.add(z.id);
           return z;
         },
         remove: (zoneId) => {
+          if (!ownedZones.delete(zoneId)) {
+            throw new Error(`Rule ${id} cannot remove zone ${zoneId} it does not own`);
+          }
           sim.zones.remove(zoneId);
         },
         at: (x, z, tag) => sim.zones.at(x, z, tag),

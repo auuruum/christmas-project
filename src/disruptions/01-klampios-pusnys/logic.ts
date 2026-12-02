@@ -1,4 +1,5 @@
 import type { Rng } from '../../core/rng';
+import { PLAYER_RADIUS } from '../../sim/simulation';
 import type { WorldData } from '../../world/flatWorld';
 import { TileFlag } from '../../world/grid';
 
@@ -14,7 +15,7 @@ export function stepFactor(current: number, target: number): number {
   return current + Math.sign(diff) * STEP;
 }
 
-/** Tiles where a drift may never lie: protected tiles, their neighbours, and tiles under obstacles. */
+/** Tiles where a drift may never lie: protected tiles, their neighbours, and tiles the elf can't stand on. */
 export function forbiddenTiles(world: WorldData): Set<number> {
   const { grid } = world;
   const out = new Set<number>();
@@ -29,7 +30,8 @@ export function forbiddenTiles(world: WorldData): Set<number> {
   for (const idx of grid.indices()) {
     const p = grid.pos(idx);
     const c = grid.tileCenter(p.x, p.z);
-    if (world.obstacles.some((o) => Math.hypot(c.x - o.x, c.z - o.z) < o.r)) out.add(idx);
+    if (world.obstacles.some((o) => Math.hypot(c.x - o.x, c.z - o.z) < o.r + PLAYER_RADIUS))
+      out.add(idx);
   }
   return out;
 }

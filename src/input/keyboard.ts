@@ -12,8 +12,8 @@ export class KeyboardInput {
 
   constructor(target: Window) {
     target.addEventListener('keydown', (e) => {
-      if (e.repeat) return;
       this.held.add(e.code);
+      if (e.repeat) return;
       if (e.code === 'KeyQ') this.pressed.push('rotateLeft');
       if (e.code === 'KeyE') this.pressed.push('rotateRight');
     });

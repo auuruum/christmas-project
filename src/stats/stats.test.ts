@@ -44,6 +44,18 @@ describe('Stats', () => {
     expect(s.modifierCount()).toBe(0);
   });
 
+  it('a stale remover does not touch a newer modifier with the same id', () => {
+    const s = new Stats();
+    const mod = { id: 'x', stat: S, phase: 'mul', op: 'mul', value: 0.5, source: 't' } as const;
+    const off1 = s.addModifier({ ...mod });
+    off1();
+    s.addModifier({ ...mod });
+    off1();
+    expect(s.get(S)).toBe(2);
+    expect(s.modifierCount()).toBe(1);
+    expect(() => s.addModifier({ ...mod })).toThrow();
+  });
+
   it('rejects duplicate ids', () => {
     const s = new Stats();
     s.addModifier({ id: 'x', stat: S, phase: 'add', op: 'add', value: 1, source: 't' });

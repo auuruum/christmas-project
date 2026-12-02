@@ -31,8 +31,15 @@ function boot(app: HTMLElement): void {
     return;
   }
 
-  const sim = new Simulation({ seed: readSeed(params), rules: DISRUPTIONS, view });
-  view.attach(sim);
+  let sim: Simulation;
+  try {
+    sim = new Simulation({ seed: readSeed(params), rules: DISRUPTIONS, view });
+    view.attach(sim);
+  } catch (err) {
+    console.error(err);
+    showFatal(app, t('menu.startFailed'));
+    return;
+  }
   hud.setCurses(
     sim.rules
       .activeIds()

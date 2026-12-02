@@ -11,6 +11,11 @@ const wallClock = [
   },
 ];
 
+const timeGlobals = ['Date', 'setTimeout', 'setInterval', 'requestAnimationFrame'].map((name) => ({
+  name,
+  message: 'Use SimClock / Scheduler; only src/core/loop.ts reads time.',
+}));
+
 export default tseslint.config(
   {
     ignores: [
@@ -33,6 +38,7 @@ export default tseslint.config(
     },
     rules: {
       'no-restricted-properties': ['error', ...wallClock],
+      'no-restricted-globals': ['error', ...timeGlobals],
       'no-restricted-imports': [
         'error',
         {
@@ -45,12 +51,16 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/core/loop.ts', 'src/core/rng.ts'],
-    rules: { 'no-restricted-properties': 'off' },
+    files: ['src/core/loop.ts'],
+    rules: { 'no-restricted-properties': 'off', 'no-restricted-globals': 'off' },
   },
   {
     files: ['src/physics/**'],
     rules: { 'no-restricted-imports': 'off' },
+  },
+  {
+    files: ['tests/**', '*.config.ts'],
+    rules: { 'no-restricted-globals': 'off', 'no-restricted-properties': 'off' },
   },
   {
     files: ['eslint.config.js'],

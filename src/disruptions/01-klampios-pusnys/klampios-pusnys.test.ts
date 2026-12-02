@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DT } from '../../core/loop';
 import { createRng } from '../../core/rng';
-import { PLAYER_ID, Simulation } from '../../sim/simulation';
+import { PLAYER_ID, PLAYER_RADIUS, Simulation } from '../../sim/simulation';
 import { createFlatWorld } from '../../world/flatWorld';
 import { TileFlag } from '../../world/grid';
 import rule, { DRIFT_TAG } from '.';
@@ -98,13 +98,28 @@ describe('trukdis-01 Klampios pusnys', () => {
 
   it('never covers spawn, doorsteps or obstacles across 200 seeds', () => {
     for (let seed = 0; seed < 200; seed++) {
+      const sim = new Simulation({ seed, rules: [rule] });
+      const forbidden = forbiddenTiles(sim.world);
+      const spawnTile = sim.world.grid.worldToIndex(sim.world.spawn.x, sim.world.spawn.z);
+      for (const zone of sim.zones.all(DRIFT_TAG)) {
+        if (zone.shape.kind !== 'tiles') throw new Error('expected a tile drift');
+        for (const tile of zone.shape.tiles) {
+          expect(forbidden.has(tile)).toBe(false);
+          expect(tile).not.toBe(spawnTile);
+        }
+      }
+    }
+  });
+
+  it('keeps every drift tile reachable for the elf (not inside a house or the tree)', () => {
+    for (let seed = 0; seed < 50; seed++) {
       const world = createFlatWorld(seed);
-      const forbidden = forbiddenTiles(world);
-      const drifts = generateDrifts(world, createRng(seed).fork('rule:trukdis-01'), 6);
-      const spawnTile = world.grid.worldToIndex(world.spawn.x, world.spawn.z);
-      for (const tile of drifts.flat()) {
-        expect(forbidden.has(tile)).toBe(false);
-        expect(tile).not.toBe(spawnTile);
+      for (const tile of generateDrifts(world, createRng(seed).fork('drift-test'), 6).flat()) {
+        const p = world.grid.pos(tile);
+        const c = world.grid.tileCenter(p.x, p.z);
+        for (const o of world.obstacles) {
+          expect(Math.hypot(c.x - o.x, c.z - o.z)).toBeGreaterThanOrEqual(o.r + PLAYER_RADIUS);
+        }
       }
     }
   });

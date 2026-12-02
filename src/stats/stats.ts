@@ -54,7 +54,7 @@ function applyOp(current: number, op: ModOp, v: number): number {
 export class Stats {
   private readonly bases = new Map<StatId, number>();
   private readonly mods = new Map<StatId, StatModifier[]>();
-  private readonly ids = new Set<string>();
+  private readonly byId = new Map<string, StatModifier>();
 
   constructor() {
     for (const [id, v] of Object.entries(BASE_STATS)) this.bases.set(id as StatId, v);
@@ -92,14 +92,15 @@ export class Stats {
   }
 
   addModifier(m: StatModifier): () => void {
-    if (this.ids.has(m.id)) throw new Error(`Duplicate stat modifier id: ${m.id}`);
-    this.ids.add(m.id);
+    if (this.byId.has(m.id)) throw new Error(`Duplicate stat modifier id: ${m.id}`);
+    this.byId.set(m.id, m);
     const list = this.mods.get(m.stat) ?? [];
     list.push(m);
     list.sort(compare);
     this.mods.set(m.stat, list);
     return () => {
-      if (!this.ids.delete(m.id)) return;
+      if (this.byId.get(m.id) !== m) return;
+      this.byId.delete(m.id);
       const cur = this.mods.get(m.stat);
       if (!cur) return;
       const i = cur.indexOf(m);
@@ -109,6 +110,6 @@ export class Stats {
   }
 
   modifierCount(): number {
-    return this.ids.size;
+    return this.byId.size;
   }
 }
