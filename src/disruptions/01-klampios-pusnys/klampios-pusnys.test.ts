@@ -5,7 +5,19 @@ import { PLAYER_ID, PLAYER_RADIUS, Simulation } from '../../sim/simulation';
 import { createFlatWorld } from '../../world/flatWorld';
 import { TileFlag } from '../../world/grid';
 import rule, { DRIFT_TAG } from '.';
-import { EASE_TICKS, forbiddenTiles, generateDrifts, stepFactor } from './logic';
+import {
+  EASE_TICKS,
+  FOOT_OFFSET,
+  FootprintTrail,
+  MOUND_RADIUS,
+  MOUND_Y,
+  STRIDE,
+  forbiddenTiles,
+  generateDrifts,
+  moundHeight,
+  moundScaleY,
+  stepFactor,
+} from './logic';
 
 const BASE = 4;
 
@@ -144,5 +156,62 @@ describe('trukdis-01 Klampios pusnys', () => {
     expect(f).toBe(0.5);
     for (let i = 0; i < EASE_TICKS; i++) f = stepFactor(f, 1);
     expect(f).toBe(1);
+  });
+
+  it('leaves a footprint every stride inside a drift, alternating feet', () => {
+    const trail = new FootprintTrail();
+    const prints = [];
+    for (let i = 0; i <= 100; i++) {
+      const p = trail.update(i * 0.02, 0, true);
+      if (p) prints.push(p);
+    }
+    expect(prints.length).toBeGreaterThanOrEqual(4);
+    for (let i = 1; i < prints.length; i++) {
+      const gap = (prints[i]?.x ?? 0) - (prints[i - 1]?.x ?? 0);
+      expect(gap).toBeGreaterThanOrEqual(STRIDE - 0.02 - 1e-9);
+      expect(gap).toBeLessThanOrEqual(STRIDE + 0.02 + 1e-9);
+    }
+    expect(prints[0]?.angle).toBeCloseTo(Math.PI / 2, 9);
+    expect(Math.abs(prints[0]?.z ?? 0)).toBeCloseTo(FOOT_OFFSET, 9);
+    expect(Math.sign(prints[0]?.z ?? 0)).toBe(-Math.sign(prints[1]?.z ?? 0));
+  });
+
+  it('counts the path walked, not the distance from the last print', () => {
+    const trail = new FootprintTrail();
+    const square = [
+      [0, 0],
+      [0.2, 0],
+      [0.2, 0.2],
+      [0, 0.2],
+    ] as const;
+    let prints = 0;
+    for (let lap = 0; lap < 5; lap++) {
+      for (const [x, z] of square) if (trail.update(x, z, true)) prints++;
+    }
+    // 19 sides of 0.2 m after the first sample = 3.8 m walked
+    expect(prints).toBe(Math.floor((19 * 0.2) / STRIDE + 1e-9));
+  });
+
+  it('leaves no footprints outside drifts or across a teleport', () => {
+    const trail = new FootprintTrail();
+    for (let i = 0; i <= 100; i++) expect(trail.update(i * 0.02, 0, false)).toBeNull();
+    expect(trail.update(0, 0, true)).toBeNull();
+    expect(trail.update(5, 5, true)).toBeNull();
+    expect(trail.update(5 + STRIDE, 5, true)).not.toBeNull();
+  });
+
+  it('puts footprints on top of the drawn mound', () => {
+    const world = createFlatWorld(3);
+    const [tile] = generateDrifts(world, createRng(3).fork('drift-test'), 1).flat();
+    if (tile === undefined) throw new Error('empty drift');
+    const p = world.grid.pos(tile);
+    const c = world.grid.tileCenter(p.x, p.z);
+    const tiles = new Set([tile]);
+    expect(moundHeight(world, tiles, c.x, c.z)).toBeCloseTo(
+      moundScaleY(tile) * MOUND_RADIUS + MOUND_Y,
+      9,
+    );
+    expect(moundHeight(world, tiles, c.x + MOUND_RADIUS, c.z)).toBe(0);
+    expect(moundHeight(world, new Set<number>(), c.x, c.z)).toBe(0);
   });
 });

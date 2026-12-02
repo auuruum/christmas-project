@@ -35,7 +35,17 @@ const klampiosPusnys: RuleDef = {
       value: ({ entity }) => (entity === PLAYER_ID ? factor : 1),
     });
 
-    if (ctx.view) setupDriftView(ctx.view, ctx.world, drifts, () => factor);
+    if (ctx.view) {
+      const src = {
+        player: ctx.player,
+        clock: ctx.clock,
+        inDrift: () => ctx.zones.any(ctx.player.x, ctx.player.z, DRIFT_TAG),
+        factor: () => factor,
+      };
+      setupDriftView(ctx.view, ctx.world, drifts, src, (fn) => {
+        ctx.own(fn);
+      });
+    }
   },
 };
 
