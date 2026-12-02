@@ -25,9 +25,9 @@ Netrukus.
 
 Visas trukdžių žurnalas su interpretacijomis: [docs/TRUKDZIAI.md](docs/TRUKDZIAI.md).
 
-| #   | Data       | Pavadinimas     | Kas žaidime                                                          | Būsena     |
-| --- | ---------- | --------------- | -------------------------------------------------------------------- | ---------- |
-| 1   | 2026-12-02 | Klampios pusnys | Po purtymo ant kelių nusėda pusnys, kuriose elfas juda perpus lėčiau | planuojama |
+| #   | Data       | Pavadinimas     | Kas žaidime                                                          | Būsena          |
+| --- | ---------- | --------------- | -------------------------------------------------------------------- | --------------- |
+| 1   | 2026-12-02 | Klampios pusnys | Po purtymo ant kelių nusėda pusnys, kuriose elfas juda perpus lėčiau | atlikta (plona) |
 
 ## Technologijos
 

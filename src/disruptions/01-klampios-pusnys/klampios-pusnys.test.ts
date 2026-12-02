@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import { DT } from '../../core/loop';
+import { createRng } from '../../core/rng';
+import { PLAYER_ID, Simulation } from '../../sim/simulation';
+import { createFlatWorld } from '../../world/flatWorld';
+import { TileFlag } from '../../world/grid';
+import rule, { DRIFT_TAG } from '.';
+import { EASE_TICKS, forbiddenTiles, generateDrifts, stepFactor } from './logic';
+
+const BASE = 4;
+
+function simInDrift(seed = 3): { sim: Simulation; x: number; z: number } {
+  const sim = new Simulation({ seed, rules: [rule] });
+  const zone = sim.zones.all(DRIFT_TAG)[0];
+  if (zone?.shape.kind !== 'tiles') throw new Error('expected a tile drift');
+  const tile = zone.shape.tiles[0];
+  if (tile === undefined) throw new Error('empty drift');
+  const p = sim.world.grid.pos(tile);
+  const c = sim.world.grid.tileCenter(p.x, p.z);
+  sim.teleport(c.x, c.z);
+  return { sim, x: c.x, z: c.z };
+}
+
+function speed(sim: Simulation): number {
+  return sim.stats.get('player.moveSpeed', PLAYER_ID);
+}
+
+describe('trukdis-01 Klampios pusnys', () => {
+  it('is active from the first globe and creates drift zones', () => {
+    const sim = new Simulation({ seed: 1, rules: [rule] });
+    expect(sim.rules.activeIds()).toEqual(['trukdis-01']);
+    expect(sim.zones.all(DRIFT_TAG).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('halves speed exactly once the 9-tick ease is done', () => {
+    const { sim } = simInDrift();
+    sim.advance(EASE_TICKS - 1);
+    expect(speed(sim)).toBeGreaterThan(BASE * 0.5);
+    sim.advance(1);
+    expect(speed(sim)).toBe(BASE * 0.5);
+    sim.advance(100);
+    expect(speed(sim)).toBe(BASE * 0.5);
+  });
+
+  it('really moves the elf at half speed inside a drift', () => {
+    const { sim, x } = simInDrift();
+    sim.advance(EASE_TICKS);
+    sim.advance(1, { moveX: 1, moveZ: 0 });
+    expect(sim.player.x - x).toBeCloseTo(BASE * 0.5 * DT, 12);
+    expect(sim.player.speed).toBeCloseTo(BASE * 0.5, 9);
+  });
+
+  it('does not stack when drifts overlap', () => {
+    const { sim, x, z } = simInDrift();
+    sim.zones.add({
+      tags: [DRIFT_TAG],
+      shape: { kind: 'circle', x, z, r: 1 },
+      source: 'test',
+    });
+    expect(sim.zones.at(x, z, DRIFT_TAG).length).toBeGreaterThanOrEqual(2);
+    sim.advance(EASE_TICKS * 3);
+    expect(speed(sim)).toBe(BASE * 0.5);
+  });
+
+  it('halves whatever speed the elf has outside (e.g. with a speed blessing)', () => {
+    const { sim } = simInDrift();
+    sim.stats.addModifier({
+      id: 'blessing:fast',
+      stat: 'player.moveSpeed',
+      phase: 'mul',
+      op: 'mul',
+      value: 1.5,
+      source: 'test',
+    });
+    sim.advance(EASE_TICKS);
+    expect(speed(sim)).toBe(BASE * 1.5 * 0.5);
+  });
+
+  it('restores full speed after leaving the drift', () => {
+    const { sim } = simInDrift();
+    sim.advance(EASE_TICKS);
+    const spawn = sim.world.spawn;
+    sim.teleport(spawn.x, spawn.z);
+    expect(sim.zones.any(spawn.x, spawn.z, DRIFT_TAG)).toBe(false);
+    sim.advance(EASE_TICKS);
+    expect(speed(sim)).toBe(BASE);
+  });
+
+  it('leaves no trace when switched off', () => {
+    const { sim } = simInDrift();
+    sim.advance(EASE_TICKS);
+    sim.rules.deactivate('trukdis-01');
+    expect(sim.zones.all().length).toBe(0);
+    expect(sim.stats.modifierCount()).toBe(0);
+    expect(sim.tickHookCount()).toBe(0);
+    expect(speed(sim)).toBe(BASE);
+  });
+
+  it('never covers spawn, doorsteps or obstacles across 200 seeds', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const world = createFlatWorld(seed);
+      const forbidden = forbiddenTiles(world);
+      const drifts = generateDrifts(world, createRng(seed).fork('rule:trukdis-01'), 6);
+      const spawnTile = world.grid.worldToIndex(world.spawn.x, world.spawn.z);
+      for (const tile of drifts.flat()) {
+        expect(forbidden.has(tile)).toBe(false);
+        expect(tile).not.toBe(spawnTile);
+      }
+    }
+  });
+
+  it('puts most drifts on roads', () => {
+    let onRoad = 0;
+    let total = 0;
+    for (let seed = 0; seed < 200; seed++) {
+      const sim = new Simulation({ seed, rules: [rule] });
+      for (const z of sim.zones.all(DRIFT_TAG)) {
+        if (z.shape.kind !== 'tiles') continue;
+        total++;
+        if (z.shape.tiles.some((t) => sim.world.grid.has(t, TileFlag.Road))) onRoad++;
+      }
+    }
+    expect(onRoad / total).toBeGreaterThan(0.6);
+  });
+
+  it('stepFactor lands exactly on its target', () => {
+    let f = 1;
+    for (let i = 0; i < EASE_TICKS; i++) f = stepFactor(f, 0.5);
+    expect(f).toBe(0.5);
+    for (let i = 0; i < EASE_TICKS; i++) f = stepFactor(f, 1);
+    expect(f).toBe(1);
+  });
+});
