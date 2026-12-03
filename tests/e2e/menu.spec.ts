@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectFlyInSkip, openFlyInMenu } from './flyIn';
 
 async function openMenu(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -62,13 +63,9 @@ test('clicking the first globe flies in through the snow and starts the game', a
 });
 
 test('the fly-in can be skipped', async ({ page }) => {
-  await openMenu(page);
-  await page.getByRole('button', { name: 'Žaisti' }).click();
-  await page.waitForFunction(() => window.__game?.state === 'TransitionIn');
-  const started = Date.now();
-  await page.keyboard.press('Space');
-  await page.waitForFunction(() => window.__game?.state === 'Playing');
-  expect(Date.now() - started).toBeLessThan(1500);
+  await openFlyInMenu(page);
+  await page.getByRole('button', { name: 'Žaisti' }).click({ force: true });
+  await expectFlyInSkip(page, () => page.keyboard.press('Space'));
 });
 
 test('reduced motion: the camera stays on the room shot while the snow covers it', async ({
@@ -133,4 +130,9 @@ test('on a short window every menu button can be reached', async ({ page }) => {
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(350);
   await page.getByRole('button', { name: 'Apie' }).click();
   await expect(page.getByRole('dialog', { name: 'Apie' })).toBeVisible();
+});
+
+test('desktop with a mouse has no fullscreen button (F11 exists)', async ({ page }) => {
+  await page.goto('./?seed=12345&debug=1');
+  await expect(page.locator('.fullscreen-toggle')).toBeHidden();
 });
