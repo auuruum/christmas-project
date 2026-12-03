@@ -1,4 +1,6 @@
 node_modules/
+# pnpm project: a stray `npm install` lockfile must not be committed
+package-lock.json
 dist/
 coverage/
 playwright-report/
