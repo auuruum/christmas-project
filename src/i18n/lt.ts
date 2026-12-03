@@ -24,7 +24,6 @@ export const lt = {
   'room.globeLocked': '{name} – dar užburta',
   'room.clock': 'Kūčių naktis, {hour}:00. Iki vidurnakčio liko {left} val.',
   'room.map': 'Grinčo žemėlapis – jo trukdžiai',
-  'room.fireplace': 'Židinys – apie žaidimą',
   'menu.controls': 'WASD / rodyklės – judėti · Q / E – sukti kamerą',
   'menu.controlsTouch': 'Vilk pirštu bet kur – judėti · ⟲ ⟳ – sukti kamerą',
   'fullscreen.enter': 'Visu ekranu',
