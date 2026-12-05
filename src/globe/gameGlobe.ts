@@ -61,12 +61,16 @@ interface Flake {
  * brass name plate, the snow inside, the dark room behind the glass, and the Grinch's hands that
  * grab it during a shake. Presentation only; the tilt comes from the simulation's GlobeShaker.
  */
+/** Zoom-out (0 = on the elf, 1 = whole globe) from which the dome's far shell is drawn. */
+const GLASS_INNER_ZOOM = 0.25;
+
 export class GameGlobe {
   /** Tilts with the shaker; the level goes in `content`. */
   readonly tilt = new THREE.Group();
   readonly content = new THREE.Group();
   readonly shape: GlobeShape;
   private readonly glass: GlassUniforms;
+  private readonly glassInner: THREE.Mesh;
   private readonly snow: THREE.Points;
   private readonly flakes: Flake[] = [];
   private readonly rng: Rng;
@@ -128,6 +132,7 @@ export class GameGlobe {
     const dome = createGlassDome(domeRadius, 0xdbe8f7, 64, Math.acos(COLLAR_COS));
     dome.group.position.y = domeY;
     this.glass = dome.uniforms;
+    this.glassInner = dome.inner;
     this.tilt.add(dome.group);
 
     for (let i = 0; i < 2; i++) {
@@ -180,6 +185,9 @@ export class GameGlobe {
   /** 0 = camera on the elf (faint glare), 1 = the whole globe in view. */
   setGlare(k: number): void {
     this.glass.uSpec.value = 0.12 + 0.88 * k;
+    // Close up the far shell is faint and mostly behind the ground, yet it would be blended over
+    // the whole screen a second time: it only shows once the camera pulls back.
+    this.glassInner.visible = k > GLASS_INNER_ZOOM;
   }
 
   setReducedMotion(on: boolean): void {

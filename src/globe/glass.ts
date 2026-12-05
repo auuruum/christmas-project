@@ -109,7 +109,7 @@ export function createGlassDome(
   tint: number,
   segments = 48,
   thetaLength = Math.PI,
-): { group: THREE.Group; outer: THREE.Mesh; uniforms: GlassUniforms } {
+): { group: THREE.Group; inner: THREE.Mesh; outer: THREE.Mesh; uniforms: GlassUniforms } {
   const geo = new THREE.SphereGeometry(
     radius,
     segments,
@@ -129,6 +129,7 @@ export function createGlassDome(
   group.add(inner, outer);
   return {
     group,
+    inner,
     outer,
     uniforms: inner.material.uniforms as unknown as GlassUniforms,
   };
