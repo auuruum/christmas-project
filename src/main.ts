@@ -29,7 +29,8 @@ import {
   rendererName,
   type QualityLevel,
 } from './render/quality';
-import { CLOCK_START_HOUR, RoomView, type RoomPick } from './room/roomView';
+import { clockHour } from './room/clock';
+import { RoomView, type RoomPick } from './room/roomView';
 import type { RuleDef } from './rules/rule';
 import { Simulation } from './sim/simulation';
 import { FullscreenButton } from './ui/fullscreenButton';
@@ -363,9 +364,11 @@ function boot(app: HTMLElement): void {
         return null;
       case 'toy':
         // Toys speak for themselves; only the clock tells how much of the night is left.
-        return pick.toy === 'clock'
-          ? t('room.clock', { hour: CLOCK_START_HOUR, left: 24 - CLOCK_START_HOUR })
-          : null;
+        if (pick.toy !== 'clock') return null;
+        {
+          const hour = clockHour(save.completed.length);
+          return t('room.clock', { hour, left: 24 - hour });
+        }
     }
   };
 
@@ -577,6 +580,9 @@ function boot(app: HTMLElement): void {
       },
       teleport: (x, z) => {
         sim.teleport(x, z);
+      },
+      get flyProgress() {
+        return room.flyProgress;
       },
       get roomReady() {
         return room.loaded;

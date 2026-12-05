@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CLOCK_START_HOUR, clockHour } from './clock';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createRng } from '../core/rng';
 import { GLOBES } from '../globe/defs';
@@ -29,7 +30,6 @@ export type RoomPick =
 const GLOBE_RADIUS = 0.2;
 const BASE_FOV = 50;
 /** Christmas Eve, 20:00 before the first globe; each finished globe moves the clock an hour on. */
-export const CLOCK_START_HOUR = 20;
 /** Where the Guiding Star burned, in the sky beyond the window. */
 const STAR_PLACE = new THREE.Vector3(-0.2, 3.4, -13.5);
 /** Celebration shards: hover height and how far in front of the sill globe they hang. */
@@ -355,6 +355,10 @@ export class RoomView {
     };
   }
 
+  get flyProgress(): number | null {
+    return this.fly?.p ?? null;
+  }
+
   get flyOutDone(): boolean {
     return this.fly === null || (this.fly.dir === -1 && this.fly.p <= 0);
   }
@@ -403,7 +407,7 @@ export class RoomView {
       startGlow,
       // Each globe brings Kūčių midnight an hour closer (docs/ISTORIJA.md K5).
       fromHour: this.hour,
-      toHour: CLOCK_START_HOUR + starShards / 3,
+      toHour: clockHour(starShards / 3),
     };
   }
 
@@ -417,7 +421,7 @@ export class RoomView {
     this.globes.forEach((g, i) => {
       g.setCompleted(completed[i] === true);
     });
-    this.setClock(CLOCK_START_HOUR + n);
+    this.setClock(clockHour(n));
     this.starGlow = (n * 3) / 12;
     this.updateStar(this.starGlow);
   }

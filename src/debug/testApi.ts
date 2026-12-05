@@ -8,6 +8,8 @@ export interface TestApi {
   teleport(x: number, z: number): void;
   /** True once the menu room model has loaded. */
   readonly roomReady: boolean;
+  /** Fly-in / fly-out progress, 0 = room shot, 1 = in the globe; null when not flying. */
+  readonly flyProgress: number | null;
   /** Page coordinates of a sill globe, for clicking it in tests. */
   globeScreenPos(index: number): { x: number; y: number } | null;
   /** Menu room camera position. */

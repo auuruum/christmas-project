@@ -103,16 +103,18 @@ test('desktop: a key held from play does not skip the fly-out; a fresh press doe
   await page.waitForFunction(() => window.__game?.state === 'TransitionOut', null, {
     timeout: 30_000,
   });
-  // Past the first moment: auto-repeat of an arrow key the player kept holding while walking
-  // onto the last shard. The 2.6 s flight goes on.
-  await page.waitForTimeout(700);
-  for (let i = 0; i < 8; i++) {
-    await page.evaluate(() => {
+  // Past the first moment (2.6 s flight, p from 1 down to 0): auto-repeat of an arrow key the
+  // player kept holding while walking onto the last shard must not jump the flight to its end.
+  await page.waitForFunction(() => (window.__game?.flyProgress ?? 1) < 0.7, null, {
+    timeout: 30_000,
+  });
+  const after = await page.evaluate(() => {
+    for (let i = 0; i < 8; i++) {
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp', repeat: true }));
-    });
-  }
-  await page.waitForTimeout(300);
-  expect(await page.evaluate(() => window.__game?.state)).toBe('TransitionOut');
+    }
+    return window.__game?.flyProgress ?? null;
+  });
+  expect(after).toBeGreaterThan(0.3);
   // A fresh press skips to the windowsill.
   await page.keyboard.press('KeyX');
   await page.waitForFunction(() => window.__game?.state === 'Sill', null, { timeout: 30_000 });
