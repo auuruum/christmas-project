@@ -460,11 +460,15 @@ function boot(app: HTMLElement): void {
 
   states.onChange((next, prev) => {
     if (next === 'TransitionOut') flightAge = 0;
-    if (next === 'TransitionIn' && governor.scale !== 1) {
-      // Every run starts sharp; a slow machine steps down again within a couple of seconds.
+    if (next === 'TransitionIn' || next === 'TransitionOut') {
+      // Every run starts sharp and the room is drawn sharp again; a slow globe steps down again
+      // within a couple of seconds.
+      const scale = governor.scale;
       governor.reset();
-      applyPixelRatio();
-      resize();
+      if (scale !== 1) {
+        applyPixelRatio();
+        resize();
+      }
     }
     if (next === 'TransitionIn') {
       // Not at attach: on a first run that is the menu, where compiling would skew the FPS probe.
