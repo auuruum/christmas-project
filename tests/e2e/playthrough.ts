@@ -65,10 +65,10 @@ export async function playWholeGlobe(page: Page, press: Press, tapPlay: Tap): Pr
   });
   await expect(page.locator('.hud-shards')).toHaveText(/Šukės 3\/3/);
   // The fly-out can be over between two polls: any state on the way to the memory counts.
-  await expect.poll(() => state(page), { timeout: 10_000 }).toMatch(/TransitionOut|Sill|Memory/);
-  await expect.poll(() => state(page), { timeout: 10_000 }).toMatch(/Sill|Memory/);
+  await expect.poll(() => state(page), { timeout: 30_000 }).toMatch(/TransitionOut|Sill|Memory/);
+  await expect.poll(() => state(page), { timeout: 30_000 }).toMatch(/Sill|Memory/);
   const memory = page.getByRole('dialog', { name: /Prisiminimas I/ });
-  await expect(memory).toBeVisible({ timeout: 10_000 });
+  await expect(memory).toBeVisible({ timeout: 30_000 });
   await tapPlay(page, memory.getByRole('button', { name: 'Tęsti' }));
   await expect.poll(() => state(page)).toBe('Menu');
   await expect(page.getByRole('button', { name: 'Žaisti' })).toBeVisible();

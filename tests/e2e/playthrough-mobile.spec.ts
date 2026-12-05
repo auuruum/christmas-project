@@ -4,7 +4,7 @@ import { playWholeGlobe } from './playthrough';
 test('phone: room → globe 1 → 3/3 shards → memory → room with the touch action button', async ({
   page,
 }) => {
-  test.setTimeout(60_000);
+  test.slow();
   await playWholeGlobe(
     page,
     async (p) => {

@@ -61,6 +61,8 @@ const ZOOM_KEYS: Readonly<Record<string, number>> = {
 const CURTAIN_FADE = 0.8;
 /** Seconds between the last shard and leaving the globe. */
 const COMPLETE_DELAY = 2.2;
+/** Seconds into the fly-out before a press may skip it. */
+const SKIP_GRACE = 0.6;
 /** Only the first globe is playable until globe progression exists (PLAN §11). */
 const PLAYABLE_GLOBES = 1;
 
@@ -130,6 +132,8 @@ function boot(app: HTMLElement): void {
   let viewReady = false;
   /** Seconds since the last shard: the globe is left after a short moment of joy. */
   let completeFor = -1;
+  /** Seconds since the fly-out began. */
+  let flightAge = 0;
 
   const gameSound = new GameSound(import.meta.env.BASE_URL);
   gameSound.setVisible(!document.hidden);
@@ -415,13 +419,20 @@ function boot(app: HTMLElement): void {
       }
     }
   });
-  const skip = (): void => {
-    if (states.current === 'TransitionIn' || states.current === 'TransitionOut') room.skipFlyIn();
+  /**
+   * A fresh press skips a flight. Auto-repeat of a key still held from play (walking onto the
+   * last shard) and presses in the fly-out's first moment, still meant for the game, do not.
+   */
+  const skip = (e: Event): void => {
+    if (e instanceof KeyboardEvent && e.repeat) return;
+    if (states.current === 'TransitionIn') room.skipFlyIn();
+    if (states.current === 'TransitionOut' && flightAge >= SKIP_GRACE) room.skipFlyIn();
   };
   window.addEventListener('pointerdown', skip);
   window.addEventListener('keydown', skip);
 
   states.onChange((next, prev) => {
+    if (next === 'TransitionOut') flightAge = 0;
     if (next === 'TransitionIn') {
       roomSound.enterGlobe();
       vibration.play('globe');
@@ -537,6 +548,7 @@ function boot(app: HTMLElement): void {
         if (states.current === 'Menu' && room.loaded) probe?.frame(frameDt);
         if (states.current === 'Menu') roomSound.clock(room.clockHalf);
         curtain.set(room.curtain);
+        flightAge += frameDt;
         if (states.current === 'TransitionIn' && room.flyInDone && viewReady) {
           states.go('Playing');
         }

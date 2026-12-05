@@ -215,7 +215,7 @@ test('phone: coal smoke darkens the screen but the stick still walks the elf', a
   await page.waitForFunction(
     () => (window.__game?.sim.stats.get('view.visibility') ?? 1) < 0.6,
     null,
-    { timeout: 15_000 },
+    { timeout: 30_000 },
   );
   await expect(page.getByText('Anglių dūmai!')).toBeVisible();
 

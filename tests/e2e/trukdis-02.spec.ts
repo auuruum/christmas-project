@@ -68,7 +68,7 @@ test('#2 Varvekliai: not in globe 1, but the catalogue „Išbandyti“ starts g
   // Back in the menu, „Žaisti“ is the globe's own curses again.
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Į meniu' }).click();
-  await page.waitForFunction(() => window.__game?.state === 'Menu', null, { timeout: 10_000 });
+  await page.waitForFunction(() => window.__game?.state === 'Menu', null, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Žaisti' }).click();
   await page.waitForFunction(() => window.__game?.state === 'Playing');
   const active = await page.evaluate(() => window.__game?.sim.rules.activeIds());

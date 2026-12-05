@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { playWholeGlobe } from './playthrough';
 
 test('desktop: room → globe 1 → 3/3 shards → memory → room, then a fresh run', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.slow();
   await playWholeGlobe(
     page,
     (p) => p.keyboard.press('Space'),
@@ -28,7 +28,7 @@ test('desktop: Esc pauses; „Grįžti prie eglės“ returns the elf to the sta
   test.expect(pos?.z).toBeCloseTo(spawn?.z ?? NaN, 3);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Į meniu' }).click();
-  await page.waitForFunction(() => window.__game?.state === 'Menu', null, { timeout: 10_000 });
+  await page.waitForFunction(() => window.__game?.state === 'Menu', null, { timeout: 30_000 });
   // Leaving early saves nothing.
   test
     .expect(await page.evaluate(() => localStorage.getItem('supurtytos-kaledos.save.v1')))
@@ -47,7 +47,7 @@ test('desktop: the curses’ objects are in the level on the first run and on a 
     expect(await page.evaluate(() => window.__game?.ruleObjects())).toBeGreaterThanOrEqual(4);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Į meniu' }).click();
-    await page.waitForFunction(() => window.__game?.state === 'Menu', null, { timeout: 10_000 });
+    await page.waitForFunction(() => window.__game?.state === 'Menu', null, { timeout: 30_000 });
   }
 });
 
@@ -66,7 +66,7 @@ test('desktop: quitting from pause right after the 3rd shard still counts the gl
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Į meniu' }).click();
   await expect(page.getByRole('dialog', { name: /Prisiminimas I/ })).toBeVisible({
-    timeout: 10_000,
+    timeout: 30_000,
   });
   expect(
     JSON.parse(
@@ -85,6 +85,35 @@ test('desktop: a catalogue trial is practice and does not complete globe 1', asy
     window.__game?.debug.solveAll();
   });
   await expect(page.locator('.hud-shards')).toHaveText(/Šukės 3\/3/);
-  await page.waitForFunction(() => window.__game?.state === 'Menu', null, { timeout: 15_000 });
+  await page.waitForFunction(() => window.__game?.state === 'Menu', null, { timeout: 30_000 });
   expect(await page.evaluate(() => localStorage.getItem('supurtytos-kaledos.save.v1'))).toBeNull();
+});
+
+test('desktop: a key held from play does not skip the fly-out; a fresh press does', async ({
+  page,
+}) => {
+  test.slow();
+  await page.goto('./?seed=12345&debug=1');
+  await page.waitForFunction(() => window.__game?.roomReady === true);
+  await page.getByRole('button', { name: 'Žaisti' }).click();
+  await page.waitForFunction(() => window.__game?.state === 'Playing');
+  await page.evaluate(() => {
+    window.__game?.debug.solveAll();
+  });
+  await page.waitForFunction(() => window.__game?.state === 'TransitionOut', null, {
+    timeout: 30_000,
+  });
+  // Past the first moment: auto-repeat of an arrow key the player kept holding while walking
+  // onto the last shard. The 2.6 s flight goes on.
+  await page.waitForTimeout(700);
+  for (let i = 0; i < 8; i++) {
+    await page.evaluate(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp', repeat: true }));
+    });
+  }
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__game?.state)).toBe('TransitionOut');
+  // A fresh press skips to the windowsill.
+  await page.keyboard.press('KeyX');
+  await page.waitForFunction(() => window.__game?.state === 'Sill', null, { timeout: 30_000 });
 });

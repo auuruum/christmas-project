@@ -32,6 +32,11 @@ const BASE_FOV = 50;
 export const CLOCK_START_HOUR = 20;
 /** Where the Guiding Star burned, in the sky beyond the window. */
 const STAR_PLACE = new THREE.Vector3(-0.2, 3.4, -13.5);
+/** Celebration shards: hover height and how far in front of the sill globe they hang. */
+const HOVER_Y = 1.75;
+const HOVER_FORWARD = 0.45;
+/** Part of each shard's flight spent rising to the hover point. */
+const SHARD_RISE = 0.45;
 
 const FROST_FRAG = /* glsl */ `
   varying vec2 vUv;
@@ -110,6 +115,8 @@ export class RoomView {
   private celebration: {
     shards: THREE.Object3D[];
     from: THREE.Vector3;
+    /** Where each shard hangs in front of the glass before it leaves through the window. */
+    hover: THREE.Vector3[];
     t: number;
     duration: number;
     startGlow: number;
@@ -376,10 +383,21 @@ export class RoomView {
         shards.push(s);
       }
     }
+    // In the room, in front of the window glass (the wall is at z ≈ -2.2): a straight line to
+    // the star would vanish into the wall at once.
+    const hover = shards.map(
+      (_, i) =>
+        new THREE.Vector3(
+          THREE.MathUtils.lerp(from.x, STAR_PLACE.x, 0.5) + (i - 1) * 0.22,
+          HOVER_Y + (i === 1 ? 0.14 : 0),
+          from.z + HOVER_FORWARD,
+        ),
+    );
     this.starGlow = starShards / 12;
     this.celebration = {
       shards,
       from,
+      hover,
       t: 0,
       duration: reducedMotion ? 1.2 : 3.4,
       startGlow,
@@ -667,14 +685,21 @@ export class RoomView {
     const k = Math.min(1, c.t / c.duration);
     const star = STAR_PLACE;
     c.shards.forEach((s, i) => {
-      // Staggered: rise above the globe, then arc out of the window to the star.
-      const u = THREE.MathUtils.clamp((k - i * 0.1) / 0.7, 0, 1);
-      const e = u * u * (3 - 2 * u);
-      s.position.lerpVectors(c.from, star, e);
-      s.position.y += Math.sin(Math.PI * e) * 1.2;
+      const hover = c.hover[i] ?? star;
+      // Staggered: rise out of the globe to hang in front of the glass, then out of the window
+      // to the star, speeding up as they go.
+      const u = THREE.MathUtils.clamp((k - i * 0.08) / 0.75, 0, 1);
+      if (u < SHARD_RISE) {
+        const a = THREE.MathUtils.smoothstep(u / SHARD_RISE, 0, 1);
+        s.position.lerpVectors(c.from, hover, a);
+        s.position.y += Math.sin(this.time * 3 + i) * 0.03 * a;
+      } else {
+        const b = (u - SHARD_RISE) / (1 - SHARD_RISE);
+        s.position.lerpVectors(hover, star, b * b);
+      }
       s.rotation.y += dt * 4;
-      s.scale.setScalar(0.06 + Math.sin(Math.PI * e) * 0.12);
-      s.visible = u < 1;
+      s.scale.setScalar(0.06 + 0.16 * THREE.MathUtils.smoothstep(u, 0, 0.25));
+      s.visible = u > 0 && u < 1;
     });
     const glowK = THREE.MathUtils.clamp((k - 0.65) / 0.35, 0, 1);
     this.updateStar(c.startGlow + (this.starGlow - c.startGlow) * glowK);

@@ -6,7 +6,10 @@ const baseURL = `http://localhost:${port}/christmas-project/`;
 
 export default defineConfig({
   testDir: 'tests/e2e',
-  timeout: 30_000,
+  // CI renders WebGL on a shared CPU (SwiftShader): the big glass globe runs at a few frames a
+  // second there, so every real-time wait gets more room.
+  timeout: process.env.CI ? 90_000 : 30_000,
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   retries: process.env.CI ? 1 : 0,
   // Every worker renders WebGL in software; more than 4 starve the real-time waits on big CPUs.
   // CI keeps Playwright's default (half the runner's cores).
