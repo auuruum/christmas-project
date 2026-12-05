@@ -1,4 +1,8 @@
+import { PLAYER_ID } from '../../sim/simulation';
 import type { ShakeEventDef } from '../shake';
+
+/** Seconds the elf lies in the snow after a tumble before he can walk again. */
+export const TUMBLE_TIME = 1.2;
 
 /** Presents still on the ground roll off to other reachable spots in the forest. */
 const presentsTumble: ShakeEventDef = {
@@ -52,12 +56,15 @@ const bellsSwap: ShakeEventDef = {
   },
 };
 
-/** The elf tumbles along the tilt. */
+/** The elf is knocked off his feet: he slides along the tilt and lies stunned for a moment. */
 const elfTumble: ShakeEventDef = {
   id: 'elf-tumble',
   weight: () => 1,
   apply: (sim, _rng, dir) => {
-    sim.knockback(dir.x * 4, dir.z * 4);
+    const v = sim.stats.get('shake.tumbleSpeed', PLAYER_ID);
+    sim.knockback(dir.x * v, dir.z * v);
+    sim.stun(TUMBLE_TIME);
+    sim.events.emit('player:tumble', { dirX: dir.x, dirZ: dir.z, time: TUMBLE_TIME });
   },
 };
 

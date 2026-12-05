@@ -12,6 +12,8 @@ export type Events = {
   'zone:enter': { zoneId: string; entityId: number; tags: readonly string[] };
   'zone:exit': { zoneId: string; entityId: number; tags: readonly string[] };
   'player:respawn': { reason: RespawnReason; x: number; z: number };
+  /** A shake knocks the elf over: he slides along (dirX, dirZ) and lies stunned for `time` s. */
+  'player:tumble': { dirX: number; dirZ: number; time: number };
   'interact:done': { id: string };
   'lamp:lit': { index: number; lit: number; total: number };
   'goal:unlocked': { goal: string };

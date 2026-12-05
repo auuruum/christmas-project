@@ -4,7 +4,8 @@ import { DISRUPTIONS } from '../disruptions';
 import { Simulation } from '../sim/simulation';
 import { GlobeShaker, MAX_TILT } from '../sim/shaker';
 import { generateWorld } from '../world/generate';
-import { SHAKE_LOCK, SHAKE_THRESHOLDS, SHAKE_WARN } from './shake';
+import { TUMBLE_TIME } from './general';
+import { SHAKE_LOCK, SHAKE_PEAK, SHAKE_THRESHOLDS, SHAKE_WARN } from './shake';
 
 function sim(seed = 5, rules = false): Simulation {
   return new Simulation({
@@ -74,6 +75,48 @@ describe('ShakeDirector', () => {
     settle(s);
     expect(s.shake.phase).toBe('idle');
     expect(s.shake.shaker.settled).toBe(true);
+  });
+
+  it('knocks the elf over: he slides over a metre and lies stunned for a moment', () => {
+    // Seed 1: nothing in the way of the slide.
+    const s = sim(1);
+    const tumbles: { time: number }[] = [];
+    s.events.on('player:tumble', (e) => tumbles.push(e));
+    const x = s.player.x;
+    const z = s.player.z;
+    s.shake.force('elf-tumble');
+    s.advance(Math.ceil((SHAKE_WARN + SHAKE_PEAK) * 60) + 1);
+    expect(tumbles.map((e) => e.time)).toEqual([TUMBLE_TIME]);
+    expect(s.stunned).toBe(true);
+    s.advance(30);
+    expect(Math.hypot(s.player.x - x, s.player.z - z)).toBeGreaterThan(1);
+    // Still lying after the shake's own lock: the stick does nothing.
+    expect(s.shake.locked).toBe(false);
+    const lx = s.player.x;
+    s.tick({ moveX: 1, moveZ: 0 });
+    expect(Math.abs(s.player.x - lx)).toBeLessThan(0.01);
+    s.advance(Math.ceil(TUMBLE_TIME * 60));
+    expect(s.stunned).toBe(false);
+    const gx = s.player.x;
+    s.tick({ moveX: 1, moveZ: 0 });
+    expect(s.player.x - gx).toBeGreaterThan(0.03);
+  });
+
+  it('the tumble push is a stat', () => {
+    const s = sim();
+    s.stats.addModifier({
+      id: 'test:calm',
+      stat: 'shake.tumbleSpeed',
+      phase: 'final',
+      op: 'set',
+      value: 0,
+      source: 'test',
+    });
+    const x = s.player.x;
+    const z = s.player.z;
+    s.shake.force('elf-tumble');
+    settle(s);
+    expect(Math.hypot(s.player.x - x, s.player.z - z)).toBeLessThan(0.01);
   });
 
   it('drops the carried present at the elf', () => {

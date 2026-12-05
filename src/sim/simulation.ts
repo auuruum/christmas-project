@@ -72,6 +72,7 @@ export class Simulation {
   /** This tick's input after every transform; rules read actions from it. */
   input: InputFrame = IDLE;
   readonly hooks = new HookBus();
+  private stunTicks = 0;
   private readonly playerZones = new Map<string, readonly string[]>();
   readonly interactions = new Interactions();
   readonly goals: GoalSystem | null;
@@ -133,7 +134,8 @@ export class Simulation {
     this.input = this.inputTransforms.apply(input, this.clock);
     this.runTick('pre');
     // The Grinch has the globe: for a moment the elf only tumbles.
-    const locked = this.shake.locked;
+    const locked = this.shake.locked || this.stunned;
+    if (this.stunTicks > 0) this.stunTicks--;
     this.move(locked ? IDLE : this.input);
     this.focus = this.interactions.nearest(this.player.x, this.player.z);
     if (wasPressed(this.input, 'interact') && !locked && this.focus) {
@@ -160,6 +162,17 @@ export class Simulation {
     p.z = p.prevZ = z;
     p.speed = 0;
     p.pushX = p.pushZ = 0;
+    this.stunTicks = 0;
+  }
+
+  /** The elf ignores the controls for `seconds` (he is lying in the snow). */
+  stun(seconds: number): void {
+    if (!Number.isFinite(seconds) || seconds <= 0) return;
+    this.stunTicks = Math.max(this.stunTicks, Math.round(seconds / DT));
+  }
+
+  get stunned(): boolean {
+    return this.stunTicks > 0;
   }
 
   /** Adds a knockback velocity (m/s). It moves the elf even while walking speed is 0 (stun). */
