@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DT } from '../core/loop';
 import { GameGlobe } from '../globe/gameGlobe';
 import type { StringKey } from '../i18n';
 import { isoAzimuth } from '../input/iso';
@@ -19,6 +20,10 @@ import { orthoViewHeight } from './viewSize';
 const ISO_ELEVATION = Math.atan(1 / Math.SQRT2);
 const CAMERA_DISTANCE = 60;
 const VIEW_HEIGHT = 9.5;
+/** Knocked over: seconds to hit the snow, seconds to get back up, how far he leans (rad). */
+const TUMBLE_FALL = 0.22;
+const TUMBLE_RISE = 0.35;
+const TUMBLE_PITCH = 1.35;
 /** Seconds of the landing at the end of the fly-in (docs/ISTORIJA.md K16). */
 export const LANDING_TIME = 1.6;
 const ELF_FADE = 0.18;
@@ -49,6 +54,16 @@ export class GameView implements ViewHost {
   private userZoomGoal = 0;
   private userZoom = 0;
   private landing = -1;
+  /** Seconds since a shake knocked the elf over (-1 = on his feet). */
+  private tumble = -1;
+  /** Simulation tick of the fall: the pose follows the sim's time, not the frame clock. */
+  private tumbleTick = 0;
+  private tumbleTime = 0;
+  private tumbleYaw = 0;
+  private tumblePuffed = false;
+  /** 0..1: the camera leaves the shake's wide view to watch the elf fall. */
+  private tumbleFocus = 0;
+  private tumbleShake = false;
   /** The landing puff of this run has been thrown. */
   private landed = true;
   private aspect = 1;
@@ -119,6 +134,8 @@ export class GameView implements ViewHost {
     this.buildWorld(sim, models);
     this.elf = models.elf.create();
     this.elf.actions.idle.play();
+    // Yaw first, then the pitch of a fall about the elf's own side axis.
+    this.elf.root.rotation.order = 'YXZ';
     this.own(this.elf.root, this.puff.mesh);
     this.clip = 'idle';
     if (this.level) {
@@ -128,6 +145,13 @@ export class GameView implements ViewHost {
     this.offs.push(
       sim.events.on('interact:done', () => {
         this.interacting = 0.45;
+      }),
+      sim.events.on('player:tumble', (e) => {
+        this.tumble = 0;
+        this.tumbleTick = sim.clock.tick;
+        this.tumbleTime = e.time;
+        this.tumbleYaw = Math.atan2(e.dirX, e.dirZ);
+        this.tumblePuffed = false;
       }),
     );
     this.camTarget.set(sim.player.x, 0, sim.player.z);
@@ -159,6 +183,9 @@ export class GameView implements ViewHost {
     this.level = null;
     this.sim = null;
     this.landing = -1;
+    this.tumble = -1;
+    this.tumbleFocus = 0;
+    this.tumbleShake = false;
     this.zoomOut = 0;
     this.landingZoom = 0;
     this.userZoom = 0;
@@ -203,7 +230,7 @@ export class GameView implements ViewHost {
       const p = sim.player;
       const x = p.prevX + (p.x - p.prevX) * alpha;
       const z = p.prevZ + (p.z - p.prevZ) * alpha;
-      this.updateElf(x, z, p.facing, p.speed, frameDt);
+      this.updateElf(x, z, p.facing, p.speed, frameDt, alpha);
       const follow = 1 - Math.exp(-6 * frameDt);
       const goalX = x * (1 - this.zoomOut);
       const goalZ = z * (1 - this.zoomOut);
@@ -222,7 +249,12 @@ export class GameView implements ViewHost {
     const grinch = sim ? sim.shake.grinch : 0;
     const ease = this.reducedMotion ? 1 : 1 - Math.exp(-10 * frameDt);
     this.userZoom += (this.userZoomGoal - this.userZoom) * ease;
-    this.zoomOut = Math.max(this.landingZoom, grinch * 0.9, this.userZoom);
+    // Stay on the elf until the shake is over, or the camera would swing out and back in.
+    if (this.tumble >= 0) this.tumbleShake = true;
+    if (!sim || sim.shake.phase === 'idle') this.tumbleShake = false;
+    const focusGoal = this.tumble >= 0 || this.tumbleShake ? 1 : 0;
+    this.tumbleFocus += (focusGoal - this.tumbleFocus) * (1 - Math.exp(-8 * frameDt));
+    this.zoomOut = Math.max(this.landingZoom, grinch * 0.9 * (1 - this.tumbleFocus), this.userZoom);
     const dark = 1 - grinch * 0.45;
     this.hemi.intensity = 1.6 * dark;
     this.moon.intensity = 1.6 * dark;
@@ -248,7 +280,14 @@ export class GameView implements ViewHost {
     this.postFx.render(this.scene, this.camera, frameDt);
   }
 
-  private updateElf(x: number, z: number, facing: number, speed: number, dt: number): void {
+  private updateElf(
+    x: number,
+    z: number,
+    facing: number,
+    speed: number,
+    dt: number,
+    alpha: number,
+  ): void {
     const elf = this.elf;
     if (!elf) return;
     let y = 0;
@@ -256,26 +295,58 @@ export class GameView implements ViewHost {
       const k = this.landing / 0.55;
       y = (1 - k * k) * 7;
     }
+    const fall = this.updateTumble(alpha);
+    y += fall.y;
     elf.root.position.set(x, y, z);
+    elf.root.rotation.x = fall.pitch;
     elf.root.visible = this.landing < 0 || this.landing > 0.05;
     if (this.landing >= 0.55 && !this.landed) {
       this.landed = true;
       this.puff.start(x, 0, z);
     }
-    let diff = facing - elf.root.rotation.y;
+    if (this.tumble >= 0 && !this.tumblePuffed && this.tumble >= TUMBLE_FALL) {
+      this.tumblePuffed = true;
+      this.puff.start(x, 0, z);
+    }
+    // Knocked over, the elf faces the way he slides and lands on his belly.
+    const yaw = this.tumble >= 0 ? this.tumbleYaw : facing;
+    let diff = yaw - elf.root.rotation.y;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    elf.root.rotation.y += diff * (1 - Math.exp(-14 * dt));
+    elf.root.rotation.y += diff * (1 - Math.exp(-(this.tumble >= 0 ? 30 : 14) * dt));
     const carrying = this.sim?.goals?.deliver()?.carried() != null;
     let next: ElfClip =
       speed > 0.2 ? (carrying ? 'carry' : 'walk') : carrying ? 'carry_idle' : 'idle';
     this.interacting = Math.max(0, this.interacting - dt);
     if (this.interacting > 0 && !carrying) next = 'interact';
     if (this.landing >= 0.55 && this.landing < 1.1) next = 'land';
+    if (this.tumble >= 0) next = this.tumble > this.tumbleTime - TUMBLE_RISE ? 'land' : 'idle';
     if (next !== this.clip) this.play(next);
     if (this.clip === 'walk' || this.clip === 'carry') {
       elf.actions[this.clip].timeScale = Math.max(0.6, speed / 2.6);
     }
     elf.mixer.update(dt);
+  }
+
+  /** The fall's pose: a hop and a pitch onto the belly, lying still, then back up. */
+  private updateTumble(alpha: number): { y: number; pitch: number } {
+    if (this.tumble < 0 || !this.sim) return { y: 0, pitch: 0 };
+    this.tumble = Math.max(0, (this.sim.clock.tick - this.tumbleTick + alpha) * DT);
+    const t = this.tumble;
+    const end = this.tumbleTime + 0.1;
+    if (t >= end) {
+      this.tumble = -1;
+      return { y: 0, pitch: 0 };
+    }
+    const smooth = (k: number): number => k * k * (3 - 2 * k);
+    let pitch: number;
+    if (t < TUMBLE_FALL) pitch = TUMBLE_PITCH * smooth(t / TUMBLE_FALL);
+    else if (t < this.tumbleTime - TUMBLE_RISE) pitch = TUMBLE_PITCH;
+    else
+      pitch =
+        TUMBLE_PITCH *
+        (1 - smooth(Math.min(1, (t - (this.tumbleTime - TUMBLE_RISE)) / TUMBLE_RISE)));
+    const y = t < TUMBLE_FALL ? Math.sin((Math.PI * t) / TUMBLE_FALL) * 0.25 : 0;
+    return { y, pitch };
   }
 
   private play(clip: ElfClip): void {
