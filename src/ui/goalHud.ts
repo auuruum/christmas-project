@@ -17,6 +17,10 @@ export class GoalHud {
   private readonly meter = el('div', 'hud-grinch');
   private readonly meterFill = el('span');
   private readonly card = el('section', 'curse-card');
+  /** The bell order from the stone, as pictures, kept on screen while the bell goal is open. */
+  private readonly bells = el('section', 'hud-bells');
+  private stoneRead = false;
+  private bellsKey = '';
   private readonly rows = new Map<string, { li: HTMLElement; count: HTMLElement }>();
   private sim: Simulation | null = null;
   private lastKey = '';
@@ -41,7 +45,9 @@ export class GoalHud {
     goals.append(this.shards, this.meter, title, this.list);
     this.card.hidden = true;
     this.card.setAttribute('aria-live', 'assertive');
-    this.root.append(goals, this.prompt, this.toasts, this.card);
+    this.bells.hidden = true;
+    this.bells.setAttribute('aria-live', 'polite');
+    this.root.append(goals, this.prompt, this.toasts, this.card, this.bells);
     this.prompt.hidden = true;
     parent.append(this.root);
   }
@@ -56,6 +62,9 @@ export class GoalHud {
       this.toast(text);
     });
     this.unsubscribe.push(
+      sim.events.on('stone:read', () => {
+        this.stoneRead = true;
+      }),
       sim.events.on('shake:peak', (e) => {
         const def = e.curse ? sim.rules.all().find((d) => d.id === e.curse) : undefined;
         if (def)
@@ -63,6 +72,9 @@ export class GoalHud {
       }),
     );
     this.card.hidden = true;
+    this.stoneRead = false;
+    this.bellsKey = '';
+    this.bells.hidden = true;
     this.sim = sim;
     this.list.replaceChildren();
     this.rows.clear();
@@ -109,6 +121,31 @@ export class GoalHud {
     this.card.classList.add('show');
   }
 
+  private updateBells(): void {
+    const entry = this.sim?.goals?.entries.find((e) => e.def.kind === 'sequence');
+    const st = entry?.runtime.state.kind === 'sequence' ? entry.runtime.state : null;
+    const shown = this.stoneRead && entry?.status === 'active' ? st : null;
+    const key = shown ? `${shown.order.join(',')}|${shown.step}` : '';
+    if (key === this.bellsKey) return;
+    this.bellsKey = key;
+    this.bells.hidden = shown === null;
+    if (!shown) return;
+    const title = el('h2');
+    title.textContent = t('hud.stoneTitle');
+    const list = el('ol');
+    shown.order.forEach((size, i) => {
+      const li = el('li');
+      li.dataset['done'] = String(i < shown.step);
+      li.dataset['next'] = String(i === shown.step);
+      li.append(bellIcon(size));
+      const label = el('span');
+      label.textContent = t(SIZE_KEYS[size] ?? 'bell.size0');
+      li.append(label);
+      list.append(li);
+    });
+    this.bells.replaceChildren(title, list);
+  }
+
   update(): void {
     const sim = this.sim;
     const goals = sim?.goals;
@@ -121,9 +158,13 @@ export class GoalHud {
       this.meter.setAttribute('aria-valuenow', String(shaking ? 100 : m));
     }
     this.meter.classList.toggle('shaking', shaking);
+    this.updateBells();
     const focus = sim.focus;
+    // A landed shard waits for the elf: the next goal opens only once it is picked up.
+    const shardWaiting = goals.shards.some((s) => s.state === 'waiting');
     const key = [
       goals.collected(),
+      shardWaiting,
       ...goals.entries.map((e) => `${e.status}:${e.runtime.progress().n}`),
       focus?.id ?? '',
     ].join('|');
@@ -137,13 +178,20 @@ export class GoalHud {
       row.li.dataset['status'] = e.status;
       const p = e.runtime.progress();
       row.count.textContent =
-        e.status === 'done' ? t('goal.done') : t('goal.progress', { n: p.n, total: p.total });
+        e.status === 'done'
+          ? t('goal.done')
+          : e.status === 'solved'
+            ? t('goal.takeShard')
+            : t('goal.progress', { n: p.n, total: p.total });
     }
-    this.prompt.hidden = focus === null;
+    this.prompt.hidden = focus === null && !shardWaiting;
+    this.prompt.classList.toggle('hud-prompt-shard', focus === null && shardWaiting);
     if (focus) {
       const keyHint = el('kbd');
       keyHint.textContent = t('act.keyHint');
       this.prompt.replaceChildren(keyHint, document.createTextNode(` ${t(focus.verb)}`));
+    } else if (shardWaiting) {
+      this.prompt.textContent = `✦ ${t('hud.shardGo')}`;
     }
   }
 }
@@ -193,11 +241,27 @@ function messages(sim: Simulation, say: (text: string) => void): (() => void)[] 
       const key = SHAKE_MESSAGES[e.event ?? ''];
       if (key) say(t(key));
     }),
-    ev.on('stone:read', (e) => {
-      const order = e.order.map((s) => t(SIZE_KEYS[s] ?? 'bell.size0')).join(' → ');
-      say(t('hud.stone', { order }));
-    }),
+    // The stone's order is shown as pictures in its own panel (GoalHud.updateBells).
   ];
+}
+
+/** A bell drawn at its size (0 small … 2 large), so the order reads at a glance. */
+function bellIcon(size: number): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const px = [18, 26, 36][size] ?? 26;
+  svg.setAttribute('width', String(px));
+  svg.setAttribute('height', String(px));
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute(
+    'd',
+    'M12 2a1.5 1.5 0 0 1 1.5 1.5v.6A6.5 6.5 0 0 1 18.5 10.5v4.2l2 2.8v1H3.5v-1l2-2.8v-4.2A6.5 6.5 0 0 1 10.5 4.1v-.6A1.5 1.5 0 0 1 12 2Zm-2.5 18.5h5a2.5 2.5 0 0 1-5 0Z',
+  );
+  path.setAttribute('fill', 'currentColor');
+  svg.append(path);
+  return svg;
 }
 
 function el(tag: string, className?: string): HTMLElement {

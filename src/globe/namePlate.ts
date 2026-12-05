@@ -31,6 +31,8 @@ export function paintNamePlate(plate: THREE.Mesh, text: string): void {
   ctx.fillText(text, w / 2, h / 2 + 1);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  // glTF UVs start at the top left (v down), like the canvas: no flip, or the text is upside down.
+  tex.flipY = false;
   tex.anisotropy = 4;
   plate.material = new THREE.MeshStandardMaterial({
     map: tex,

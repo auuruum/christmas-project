@@ -45,6 +45,9 @@ export class GameView implements ViewHost {
   /** 0 = gameplay framing on the elf, 1 = the whole globe in view. */
   private zoomOut = 0;
   private landingZoom = 0;
+  /** The player's own zoom (wheel, pinch, - / =): 0 = on the elf, 1 = the whole globe. */
+  private userZoomGoal = 0;
+  private userZoom = 0;
   private landing = -1;
   /** The landing puff of this run has been thrown. */
   private landed = true;
@@ -158,6 +161,14 @@ export class GameView implements ViewHost {
     this.landing = -1;
     this.zoomOut = 0;
     this.landingZoom = 0;
+    this.userZoom = 0;
+    this.userZoomGoal = 0;
+  }
+
+  /** Zooms out (delta > 0) or in, towards the whole globe; presentation only. */
+  zoomBy(delta: number): void {
+    if (!Number.isFinite(delta) || delta === 0) return;
+    this.userZoomGoal = Math.min(1, Math.max(0, this.userZoomGoal + delta));
   }
 
   /** Starts the landing: the whole globe in view, the elf drops in with a snow puff. */
@@ -209,7 +220,9 @@ export class GameView implements ViewHost {
     }
     // A shake pulls the camera back so the whole globe and the Grinch's hands are in view.
     const grinch = sim ? sim.shake.grinch : 0;
-    this.zoomOut = Math.max(this.landingZoom, grinch * 0.9);
+    const ease = this.reducedMotion ? 1 : 1 - Math.exp(-10 * frameDt);
+    this.userZoom += (this.userZoomGoal - this.userZoom) * ease;
+    this.zoomOut = Math.max(this.landingZoom, grinch * 0.9, this.userZoom);
     const dark = 1 - grinch * 0.45;
     this.hemi.intensity = 1.6 * dark;
     this.moon.intensity = 1.6 * dark;
@@ -286,11 +299,14 @@ export class GameView implements ViewHost {
   private updateProjection(): void {
     const play = orthoViewHeight(VIEW_HEIGHT, this.aspect);
     // The whole globe, pedestal included, fits the shorter side.
-    const r = this.globe ? this.globe.shape.domeRadius : 13;
-    const whole = Math.max(r * 2.3, (r * 2.4) / this.aspect);
+    const shape = this.globe?.shape;
+    const r = shape ? shape.domeRadius : 13;
+    const whole = Math.max(r * 2.7, (r * 2.6) / this.aspect);
     const h = play + (whole - play) * this.zoomOut;
-    this.camera.top = h / 2 + this.zoomOut * r * 0.15;
-    this.camera.bottom = -h / 2 + this.zoomOut * r * 0.15;
+    // The ball's centre is above the ground, the pedestal below it: centre the pair on screen.
+    const lift = ((shape ? shape.domeY : 0) - r * 0.18) * Math.cos(ISO_ELEVATION) * this.zoomOut;
+    this.camera.top = h / 2 + lift;
+    this.camera.bottom = -h / 2 + lift;
     this.camera.left = (-h * this.aspect) / 2;
     this.camera.right = (h * this.aspect) / 2;
     this.camera.updateProjectionMatrix();

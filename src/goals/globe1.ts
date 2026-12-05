@@ -19,7 +19,7 @@ export const GLOBE1_GOALS: readonly GoalDef[] = [
     title: 'goal.presents.title',
     hint: 'goal.presents.hint',
     after: ['lights'],
-    colors: ['red', 'green', 'gold'],
+    colors: ['red', 'blue', 'green'],
     cheer: { step: 8, solved: 6 },
   },
   {

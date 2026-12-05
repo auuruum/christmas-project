@@ -373,3 +373,43 @@ function mergeSkinnedParts(scene: THREE.Object3D): void {
     parent.add(mesh);
   }
 }
+
+/**
+ * Puts a kept node (a finger, the reindeer's head) on a hinge at the base of its geometry and
+ * returns the hinge to rotate. Mesh quantization moves a node's origin to the middle of its
+ * mesh, so rotating the node itself would swing it around its middle, off the body.
+ */
+export function hingeAtBase(o: THREE.Object3D): THREE.Group {
+  const parent = o.parent;
+  o.updateMatrix();
+  const pts: THREE.Vector3[] = [];
+  o.traverse((c) => {
+    if (!isMesh(c)) return;
+    c.updateWorldMatrix(true, false);
+    const pos = c.geometry.getAttribute('position');
+    const toParent = new THREE.Matrix4();
+    if (parent) toParent.copy(parent.matrixWorld).invert();
+    toParent.multiply(c.matrixWorld);
+    for (let i = 0; i < pos.count; i++) {
+      pts.push(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(toParent));
+    }
+  });
+  const hinge = new THREE.Group();
+  hinge.name = `${o.name}_hinge`;
+  if (pts.length > 0) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const p of pts) {
+      lo = Math.min(lo, p.y);
+      hi = Math.max(hi, p.y);
+    }
+    // The base: the lowest few percent of the vertices, averaged.
+    const base = pts.filter((p) => p.y <= lo + (hi - lo) * 0.06);
+    for (const p of base) hinge.position.add(p);
+    hinge.position.divideScalar(base.length);
+  }
+  parent?.add(hinge);
+  hinge.add(o);
+  o.position.sub(hinge.position);
+  return hinge;
+}

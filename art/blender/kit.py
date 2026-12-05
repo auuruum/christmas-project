@@ -367,7 +367,7 @@ def reindeer():
         lp.ico("RD_body", "reindeer", 0.5, 1, loc=(0, 0, 0.82), scale=(0.62, 1.15, 0.6), rng=rng,
                jit=0.03),
         lp.ico("RD_belly", "reindeerLight", 0.4, 1, loc=(0, 0.02, 0.7), scale=(0.6, 1.1, 0.45)),
-        lp.cone("RD_tail", "reindeerLight", 0.08, 0.02, 0.16, sides=5, loc=(0, 0.6, 0.95),
+        lp.cone("RD_tail", "reindeerLight", 0.08, 0.02, 0.16, sides=5, loc=(0, 0.5, 0.92),
                 rot=(math.radians(-60), 0, 0)),
     ]
     for x in (-0.18, 0.18):
@@ -376,29 +376,36 @@ def reindeer():
                                 loc=(x, y, 0.06)))
             parts.append(lp.box(f"RD_hoof{x}{y}", "coal", (0.13, 0.13, 0.08), loc=(x, y, 0)))
     body = lp.join("Reindeer", parts)
+    # Built around the hinge (the head's origin), which sits inside the body's front: the neck
+    # starts in the body and ends inside the head, so no gap opens when the head nods.
+    lean = math.radians(32)
+    neck_len = 0.46
+    top = (0, -neck_len * math.sin(lean), neck_len * math.cos(lean))
     head_parts = [
-        # Leans forward (-y), so its top meets the head instead of sticking up behind it.
-        lp.cone("RD_neck", "reindeer", 0.17, 0.13, 0.5, sides=6, rot=(math.radians(25), 0, 0)),
-        lp.ico("RD_head", "reindeer", 0.2, 1, loc=(0, -0.3, 0.5), scale=(0.75, 1.2, 0.8)),
-        lp.ico("RD_muzzle", "reindeerLight", 0.12, 1, loc=(0, -0.5, 0.44),
-               scale=(0.8, 1.0, 0.7)),
-        lp.uvsphere("RD_nose", "berry", 0.055, 6, 4, loc=(0, -0.6, 0.47)),
+        lp.cone("RD_neck", "reindeer", 0.21, 0.15, neck_len + 0.08, sides=7, loc=(0, 0.04, -0.06),
+                rot=(lean, 0, 0)),
+        lp.ico("RD_neckJoin", "reindeer", 0.16, 1, loc=(0, top[1], top[2])),
+        lp.ico("RD_head", "reindeer", 0.2, 1, loc=(0, top[1] - 0.12, top[2] + 0.06),
+               scale=(0.78, 1.3, 0.82)),
+        lp.ico("RD_muzzle", "reindeerLight", 0.13, 1, loc=(0, top[1] - 0.33, top[2] - 0.0),
+               scale=(0.8, 1.0, 0.72)),
+        lp.uvsphere("RD_nose", "berry", 0.06, 6, 4, loc=(0, top[1] - 0.45, top[2] + 0.03)),
     ]
+    hx, hy, hz = 0, top[1] - 0.08, top[2] + 0.12
     for s in (-1, 1):
         head_parts.append(lp.cone(f"RD_ear{s}", "reindeer", 0.06, 0.01, 0.18, sides=4,
-                                  loc=(s * 0.13, -0.22, 0.6), rot=(0, s * 1.2, 0)))
-        head_parts.append(lp.uvsphere(f"RD_eye{s}", "coal", 0.025, 5, 3,
-                                      loc=(s * 0.1, -0.42, 0.56)))
-        base = (s * 0.08, -0.25, 0.62)
+                                  loc=(s * 0.13, hy + 0.06, hz + 0.02), rot=(0, s * 1.2, 0)))
+        head_parts.append(lp.uvsphere(f"RD_eye{s}", "coal", 0.026, 5, 3,
+                                      loc=(s * 0.11, hy - 0.16, hz + 0.0)))
+        base = (s * 0.08, hy + 0.03, hz + 0.06)
         head_parts.append(lp.box(f"RD_ant{s}", "antler", (0.04, 0.04, 0.42), loc=base,
                                  rot=(0.2, s * 0.45, 0)))
-        tip = (s * 0.27, -0.2, 0.95)
         head_parts.append(lp.box(f"RD_antB{s}", "antler", (0.035, 0.035, 0.22),
-                                 loc=(s * 0.16, -0.28, 0.78), rot=(0.7, s * 0.2, 0)))
-        head_parts.append(lp.box(f"RD_antC{s}", "antler", (0.035, 0.035, 0.2), loc=tip,
-                                 rot=(-0.3, s * 0.9, 0)))
+                                 loc=(s * 0.16, hy, hz + 0.22), rot=(0.7, s * 0.2, 0)))
+        head_parts.append(lp.box(f"RD_antC{s}", "antler", (0.035, 0.035, 0.2),
+                                 loc=(s * 0.27, hy + 0.05, hz + 0.39), rot=(-0.3, s * 0.9, 0)))
     head = lp.join("Reindeer_Head", head_parts)
-    head.location = (0, -0.55, 1.0)
+    head.location = (0, -0.42, 0.98)
     lp.parent(head, body)
     return asset(body)
 

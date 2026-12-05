@@ -5,6 +5,7 @@ import { createFlatWorld } from '../world/flatWorld';
 import { generateWorld } from '../world/generate';
 import { GLOBE1_GOALS } from './globe1';
 import { SHARD_PICKUP } from './goals';
+import { HOUSE_COLOR } from './kinds';
 
 function sim(seed = 4): Simulation {
   return new Simulation({ seed, world: generateWorld({ seed }) });
@@ -59,6 +60,19 @@ describe('globe 1 goals', () => {
     s2.advance(120);
     expect(s2.goals?.collected()).toBe(0);
     expect(s.goals?.collected()).toBe(1);
+  });
+
+  it('each house wants the present of its roof colour: red, blue, green', () => {
+    for (const seed of [1, 9, 42]) {
+      const s = sim(seed);
+      const d = s.goals?.deliver();
+      if (!d) throw new Error('no deliver goal');
+      s.world.houses.forEach((h, k) => {
+        expect(d.state.houseColors[k]).toBe(HOUSE_COLOR[h.variant]);
+      });
+      expect([...d.state.houseColors].sort()).toEqual(['blue', 'green', 'red']);
+      expect(d.state.presents.map((p) => p.color).sort()).toEqual(['blue', 'green', 'red']);
+    }
   });
 
   it('a present goes only to the house with its bow colour', () => {

@@ -231,38 +231,45 @@ canvas {
   background: #c8323c;
 }
 
-/* The curse card: shown at a shake, centre of the screen, fades out by itself. */
+/* The curse card: shown at a shake as a compact strip at the top, fades out by itself; never
+   over the middle of the screen, where the elf is. */
 .curse-card {
   position: absolute;
-  top: 50%;
+  top: max(0.75rem, env(safe-area-inset-top));
   left: 50%;
-  width: min(22rem, 86vw);
-  padding: 1rem 1.25rem;
-  border: 3px solid #4a6a24;
-  border-radius: 0.8rem;
-  background: rgb(251 246 236 / 96%);
-  box-shadow: 0 10px 40px rgb(0 0 0 / 45%);
-  text-align: center;
-  transform: translate(-50%, -50%);
+  z-index: 3;
+  width: min(24rem, 56vw);
+  padding: 0.45rem 0.9rem 0.5rem;
+  border-left: 0.3rem solid #4a6a24;
+  border-radius: 0.6rem;
+  background: rgb(251 246 236 / 94%);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  transform: translateX(-50%);
   opacity: 0;
+  pointer-events: none;
 }
 
 .curse-card.show {
-  animation: curse-card 4.2s ease-out forwards;
+  animation: curse-card 3.4s ease-out forwards;
 }
 
 .curse-card h2 {
-  margin: 0.2rem 0 0.4rem;
+  display: inline;
+  margin: 0 0 0 0.4rem;
   color: #4a6a24;
-  font-size: 1.35rem;
+  font-size: 0.95rem;
 }
 
 .curse-card p {
-  margin: 0;
+  margin: 0.15rem 0 0;
 }
 
 .curse-card .curse-card-kicker {
-  font-size: 0.75rem;
+  display: inline;
+  margin: 0;
+  font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -272,18 +279,26 @@ canvas {
 @keyframes curse-card {
   0% {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.8) rotate(-4deg);
+    transform: translate(-50%, -0.6rem);
   }
 
-  10%,
+  8%,
   85% {
     opacity: 1;
-    transform: translate(-50%, -50%);
+    transform: translate(-50%, 0);
   }
 
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%);
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (max-width: 600px) {
+  /* Phones: under the top HUD row, still clear of the middle. */
+  .curse-card {
+    top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.4rem);
+    width: min(22rem, 88vw);
   }
 }
 
@@ -320,6 +335,34 @@ canvas {
   opacity: 0.8;
 }
 
+.hud-goals li[data-status='solved'] .hud-goal-count {
+  color: #9a6b10;
+  animation: shard-call 1.2s ease-in-out infinite alternate;
+}
+
+/* After the prompt's own rule below would win; this one is more specific on purpose. */
+.goal-hud .hud-prompt.hud-prompt-shard {
+  max-width: min(26rem, 90vw);
+  border: 2px solid var(--gold);
+  color: var(--gold);
+  text-align: center;
+  white-space: normal;
+  animation: shard-call 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes shard-call {
+  to {
+    filter: brightness(1.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-goals li[data-status='solved'] .hud-goal-count,
+  .goal-hud .hud-prompt.hud-prompt-shard {
+    animation: none;
+  }
+}
+
 .hud-goals li[data-status='done'] {
   opacity: 0.55;
 }
@@ -332,6 +375,77 @@ canvas {
 .hud-goal-count {
   font-weight: 700;
   white-space: nowrap;
+}
+
+/* The stone's bell order as pictures: bottom centre above the prompt, out of the elf's way. */
+.hud-bells {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 3rem);
+  transform: translateX(-50%);
+  padding: 0.45rem 0.9rem 0.55rem;
+  border-radius: 0.7rem;
+  border-top: 0.25rem solid var(--gold);
+  background: rgb(251 246 236 / 94%);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 28%);
+  text-align: center;
+}
+
+.hud-bells h2 {
+  margin: 0 0 0.35rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.hud-bells ol {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: bell;
+}
+
+.hud-bells li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  color: #8a5a20;
+  font-size: 0.72rem;
+  font-weight: 700;
+  counter-increment: bell;
+}
+
+.hud-bells li::before {
+  content: counter(bell);
+  font-size: 0.8rem;
+  opacity: 0.6;
+}
+
+.hud-bells li[data-next='true'] {
+  color: #c8323c;
+}
+
+.hud-bells li[data-done='true'] {
+  color: #4a6a24;
+  opacity: 0.6;
+}
+
+.hud-bells li[data-done='true']::before {
+  content: '✓';
+  opacity: 1;
+}
+
+@media (max-width: 600px) {
+  /* Phones: above the touch stick area's top edge, still bottom centre. */
+  .hud-bells {
+    bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 3.4rem);
+  }
 }
 
 .hud-prompt {

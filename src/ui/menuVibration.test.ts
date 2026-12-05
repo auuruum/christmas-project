@@ -46,6 +46,44 @@ describe('menu vibration', () => {
     expect(vibrate.mock.calls).toEqual([[55], [[70, 75, 90]], [65], [85]]);
   });
 
+  it('gives every game action its own pattern', () => {
+    const vibrate = vi.fn(() => true);
+    const feedback = new MenuVibration(vibrate, true, active);
+    const cues = [
+      'lamp',
+      'bell',
+      'bellWrong',
+      'pickup',
+      'deliver',
+      'reject',
+      'solved',
+      'shard',
+      'shake',
+    ] as const;
+    for (const cue of cues) feedback.play(cue);
+    expect(vibrate.mock.calls).toEqual([
+      [12],
+      [[18, 40, 18]],
+      [60],
+      [[10, 30, 10]],
+      [[15, 40, 25, 40, 40]],
+      [[45, 30, 45]],
+      [[20, 50, 20, 50, 60]],
+      [45],
+      [[120, 60, 120, 60, 180, 80, 90, 50, 60]],
+    ]);
+    const patterns = vibrate.mock.calls.map((c: unknown[]) => JSON.stringify(c[0]));
+    expect(new Set(patterns).size).toBe(patterns.length);
+  });
+
+  it('game actions stay silent when vibration is switched off', () => {
+    const vibrate = vi.fn(() => true);
+    const feedback = new MenuVibration(vibrate, false, active);
+    feedback.play('lamp');
+    feedback.play('deliver');
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
   it('cancels a pulse when switched off and stays off until re-enabled', () => {
     const vibrate = vi.fn(() => true);
     const feedback = new MenuVibration(vibrate, true, active);

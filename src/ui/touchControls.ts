@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import type { Action } from '../input/actions';
+import { pinchZoomDelta } from '../input/pinch';
 import { clampToRadius, stickAxes } from '../input/stick';
 
 /** Stick radius in CSS pixels. */
@@ -17,6 +18,10 @@ export class TouchControls {
   private pointer: number | null = null;
   private origin = { x: 0, y: 0 };
   private drag = { x: 0, y: 0 };
+  /** Two fingers down: a pinch zooms the camera and the stick rests. */
+  private readonly pinch = new Map<number, { x: number; y: number }>();
+  private pinchSpread = 0;
+  private zoom = 0;
   private enabled: boolean;
   private playing = false;
   private readonly action = document.createElement('button');
@@ -52,7 +57,10 @@ export class TouchControls {
       }
     });
     this.root.addEventListener('pointerdown', (e) => {
-      if (this.pointer !== null) return;
+      if (this.pointer !== null || this.pinch.size > 0) {
+        this.startPinch(e);
+        return;
+      }
       e.preventDefault();
       this.pointer = e.pointerId;
       this.root.setPointerCapture(e.pointerId);
@@ -62,11 +70,24 @@ export class TouchControls {
       this.draw();
     });
     this.root.addEventListener('pointermove', (e) => {
+      if (this.pinch.has(e.pointerId)) {
+        this.pinch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const spread = this.spread();
+        this.zoom += pinchZoomDelta(this.pinchSpread, spread);
+        this.pinchSpread = spread;
+        return;
+      }
       if (e.pointerId !== this.pointer) return;
       this.drag = { x: e.clientX - this.origin.x, y: e.clientY - this.origin.y };
       this.draw();
     });
     const release = (e: PointerEvent): void => {
+      if (this.pinch.has(e.pointerId)) {
+        // Lifting either finger ends the pinch; a new touch starts the stick again.
+        this.pinch.clear();
+        this.pinchSpread = 0;
+        return;
+      }
       if (e.pointerId === this.pointer) this.reset();
     };
     this.root.addEventListener('pointerup', release);
@@ -101,6 +122,35 @@ export class TouchControls {
     return this.pressed.splice(0);
   }
 
+  /** Pinch zoom since the last call: > 0 zooms out (fingers closing). */
+  drainZoom(): number {
+    const z = this.zoom;
+    this.zoom = 0;
+    return z;
+  }
+
+  /** A second finger: the stick lets go and the two fingers pinch. */
+  private startPinch(e: PointerEvent): void {
+    if (this.pinch.size >= 2) return;
+    e.preventDefault();
+    this.root.setPointerCapture(e.pointerId);
+    if (this.pointer !== null) {
+      // The stick finger becomes the pinch's first finger, where it is now.
+      this.pinch.set(this.pointer, {
+        x: this.origin.x + this.drag.x,
+        y: this.origin.y + this.drag.y,
+      });
+      this.reset();
+    }
+    this.pinch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.pinchSpread = this.spread();
+  }
+
+  private spread(): number {
+    const [a, b] = [...this.pinch.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  }
+
   private rotateButton(action: Action, glyph: string, label: string): HTMLButtonElement {
     const b = document.createElement('button');
     b.type = 'button';
@@ -121,6 +171,11 @@ export class TouchControls {
 
   private reset(): void {
     this.pointer = null;
+    if (!this.playing) {
+      this.pinch.clear();
+      this.pinchSpread = 0;
+      this.zoom = 0;
+    }
     this.drag = { x: 0, y: 0 };
     this.root.classList.remove('dragging');
     this.base.style.removeProperty('left');

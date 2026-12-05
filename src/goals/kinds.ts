@@ -1,4 +1,7 @@
 import type { PresentColor } from '../events/bus';
+
+/** Roof colour of each house model (art/blender/kit.py: House_A berry, B blue, C green). */
+export const HOUSE_COLOR: readonly PresentColor[] = ['red', 'blue', 'green'];
 import { BELL_GROVE, place } from '../world/templates';
 import type {
   DeliverGoalDef,
@@ -56,8 +59,8 @@ export function deliverGoal(ctx: GoalContext, def: DeliverGoalDef): DeliverRunti
   const sites = ctx.sites;
   const houses = ctx.world.houses;
   const colors = [...def.colors];
-  // Which house wears which bow colour: shuffled per seed.
-  const houseColors = ctx.rng.shuffle<PresentColor>([...colors]);
+  // A house wants the present of its roof's colour; its bow wears the same colour.
+  const houseColors = houses.map((h): PresentColor => HOUSE_COLOR[h.variant] ?? 'red');
   const state: DeliverState = {
     kind: 'deliver',
     presents: colors.map((color, i) => {

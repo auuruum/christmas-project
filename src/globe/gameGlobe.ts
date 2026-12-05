@@ -1,15 +1,22 @@
 import * as THREE from 'three';
 import { createRng, type Rng } from '../core/rng';
 import { t, type StringKey } from '../i18n';
-import { isMesh, type Kit } from '../render/kit';
+import { hingeAtBase, isMesh, type Kit } from '../render/kit';
 import { PALETTE } from '../render/palette';
 import { softDotTexture } from '../render/softDot';
 import { createGlassDome, type GlassUniforms } from './glass';
 import { paintNamePlate } from './namePlate';
 
-/** Height of the dome centre below the ground; the glass meets the ground at GROUND_RADIUS. */
-const DOME_DROP = 4;
+/**
+ * A real snow globe: the ball's centre is above the ground, which is a slice through the lower
+ * part of the sphere; under it the snow fills the bowl down to the pedestal collar.
+ */
+const DOME_RISE = 0.38;
+/** Where the pedestal holds the ball, as cos of the angle from the top (-1 = the very bottom). */
+const COLLAR_COS = -0.82;
 const GROUND_MARGIN = 0.6;
+/** Where the hands hold the ball: radians above its equator. */
+const HAND_GRIP = 0.45;
 /** Pedestal model: collar radius and height in model units (art/blender/kit.py). */
 const PEDESTAL_COLLAR = 0.86;
 const PEDESTAL_TOP = 0.66;
@@ -20,14 +27,21 @@ export interface GlobeShape {
   domeRadius: number;
   /** World y of the dome centre. */
   domeY: number;
+  /** World y and radius where the ball sits in the pedestal collar. */
+  collarY: number;
+  collarRadius: number;
 }
 
 export function globeShape(gridRadius: number): GlobeShape {
   const groundRadius = gridRadius + GROUND_MARGIN;
+  const domeY = groundRadius * DOME_RISE;
+  const domeRadius = Math.hypot(groundRadius, domeY);
   return {
     groundRadius,
-    domeRadius: Math.hypot(groundRadius, DOME_DROP),
-    domeY: -DOME_DROP,
+    domeRadius,
+    domeY,
+    collarY: domeY + domeRadius * COLLAR_COS,
+    collarRadius: domeRadius * Math.sqrt(1 - COLLAR_COS ** 2),
   };
 }
 
@@ -57,6 +71,7 @@ export class GameGlobe {
   private readonly flakes: Flake[] = [];
   private readonly rng: Rng;
   private readonly hands: THREE.Group[] = [];
+  private readonly fingers: THREE.Group[][] = [];
   private handIn = 0;
   private swirl = 0;
   private time = 0;
@@ -70,27 +85,36 @@ export class GameGlobe {
     readonly background: THREE.Texture = roomBackdrop(),
   ) {
     this.shape = globeShape(gridRadius);
-    const { groundRadius, domeRadius, domeY } = this.shape;
+    const { domeRadius, domeY, collarY, collarRadius } = this.shape;
     this.rng = createRng(0x5a0b).fork('fx');
     this.tilt.add(this.content);
 
-    // Snow mound under the level, inside the glass.
+    // The snow filling the bottom of the ball, under the level: it follows the glass down to
+    // the collar, so the globe reads as a whole sphere, not a dome on a plate.
+    const inset = domeRadius - 0.06;
+    const from = Math.asin(Math.min(1, domeY / inset));
+    const to = Math.asin(-COLLAR_COS);
+    const bowl = [new THREE.Vector2(0, collarY)];
+    for (let k = 12; k >= 0; k--) {
+      // Angle below the centre's horizon: from the collar up to the ground's edge.
+      const a = from + (to - from) * (k / 12);
+      bowl.push(new THREE.Vector2(inset * Math.cos(a), domeY - inset * Math.sin(a)));
+    }
+    bowl.push(new THREE.Vector2(0, -0.02));
     const skirt = new THREE.Mesh(
-      new THREE.CylinderGeometry(groundRadius, groundRadius + 0.25, 0.9, 72, 1, true),
+      new THREE.LatheGeometry(bowl, 72),
       new THREE.MeshStandardMaterial({
         color: PALETTE.snowAlt,
         roughness: 0.95,
         flatShading: true,
+        side: THREE.DoubleSide,
       }),
     );
-    skirt.position.y = -0.45;
     skirt.receiveShadow = true;
     this.tilt.add(skirt);
 
     const pedestal = kit.clone('Pedestal');
-    const collarY = -0.85;
-    const collarR = Math.sqrt(domeRadius ** 2 - (collarY - domeY) ** 2);
-    const s = (collarR + 0.25) / PEDESTAL_COLLAR;
+    const s = (collarRadius + 0.25) / PEDESTAL_COLLAR;
     pedestal.scale.setScalar(s);
     pedestal.position.y = collarY - PEDESTAL_TOP * s + PEDESTAL_SINK;
     const plate = pedestal.getObjectByName('Pedestal_Plate');
@@ -101,7 +125,7 @@ export class GameGlobe {
     });
     this.tilt.add(pedestal);
 
-    const dome = createGlassDome(domeRadius, 0xdbe8f7, 64, Math.PI * 0.82);
+    const dome = createGlassDome(domeRadius, 0xdbe8f7, 64, Math.acos(COLLAR_COS));
     dome.group.position.y = domeY;
     this.glass = dome.uniforms;
     this.tilt.add(dome.group);
@@ -114,6 +138,14 @@ export class GameGlobe {
       });
       hand.scale.setScalar(4.2);
       hand.visible = false;
+      hand.updateMatrixWorld(true);
+      // Knuckle hinges: the fingers curl around the glass, not about their own middle.
+      const fingers: THREE.Group[] = [];
+      for (let f = 1; f <= 4; f++) {
+        const finger = hand.getObjectByName(`Finger_${f}`);
+        if (finger) fingers.push(hingeAtBase(finger));
+      }
+      this.fingers.push(fingers);
       this.hands.push(hand);
       this.tilt.add(hand);
     }
@@ -183,32 +215,28 @@ export class GameGlobe {
     this.handIn += (grinch - this.handIn) * (1 - Math.exp(-5 * dt));
     const show = this.handIn > 0.01;
     const { domeRadius, domeY } = this.shape;
-    // Camera right on the ground plane: hands grip the glass at the left and right of the screen.
+    // Camera right on the ground plane: the hands hold the ball at the left and right of the screen.
     const rx = Math.cos(azimuth);
     const rz = -Math.sin(azimuth);
-    const fx = Math.sin(azimuth);
-    const fz = Math.cos(azimuth);
     this.hands.forEach((hand, i) => {
       hand.visible = show;
       if (!show) return;
       const side = i === 0 ? -1 : 1;
-      const out = domeRadius * 0.95 + (1 - this.handIn) * 14;
-      const wob = Math.sin(this.time * 9 + i) * 0.3 * this.handIn;
+      // A little above the ball's equator, palm on the glass; they slide in from off screen.
+      const grip = HAND_GRIP + Math.sin(this.time * 9 + i) * 0.02 * this.handIn;
+      const out = domeRadius + 0.5 + (1 - this.handIn) * 14;
       hand.position.set(
-        side * rx * out - fx * 2,
-        domeY + domeRadius * 0.55 + wob,
-        side * rz * out - fz * 2,
+        side * rx * out * Math.cos(grip),
+        domeY + domeRadius * Math.sin(grip),
+        side * rz * out * Math.cos(grip),
       );
-      // Fingers point up and lean in over the glass.
+      // Palm (+z of the model) towards the ball's centre, fingers (+y) along the glass and over it.
       hand.rotation.set(0, 0, 0);
-      hand.rotateY(azimuth + (side > 0 ? Math.PI / 2 : -Math.PI / 2));
-      hand.rotateX(-0.25);
-      hand.rotateZ(side * 0.55);
-      for (let f = 1; f <= 4; f++) {
-        const finger = hand.getObjectByName(`Finger_${f}`);
-        if (finger)
-          finger.rotation.x = 0.35 + 0.5 * this.handIn + Math.sin(this.time * 7 + f) * 0.08;
-      }
+      hand.rotateY(azimuth + (side > 0 ? -Math.PI / 2 : Math.PI / 2));
+      hand.rotateX(grip - 0.1);
+      this.fingers[i]?.forEach((finger, f) => {
+        finger.rotation.x = 0.1 + 0.4 * this.handIn + Math.sin(this.time * 7 + f) * 0.05;
+      });
     });
   }
 

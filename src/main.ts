@@ -15,6 +15,7 @@ import { GLOBES } from './globe/defs';
 import { t } from './i18n';
 import { KeyboardInput } from './input/keyboard';
 import { screenToWorld } from './input/iso';
+import { wheelZoomDelta } from './input/pinch';
 import { GameView } from './render/gameView';
 import { loadModels } from './render/kit';
 import { PostFx } from './render/postFx';
@@ -47,6 +48,14 @@ import { canRequestVibration, MenuVibration, vibrationSupport } from './ui/menuV
 import { PauseMenu } from './ui/pauseMenu';
 import { SnowCurtain } from './ui/snowCurtain';
 import { TouchControls } from './ui/touchControls';
+
+/** Keys that zoom the camera out (+) or in (−) while playing. */
+const ZOOM_KEYS: Readonly<Record<string, number>> = {
+  Minus: 0.15,
+  NumpadSubtract: 0.15,
+  Equal: -0.15,
+  NumpadAdd: -0.15,
+};
 
 /** Seconds for the snow curtain to clear once the game is visible. */
 const CURTAIN_FADE = 0.8;
@@ -158,6 +167,24 @@ function boot(app: HTMLElement): void {
     });
     next.events.on('shard:collected', () => {
       vibration.play('shard');
+    });
+    next.events.on('lamp:lit', () => {
+      vibration.play('lamp');
+    });
+    next.events.on('bell:rung', (e) => {
+      vibration.play(e.correct ? 'bell' : 'bellWrong');
+    });
+    next.events.on('present:pickup', () => {
+      vibration.play('pickup');
+    });
+    next.events.on('present:delivered', () => {
+      vibration.play('deliver');
+    });
+    next.events.on('present:rejected', () => {
+      vibration.play('reject');
+    });
+    next.events.on('goal:solved', () => {
+      vibration.play('solved');
     });
     next.events.on('globe:complete', () => {
       completeFor = 0;
@@ -429,7 +456,20 @@ function boot(app: HTMLElement): void {
       menu.show();
     }
   });
+  // Camera zoom while playing (presentation only): wheel, - / = keys, two-finger pinch.
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      if (states.current !== 'Playing') return;
+      e.preventDefault();
+      view.zoomBy(wheelZoomDelta(e.deltaY, e.deltaMode));
+    },
+    { passive: false },
+  );
   window.addEventListener('keydown', (e) => {
+    if (states.current === 'Playing' && ZOOM_KEYS[e.code] !== undefined) {
+      view.zoomBy(ZOOM_KEYS[e.code] ?? 0);
+    }
     if (e.code === 'Tab' && states.current === 'Playing') e.preventDefault();
     if (e.code === 'Escape' && states.current === 'Paused' && !e.repeat) states.go('Playing');
   });
@@ -473,6 +513,7 @@ function boot(app: HTMLElement): void {
     (alpha, frameDt) => {
       renderer.info.reset();
       if (states.current === 'Playing') {
+        view.zoomBy(touch.drainZoom());
         view.render(alpha, frameDt);
         goalHud.update();
         const p = sim.player;

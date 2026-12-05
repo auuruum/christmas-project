@@ -2,7 +2,8 @@ import mitt from 'mitt';
 
 export type RespawnReason = 'manual' | 'fell' | 'stuck' | 'hazard';
 
-export type PresentColor = 'red' | 'green' | 'gold';
+/** A present's colour: the roof (and bow) of the house it belongs to. */
+export type PresentColor = 'red' | 'blue' | 'green';
 
 /** Every simulation event. Add new ones here with a typed payload (PLAN §3.5). */
 export type Events = {

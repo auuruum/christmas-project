@@ -24,15 +24,37 @@ export function canRequestVibration(
 }
 
 /** Cues from the game itself, besides the room toys. */
-export type GameCue = 'globe' | 'shake' | 'shard';
+export type GameCue =
+  | 'globe'
+  | 'shake'
+  | 'shard'
+  | 'lamp'
+  | 'bell'
+  | 'bellWrong'
+  | 'pickup'
+  | 'deliver'
+  | 'reject'
+  | 'solved';
 
+/**
+ * Each action has its own short pattern (pulse, pause, pulse… in ms), so the hand tells them
+ * apart: a tap for a lamp, a double tick for a right bell, a dull thud for a wrong one.
+ */
 const pulses: Partial<Record<ToyCue | GameCue, number | number[]>> = {
   clock: 65,
   knock: 55,
   grinch: [70, 75, 90],
   globe: 85,
-  shake: [120, 60, 120, 60, 180],
+  // The Grinch's shake: a long rumble that swells, eases and swells again.
+  shake: [120, 60, 120, 60, 180, 80, 90, 50, 60],
   shard: 45,
+  lamp: 12,
+  bell: [18, 40, 18],
+  bellWrong: 60,
+  pickup: [10, 30, 10],
+  deliver: [15, 40, 25, 40, 40],
+  reject: [45, 30, 45],
+  solved: [20, 50, 20, 50, 60],
 };
 
 /** Vibration is best-effort: a browser can expose the API without driving a motor. */

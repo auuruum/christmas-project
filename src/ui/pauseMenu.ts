@@ -58,7 +58,9 @@ export class PauseMenu {
     const controls = document.createElement('p');
     controls.className = 'pause-controls';
     const coarse = window.matchMedia('(pointer: coarse)').matches;
-    controls.textContent = t(coarse ? 'menu.controlsTouch' : 'menu.controls');
+    controls.textContent = coarse
+      ? `${t('menu.controlsTouch')} · ${t('pause.zoomTouch')}`
+      : t('menu.controls');
     card.append(
       title,
       this.resume,

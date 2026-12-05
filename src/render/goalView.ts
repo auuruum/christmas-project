@@ -3,19 +3,20 @@ import type { PresentColor } from '../events/bus';
 import { SHARD_FLIGHT } from '../goals/goals';
 import type { DeliverState, LightState, SequenceState } from '../goals/types';
 import type { Simulation } from '../sim/simulation';
-import { isMesh, type Kit } from './kit';
+import { hingeAtBase, isMesh, type Kit } from './kit';
 import type { LevelHandles } from './levelView';
 import { PALETTE } from './palette';
 
+/** The same colours as the house roofs, so a present visibly belongs to its house. */
 export const PRESENT_COLORS: Record<PresentColor, number> = {
   red: PALETTE.berry,
-  green: PALETTE.presentGreen,
-  gold: PALETTE.gold,
+  blue: PALETTE.roofBlue,
+  green: PALETTE.roofGreen,
 };
 const RIBBON: Record<PresentColor, number> = {
   red: PALETTE.gold,
-  green: PALETTE.berry,
-  gold: PALETTE.berry,
+  blue: PALETTE.gold,
+  green: PALETTE.gold,
 };
 const LAMP_ON = 2.4;
 const SHARD_Y = 0.75;
@@ -30,7 +31,11 @@ interface ShardView {
   from: THREE.Vector3;
   to: THREE.Vector3;
   gone: number;
+  /** A column of light over a landed shard: go and pick it up. */
+  beam: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>;
 }
+
+const BEAM_HEIGHT = 9;
 
 /** Shows the goals' state on the level: lamps, the star, presents, bells, the reindeer, shards. */
 export class GoalView {
@@ -46,6 +51,7 @@ export class GoalView {
   private starGlow = 0;
   private time = 0;
   private wake = 0;
+  private awakeFor = 0;
   private stoneDrawn = '';
   private readonly stoneFace: THREE.Mesh | null;
 
@@ -89,7 +95,8 @@ export class GoalView {
       }
     }
     this.swing = level.bells.map(() => 0);
-    this.reindeerHead = level.reindeer?.getObjectByName('Reindeer_Head') ?? null;
+    const head = level.reindeer?.getObjectByName('Reindeer_Head');
+    this.reindeerHead = head ? hingeAtBase(head) : null;
     const face = level.stone?.getObjectByName('Sign_Face');
     this.stoneFace = face && isMesh(face) ? face : null;
 
@@ -110,7 +117,22 @@ export class GoalView {
         const obj = kit.clone('Shard');
         obj.scale.setScalar(1.3);
         this.root.add(obj);
+        const beam = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.5, BEAM_HEIGHT, 12, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: PALETTE.warm,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          }),
+        );
+        beam.position.set(e.x, BEAM_HEIGHT / 2, e.z);
+        beam.visible = false;
+        this.root.add(beam);
         this.shards.push({
+          beam,
           goal: e.goal,
           obj,
           t: 0,
@@ -212,10 +234,33 @@ export class GoalView {
       this.stoneDrawn = order;
       paintStone(this.stoneFace, st.order);
     }
-    if (st.awake) this.wake = Math.min(1, this.wake + dt * 1.5);
-    if (this.reindeerHead) this.reindeerHead.rotation.x = 0.55 * (1 - this.wake);
+    if (st.awake) {
+      this.wake = Math.min(1, this.wake + dt * 1.5);
+      this.awakeFor += dt;
+    }
+    this.animateReindeer();
+  }
+
+  /** Asleep: slow breathing, the head nodding low. Awake: a happy hop, then looking around. */
+  private animateReindeer(): void {
     const deer = this.level.reindeer;
-    if (deer && st.awake) deer.position.y = Math.abs(Math.sin(this.time * 5)) * 0.15;
+    if (!deer) return;
+    const t = this.time;
+    const w = this.wake;
+    const breath = Math.sin(t * (1.4 + w * 0.8));
+    deer.scale.set(1 + breath * 0.012, 1 + breath * 0.02, 1);
+    const hop = this.awakeFor < 2 ? Math.abs(Math.sin(this.awakeFor * 5)) * 0.15 : 0;
+    deer.position.y = this.awakeFor > 0 ? hop : 0;
+    const head = this.reindeerHead;
+    if (!head) return;
+    // Sleeping head low and swaying; awake it looks left and right, now and then dips to sniff.
+    const look = Math.sin(t * 0.6) * 0.45 + Math.sin(t * 1.7) * 0.08;
+    const sniff = Math.max(0, Math.sin(t * 0.45 - 1)) ** 4 * 0.5;
+    head.rotation.set(
+      0.4 * (1 - w) + Math.sin(t * 1.4) * 0.04 * (1 - w) + (sniff - 0.08) * w,
+      look * w,
+      Math.sin(t * 0.9) * 0.05 * (1 - w),
+    );
   }
 
   private updateShards(dt: number): void {
@@ -226,6 +271,8 @@ export class GoalView {
         s.obj.position.lerpVectors(s.to, this.elf.position.clone().setY(1.2), k);
         s.obj.scale.setScalar(1.3 * (1 - k * 0.8));
         if (k >= 1) s.obj.visible = false;
+        s.beam.material.opacity *= 1 - k;
+        s.beam.visible = k < 1;
         continue;
       }
       s.t = Math.min(SHARD_FLIGHT, s.t + dt);
@@ -234,6 +281,8 @@ export class GoalView {
       // An arc up and over, then a gentle hover where it landed.
       s.obj.position.y += Math.sin(Math.PI * k) * 1.6;
       if (k >= 1) s.obj.position.y = SHARD_Y + Math.sin(this.time * 2.5) * 0.12;
+      s.beam.visible = k >= 1;
+      s.beam.material.opacity = k >= 1 ? 0.28 + Math.sin(this.time * 3) * 0.1 : 0;
       s.obj.rotation.y += dt * 2.2;
     }
   }
@@ -307,6 +356,8 @@ function paintStone(face: THREE.Mesh, order: readonly number[]): void {
   });
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  // glTF UVs start at the top left (v down), like the canvas: no flip, or the text is upside down.
+  tex.flipY = false;
   const mat = face.material as THREE.MeshStandardMaterial;
   mat.map = tex;
   mat.color.set(0xffffff);
