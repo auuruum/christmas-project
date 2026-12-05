@@ -35,7 +35,7 @@ pnpm install          # priklausomybės (pnpm 12, Node >= 24)
 pnpm dev              # Vite kūrimo serveris
 pnpm dev:tunnel       # Vite + Cloudflare quick tunnel (https adresas telefonui; reikia cloudflared)
 pnpm build            # dist/ (base /christmas-project/)
-pnpm preview          # dist/ per :4173
+pnpm preview          # dist/ per :4173 (kitas prievadas: PREVIEW_PORT=4183, tinka ir e2e)
 pnpm typecheck        # tsc --noEmit
 pnpm lint             # eslint + prettier --check
 pnpm format           # prettier --write

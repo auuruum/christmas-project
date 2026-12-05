@@ -1,5 +1,6 @@
 import { t, type StringKey } from '../i18n';
 import { STACKED_ROOM_MENU } from '../room/frame';
+import { QUALITY_LEVELS, type QualityLevel } from '../render/quality';
 import type { RuleDef } from '../rules/rule';
 import type { VibrationResult, VibrationSupport } from './menuVibration';
 
@@ -13,8 +14,12 @@ const vibrationMessages: Record<VibrationResult, StringKey> = {
 
 export interface MenuHandlers {
   onPlay(): void;
+  /** The catalogue's „Išbandyti“: globe 1 with only this curse. */
+  onTryCurse(id: string): void;
   volume: number;
   onVolume: (percent: number) => void;
+  quality: QualityLevel;
+  onQuality: (level: QualityLevel) => void;
   vibration: {
     support: VibrationSupport;
     readonly enabled: boolean;
@@ -34,12 +39,14 @@ export class Menu {
   private readonly play: HTMLButtonElement;
   private readonly stackedMenu = window.matchMedia(STACKED_ROOM_MENU);
   private lastFocus: HTMLElement | null = null;
+  private quality: QualityLevel;
 
   constructor(
     parent: HTMLElement,
     private readonly curses: readonly RuleDef[],
     private readonly handlers: MenuHandlers,
   ) {
+    this.quality = handlers.quality;
     const card = el('div', 'card menu-card');
     const title = el('h1');
     title.textContent = t('game.title');
@@ -57,8 +64,17 @@ export class Menu {
     nav.append(this.play, catalog, about);
     const feedback = el('div', 'menu-feedback');
     feedback.append(volumeSlider(handlers.volume, handlers.onVolume));
+    // An icon keeps the settings row on one line on short landscape phones.
+    const graphics = button('⚙', 'icon-button quality-settings');
+    graphics.setAttribute('aria-label', t('menu.quality'));
+    graphics.title = t('menu.quality');
+    graphics.setAttribute('aria-haspopup', 'dialog');
+    graphics.addEventListener('click', () => {
+      this.openQuality();
+    });
+    feedback.append(graphics);
     if (handlers.vibration.support !== 'no-touch') {
-      const vibration = button(t('menu.vibration'), 'vibration-settings');
+      const vibration = button(t('menu.vibration'), 'link-button vibration-settings');
       vibration.setAttribute('aria-haspopup', 'dialog');
       vibration.addEventListener('click', () => {
         this.openVibration();
@@ -108,6 +124,11 @@ export class Menu {
     return !this.panel.hidden;
   }
 
+  show(): void {
+    this.root.hidden = false;
+    this.play.focus();
+  }
+
   hide(): void {
     this.root.hidden = true;
     this.closePanel();
@@ -139,6 +160,20 @@ export class Menu {
         task.textContent = t('menu.taskSignature', { task: t(d.task) });
         li.append(task);
       }
+      const row = el('div', 'curse-try');
+      if (d.activation) {
+        const from = el('span');
+        from.textContent = t('menu.curseFrom', { globe: String(d.activation.fromGlobe) });
+        row.append(from);
+      }
+      const tryIt = button(t('menu.tryCurse'));
+      tryIt.setAttribute('aria-label', t('menu.tryCurseLabel', { name: t(d.name) }));
+      tryIt.addEventListener('click', () => {
+        this.closePanel();
+        this.handlers.onTryCurse(d.id);
+      });
+      row.append(tryIt);
+      li.append(row);
       list.append(li);
     }
     this.openPanel(t('menu.curses'), t('menu.cursesIntro'), list);
@@ -152,6 +187,41 @@ export class Menu {
       body.append(p);
     }
     this.openPanel(t('menu.about'), null, body);
+  }
+
+  /** The FPS probe may pick a lower profile after the menu is built. */
+  setQuality(level: QualityLevel): void {
+    this.quality = level;
+  }
+
+  private openQuality(): void {
+    const body = el('div', 'quality-panel');
+    body.setAttribute('role', 'radiogroup');
+    body.setAttribute('aria-label', t('menu.quality'));
+    const names: Record<QualityLevel, StringKey> = {
+      low: 'menu.qualityLow',
+      medium: 'menu.qualityMedium',
+      high: 'menu.qualityHigh',
+    };
+    for (const level of QUALITY_LEVELS) {
+      const label = el('label');
+      const input = el('input');
+      input.type = 'radio';
+      input.name = 'quality';
+      input.value = level;
+      input.checked = level === this.quality;
+      input.addEventListener('change', () => {
+        if (!input.checked) return;
+        this.quality = level;
+        this.handlers.onQuality(level);
+      });
+      label.append(input, t(names[level]));
+      body.append(label);
+    }
+    const hint = el('p');
+    hint.textContent = t('menu.qualityHint');
+    body.append(hint);
+    this.openPanel(t('menu.quality'), null, body);
   }
 
   private openVibration(): void {

@@ -23,11 +23,16 @@ export function canRequestVibration(
   return !page.hidden && (device.userActivation?.hasBeenActive ?? true);
 }
 
-const pulses: Partial<Record<ToyCue | 'globe', number | number[]>> = {
+/** Cues from the game itself, besides the room toys. */
+export type GameCue = 'globe' | 'shake' | 'shard';
+
+const pulses: Partial<Record<ToyCue | GameCue, number | number[]>> = {
   clock: 65,
   knock: 55,
   grinch: [70, 75, 90],
   globe: 85,
+  shake: [120, 60, 120, 60, 180],
+  shard: 45,
 };
 
 /** Vibration is best-effort: a browser can expose the API without driving a motor. */
@@ -49,7 +54,7 @@ export class MenuVibration {
     this.enabled = enabled;
   }
 
-  play(cue: ToyCue | 'globe'): void {
+  play(cue: ToyCue | GameCue): void {
     const pulse = pulses[cue];
     if (pulse !== undefined) this.request(pulse);
   }

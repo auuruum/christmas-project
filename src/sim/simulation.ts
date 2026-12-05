@@ -2,13 +2,20 @@ import { DT } from '../core/loop';
 import { createRng, hash32, type Rng } from '../core/rng';
 import { EventBus, type RespawnReason } from '../events/bus';
 import { HookBus } from '../events/hooks';
-import { IDLE, InputTransforms, type InputFrame } from '../input/actions';
+import { ShakeDirector } from '../events/shake';
+import { GLOBE1_GOALS } from '../goals/globe1';
+import { GoalSystem } from '../goals/goals';
+import type { GoalDef } from '../goals/types';
+import { IDLE, InputTransforms, wasPressed, type InputFrame } from '../input/actions';
 import { RuleManager } from '../rules/manager';
 import type { RuleDef, TickPhase, ViewHost } from '../rules/rule';
 import { Stats } from '../stats/stats';
-import { createFlatWorld, type WorldData } from '../world/flatWorld';
+import { generateWorld } from '../world/generate';
+import { TileFlag } from '../world/grid';
+import type { WorldData } from '../world/types';
 import { ZoneSystem } from '../zones/zones';
 import { MutableClock } from './clock';
+import { Interactions, type Interactable } from './interact';
 import { TickScheduler } from './scheduler';
 
 export const PLAYER_ID = 1;
@@ -39,6 +46,10 @@ export interface SimOptions {
   /** Rule ids to activate; defaults to every curse unlocked for this globe. */
   activeRules?: readonly string[];
   view?: ViewHost;
+  /** A prebuilt world (tests); defaults to the generator for this seed. */
+  world?: WorldData;
+  /** Goals of the globe; defaults to the first globe's when the world has goal sites. */
+  goals?: readonly GoalDef[];
 }
 
 /** Headless, deterministic game state. No DOM, no renderer. */
@@ -59,6 +70,11 @@ export class Simulation {
   input: InputFrame = IDLE;
   readonly hooks = new HookBus();
   private readonly playerZones = new Map<string, readonly string[]>();
+  readonly interactions = new Interactions();
+  readonly goals: GoalSystem | null;
+  readonly shake: ShakeDirector;
+  /** What the interact action would use right now; the prompt and the touch button show it. */
+  focus: Interactable | null = null;
   private readonly tickFns: Record<TickPhase, Set<() => void>> = {
     pre: new Set(),
     post: new Set(),
@@ -68,14 +84,35 @@ export class Simulation {
     this.globeIndex = opts.globeIndex ?? 1;
     this.seed = opts.seed;
     this.rng = createRng(hash32(opts.seed, this.globeIndex));
-    this.world = createFlatWorld(opts.seed);
+    this.world = opts.world ?? generateWorld({ seed: opts.seed });
     this.zones = new ZoneSystem(this.world.grid);
     const { x, z } = this.world.spawn;
     this.player = { x, z, prevX: x, prevZ: z, facing: 0, speed: 0, pushX: 0, pushZ: 0 };
+    const sites = this.world.sites;
+    this.goals = sites
+      ? new GoalSystem(
+          {
+            world: this.world,
+            sites,
+            rng: this.rng.fork('goals'),
+            events: this.events,
+            interactions: this.interactions,
+            player: this.player,
+            tick: () => this.clock.tick,
+          },
+          opts.goals ?? GLOBE1_GOALS,
+        )
+      : null;
+    this.shake = new ShakeDirector(this);
     this.rules = new RuleManager(this, opts.rules ?? [], opts.view);
     for (const id of opts.activeRules ?? this.rules.unlockedFor(this.globeIndex)) {
       this.rules.activate(id);
     }
+  }
+
+  /** Turns every rule off, so nothing it registered in the view outlives this run. */
+  dispose(): void {
+    for (const id of this.rules.activeIds()) this.rules.deactivate(id);
   }
 
   onTick(fn: () => void, phase: TickPhase): () => void {
@@ -92,7 +129,18 @@ export class Simulation {
     this.scheduler.run();
     this.input = this.inputTransforms.apply(input, this.clock);
     this.runTick('pre');
-    this.move(this.input);
+    // The Grinch has the globe: for a moment the elf only tumbles.
+    const locked = this.shake.locked;
+    this.move(locked ? IDLE : this.input);
+    this.focus = this.interactions.nearest(this.player.x, this.player.z);
+    if (wasPressed(this.input, 'interact') && !locked && this.focus) {
+      const used = this.focus;
+      used.act();
+      this.events.emit('interact:done', { id: used.id });
+      this.focus = this.interactions.nearest(this.player.x, this.player.z);
+    }
+    this.goals?.update();
+    this.shake.update();
     this.trackZones();
     this.runTick('post');
     this.clock.tick++;
@@ -189,6 +237,39 @@ export class Simulation {
     }
   }
 
+  /** Plateau (non-walkable) tiles are solid squares: the elf slides along the cliff foot. */
+  private resolveTiles(): void {
+    const p = this.player;
+    const grid = this.world.grid;
+    const tx = Math.floor(p.x + grid.radius + 0.5);
+    const tz = Math.floor(p.z + grid.radius + 0.5);
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const x = tx + dx;
+        const z = tz + dz;
+        if (!grid.inGlobe(x, z)) continue;
+        if (grid.has(grid.idx(x, z), TileFlag.Walkable)) continue;
+        const c = grid.tileCenter(x, z);
+        const nx = Math.max(c.x - 0.5, Math.min(p.x, c.x + 0.5));
+        const nz = Math.max(c.z - 0.5, Math.min(p.z, c.z + 0.5));
+        const ox = p.x - nx;
+        const oz = p.z - nz;
+        const d = Math.hypot(ox, oz);
+        if (d >= PLAYER_RADIUS) continue;
+        if (d > 1e-6) {
+          p.x = nx + (ox / d) * PLAYER_RADIUS;
+          p.z = nz + (oz / d) * PLAYER_RADIUS;
+        } else {
+          // Centre inside the square (teleport): push out along the shortest side.
+          const ex = p.x - c.x;
+          const ez = p.z - c.z;
+          if (Math.abs(ex) > Math.abs(ez)) p.x = c.x + Math.sign(ex || 1) * (0.5 + PLAYER_RADIUS);
+          else p.z = c.z + Math.sign(ez || 1) * (0.5 + PLAYER_RADIUS);
+        }
+      }
+    }
+  }
+
   private resolveCollisions(): void {
     const p = this.player;
     for (const o of this.world.obstacles) {
@@ -201,6 +282,7 @@ export class Simulation {
         p.z = o.z + (dz / d) * min;
       }
     }
+    this.resolveTiles();
     const limit = this.world.grid.radius - 0.5;
     const r = Math.hypot(p.x, p.z);
     if (r > limit) {

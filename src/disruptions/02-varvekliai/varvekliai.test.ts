@@ -27,7 +27,7 @@ const FAR = new Set<number>();
 
 /** A globe whose first icicle hangs over open ground; the elf is put on its drop point. */
 function simUnderIcicle(seed = 7, rules = [rule]): { sim: Simulation; x: number; z: number } {
-  const sim = new Simulation({ seed, rules });
+  const sim = new Simulation({ seed, rules, activeRules: rules.map((r) => r.id) });
   const zone = sim.zones.all(ICICLE_TAG)[0];
   if (zone?.shape.kind !== 'circle') throw new Error('expected an icicle');
   const { x, z } = zone.shape;
@@ -36,6 +36,17 @@ function simUnderIcicle(seed = 7, rules = [rule]): { sim: Simulation; x: number;
 }
 
 describe('trukdis-02 Varvekliai', () => {
+  it('waits for the cave of the Grinch: off in globes 1–3, on from the 4th', () => {
+    for (const globeIndex of [1, 2, 3]) {
+      expect(new Simulation({ seed: 1, rules: [rule], globeIndex }).rules.isActive(rule.id)).toBe(
+        false,
+      );
+    }
+    const cave = new Simulation({ seed: 1, rules: [rule], globeIndex: 4 });
+    expect(cave.rules.activeIds()).toEqual(['trukdis-02']);
+    expect(cave.zones.all(ICICLE_TAG).length).toBeGreaterThan(0);
+  });
+
   it('hangs icicles on every rock, off protected tiles and inside the globe', () => {
     let total = 0;
     for (let seed = 0; seed < 200; seed++) {
@@ -136,7 +147,11 @@ describe('trukdis-02 Varvekliai', () => {
 
   it('keeps #1 drifts exactly at 0.5x when no icicle is falling', () => {
     for (let seed = 0; seed < 30; seed++) {
-      const sim = new Simulation({ seed, rules: [klampiosPusnys, rule] });
+      const sim = new Simulation({
+        seed,
+        rules: [klampiosPusnys, rule],
+        activeRules: [klampiosPusnys.id, rule.id],
+      });
       const zone = sim.zones.all(DRIFT_TAG)[0];
       if (zone?.shape.kind !== 'tiles') continue;
       const tile = zone.shape.tiles.find((t) => {

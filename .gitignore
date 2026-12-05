@@ -20,3 +20,4 @@ blob-report/
 .claude/skills/
 lore/.obsidian/*
 !lore/.obsidian/app.json
+__pycache__/

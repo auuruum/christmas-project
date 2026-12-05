@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DT } from '../core/loop';
 import type { RuleDef } from '../rules/rule';
+import { createFlatWorld } from '../world/flatWorld';
 import { Simulation, type InputFrame } from './simulation';
 
 function scripted(tick: number): InputFrame {
@@ -9,7 +10,7 @@ function scripted(tick: number): InputFrame {
 
 describe('Simulation', () => {
   it('moves the player at base speed', () => {
-    const sim = new Simulation({ seed: 5 });
+    const sim = new Simulation({ seed: 5, world: createFlatWorld(5) });
     sim.teleport(-2, 6);
     sim.advance(30, { moveX: 1, moveZ: 0 });
     expect(sim.player.x).toBeCloseTo(-2 + 4 * 30 * DT, 9);
@@ -26,7 +27,7 @@ describe('Simulation', () => {
   });
 
   it('knocks the player back, decays the push and still respects obstacles and the rim', () => {
-    const sim = new Simulation({ seed: 5 });
+    const sim = new Simulation({ seed: 5, world: createFlatWorld(5) });
     sim.teleport(-2, 6);
     sim.knockback(6, 0);
     sim.advance(1);

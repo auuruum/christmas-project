@@ -15,7 +15,7 @@ const varvekliai: RuleDef = {
   name: 'rules.trukdis02.name',
   description: 'rules.trukdis02.description',
   task: 'rules.trukdis02.task',
-  activation: { fromGlobe: 1 },
+  activation: { fromGlobe: 4 },
   setup(ctx) {
     const icicles = placeIcicles(ctx.world, ctx.rng);
     const byZone = new Map<string, number>();

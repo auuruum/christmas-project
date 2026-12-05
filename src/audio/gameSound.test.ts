@@ -1,0 +1,66 @@
+import { describe, expect, it, vi } from 'vitest';
+import { solveGoal } from '../debug/autoplay';
+import { Simulation } from '../sim/simulation';
+import { generateWorld } from '../world/generate';
+import { GameSound, STEP_LENGTH } from './gameSound';
+
+const plays = vi.hoisted(() => new Map<string, ReturnType<typeof vi.fn>>());
+
+vi.mock('howler', () => ({
+  Howler: { volume: vi.fn() },
+  Howl: class {
+    readonly play = vi.fn(() => 1);
+    readonly stop = vi.fn();
+    readonly on = vi.fn();
+    readonly fade = vi.fn();
+    readonly rate = vi.fn();
+    readonly volume = vi.fn(() => 0.3);
+    readonly state = () => 'loaded';
+    readonly playing = () => false;
+
+    constructor(options: { src: string[] }) {
+      plays.set(options.src[0] ?? '', this.play);
+    }
+  },
+}));
+
+const count = (name: string): number => plays.get(`/audio/${name}.mp3`)?.mock.calls.length ?? 0;
+
+describe('GameSound', () => {
+  it('plays the goals cues only while in the globe and visible', () => {
+    const sound = new GameSound('/');
+    const sim = new Simulation({ seed: 4, world: generateWorld({ seed: 4 }), activeRules: [] });
+    sound.attach(sim);
+    sound.setPlaying(true);
+    expect(count('forest-theme')).toBe(1);
+    solveGoal(sim, 'lights');
+    expect(count('lamp')).toBe(4);
+    expect(count('solved')).toBe(1);
+    expect(count('shard')).toBe(1);
+    sound.setVisible(false);
+    sim.shake.force();
+    for (let i = 0; i < 120; i++) sim.tick({ moveX: 0, moveZ: 0 });
+    expect(count('shake')).toBe(0);
+  });
+
+  it('stays silent at 0 % volume', () => {
+    const sound = new GameSound('/');
+    const theme = count('forest-theme');
+    sound.setVolume(0);
+    sound.setPlaying(true);
+    sound.walk(5 * STEP_LENGTH * 0.2);
+    expect(count('forest-theme')).toBe(theme);
+    sound.setVolume(40);
+    expect(count('forest-theme')).toBe(theme + 1);
+  });
+
+  it('steps once per stride and ignores teleports', () => {
+    const sound = new GameSound('/');
+    sound.setPlaying(true);
+    const before = count('step');
+    for (let i = 0; i < 10; i++) sound.walk(STEP_LENGTH / 2);
+    expect(count('step') - before).toBe(5);
+    sound.walk(6);
+    expect(count('step') - before).toBe(5);
+  });
+});

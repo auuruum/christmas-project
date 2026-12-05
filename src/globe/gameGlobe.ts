@@ -1,0 +1,325 @@
+import * as THREE from 'three';
+import { createRng, type Rng } from '../core/rng';
+import { t, type StringKey } from '../i18n';
+import { isMesh, type Kit } from '../render/kit';
+import { PALETTE } from '../render/palette';
+import { softDotTexture } from '../render/softDot';
+import { createGlassDome, type GlassUniforms } from './glass';
+import { paintNamePlate } from './namePlate';
+
+/** Height of the dome centre below the ground; the glass meets the ground at GROUND_RADIUS. */
+const DOME_DROP = 4;
+const GROUND_MARGIN = 0.6;
+/** Pedestal model: collar radius and height in model units (art/blender/kit.py). */
+const PEDESTAL_COLLAR = 0.86;
+const PEDESTAL_TOP = 0.66;
+const PEDESTAL_SINK = 0.55;
+
+export interface GlobeShape {
+  groundRadius: number;
+  domeRadius: number;
+  /** World y of the dome centre. */
+  domeY: number;
+}
+
+export function globeShape(gridRadius: number): GlobeShape {
+  const groundRadius = gridRadius + GROUND_MARGIN;
+  return {
+    groundRadius,
+    domeRadius: Math.hypot(groundRadius, DOME_DROP),
+    domeY: -DOME_DROP,
+  };
+}
+
+interface Flake {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  fall: number;
+  phase: number;
+}
+
+/**
+ * The in-game snow globe around the level (PLAN §3.13): glass dome, the wooden pedestal with the
+ * brass name plate, the snow inside, the dark room behind the glass, and the Grinch's hands that
+ * grab it during a shake. Presentation only; the tilt comes from the simulation's GlobeShaker.
+ */
+export class GameGlobe {
+  /** Tilts with the shaker; the level goes in `content`. */
+  readonly tilt = new THREE.Group();
+  readonly content = new THREE.Group();
+  readonly shape: GlobeShape;
+  private readonly glass: GlassUniforms;
+  private readonly snow: THREE.Points;
+  private readonly flakes: Flake[] = [];
+  private readonly rng: Rng;
+  private readonly hands: THREE.Group[] = [];
+  private handIn = 0;
+  private swirl = 0;
+  private time = 0;
+  private reducedMotion = false;
+
+  constructor(
+    kit: Kit,
+    gridRadius: number,
+    name: StringKey,
+    snowCount: number,
+    readonly background: THREE.Texture = roomBackdrop(),
+  ) {
+    this.shape = globeShape(gridRadius);
+    const { groundRadius, domeRadius, domeY } = this.shape;
+    this.rng = createRng(0x5a0b).fork('fx');
+    this.tilt.add(this.content);
+
+    // Snow mound under the level, inside the glass.
+    const skirt = new THREE.Mesh(
+      new THREE.CylinderGeometry(groundRadius, groundRadius + 0.25, 0.9, 72, 1, true),
+      new THREE.MeshStandardMaterial({
+        color: PALETTE.snowAlt,
+        roughness: 0.95,
+        flatShading: true,
+      }),
+    );
+    skirt.position.y = -0.45;
+    skirt.receiveShadow = true;
+    this.tilt.add(skirt);
+
+    const pedestal = kit.clone('Pedestal');
+    const collarY = -0.85;
+    const collarR = Math.sqrt(domeRadius ** 2 - (collarY - domeY) ** 2);
+    const s = (collarR + 0.25) / PEDESTAL_COLLAR;
+    pedestal.scale.setScalar(s);
+    pedestal.position.y = collarY - PEDESTAL_TOP * s + PEDESTAL_SINK;
+    const plate = pedestal.getObjectByName('Pedestal_Plate');
+    if (plate && isMesh(plate)) paintNamePlate(plate, t(name));
+    // Below the snow floor, outside the moon's shadow frustum: shadow casting would only cost calls.
+    pedestal.traverse((o) => {
+      o.castShadow = false;
+    });
+    this.tilt.add(pedestal);
+
+    const dome = createGlassDome(domeRadius, 0xdbe8f7, 64, Math.PI * 0.82);
+    dome.group.position.y = domeY;
+    this.glass = dome.uniforms;
+    this.tilt.add(dome.group);
+
+    for (let i = 0; i < 2; i++) {
+      // Palm and fingers as single meshes: 6 draw calls per hand instead of 17 (PLAN §9).
+      const hand = kit.compact('Grinch_Hand', ['Finger_1', 'Finger_2', 'Finger_3', 'Finger_4']);
+      hand.traverse((o) => {
+        o.castShadow = false;
+      });
+      hand.scale.setScalar(4.2);
+      hand.visible = false;
+      this.hands.push(hand);
+      this.tilt.add(hand);
+    }
+
+    const count = snowCount;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const f: Flake = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fall: 0, phase: 0 };
+      this.respawn(f, true);
+      this.flakes.push(f);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.snow = new THREE.Points(
+      geo,
+      new THREE.PointsMaterial({
+        color: 0xffffff,
+        size: 3.2,
+        sizeAttenuation: false,
+        map: softDotTexture(),
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      }),
+    );
+    this.snow.frustumCulled = false;
+    this.snow.renderOrder = 5;
+    this.tilt.add(this.snow);
+    this.writeFlakes();
+  }
+
+  /** 0 = camera on the elf (faint glare), 1 = the whole globe in view. */
+  setGlare(k: number): void {
+    this.glass.uSpec.value = 0.12 + 0.88 * k;
+  }
+
+  setReducedMotion(on: boolean): void {
+    this.reducedMotion = on;
+  }
+
+  /** Pixel ratio of the canvas, so flakes keep their size on dense screens. */
+
+  /**
+   * pitch/roll: shaker tilt; shake: 0..1 how hard the globe is being shaken right now;
+   * grinch: 0..1 how present the Grinch is (hands, green tint); azimuth: camera azimuth.
+   */
+  update(
+    dt: number,
+    pitch: number,
+    roll: number,
+    shake: number,
+    grinch: number,
+    azimuth: number,
+  ): void {
+    this.time += dt;
+    const k = this.reducedMotion ? 0.35 : 1;
+    this.tilt.rotation.set(pitch * k, 0, roll * k);
+    this.glass.uGrinch.value = grinch;
+    if (shake > 0.05) this.swirl = Math.min(1, this.swirl + shake * dt * 4);
+    else this.swirl = Math.max(0, this.swirl - dt * 0.5);
+    this.updateHands(dt, grinch, azimuth);
+    this.stepSnow(dt, shake);
+    this.writeFlakes();
+  }
+
+  private updateHands(dt: number, grinch: number, azimuth: number): void {
+    this.handIn += (grinch - this.handIn) * (1 - Math.exp(-5 * dt));
+    const show = this.handIn > 0.01;
+    const { domeRadius, domeY } = this.shape;
+    // Camera right on the ground plane: hands grip the glass at the left and right of the screen.
+    const rx = Math.cos(azimuth);
+    const rz = -Math.sin(azimuth);
+    const fx = Math.sin(azimuth);
+    const fz = Math.cos(azimuth);
+    this.hands.forEach((hand, i) => {
+      hand.visible = show;
+      if (!show) return;
+      const side = i === 0 ? -1 : 1;
+      const out = domeRadius * 0.95 + (1 - this.handIn) * 14;
+      const wob = Math.sin(this.time * 9 + i) * 0.3 * this.handIn;
+      hand.position.set(
+        side * rx * out - fx * 2,
+        domeY + domeRadius * 0.55 + wob,
+        side * rz * out - fz * 2,
+      );
+      // Fingers point up and lean in over the glass.
+      hand.rotation.set(0, 0, 0);
+      hand.rotateY(azimuth + (side > 0 ? Math.PI / 2 : -Math.PI / 2));
+      hand.rotateX(-0.25);
+      hand.rotateZ(side * 0.55);
+      for (let f = 1; f <= 4; f++) {
+        const finger = hand.getObjectByName(`Finger_${f}`);
+        if (finger)
+          finger.rotation.x = 0.35 + 0.5 * this.handIn + Math.sin(this.time * 7 + f) * 0.08;
+      }
+    });
+  }
+
+  private respawn(f: Flake, anywhere: boolean): void {
+    const { groundRadius, domeRadius, domeY } = this.shape;
+    const r = Math.sqrt(this.rng.next()) * groundRadius * 0.95;
+    const a = this.rng.range(0, Math.PI * 2);
+    f.x = Math.cos(a) * r;
+    f.z = Math.sin(a) * r;
+    const top = domeY + Math.sqrt(Math.max(0, domeRadius ** 2 - r * r)) - 0.3;
+    f.y = anywhere ? this.rng.range(0, top) : top;
+    f.vx = f.vy = f.vz = 0;
+    f.fall = this.rng.range(0.35, 0.9);
+    f.phase = this.rng.range(0, Math.PI * 2);
+  }
+
+  private stepSnow(dt: number, shake: number): void {
+    const { domeRadius, domeY } = this.shape;
+    const swirl = this.swirl;
+    const lift = shake * 26;
+    for (const f of this.flakes) {
+      if (swirl > 0.01) {
+        // A vortex around the globe's axis that lifts the snow off the ground.
+        const r = Math.hypot(f.x, f.z) + 0.5;
+        const tang = (swirl * 5) / Math.sqrt(r);
+        f.vx += (-f.z / r) * tang * dt * 6 - f.x * 0.05 * swirl * dt;
+        f.vz += (f.x / r) * tang * dt * 6 - f.z * 0.05 * swirl * dt;
+        if (f.y < 1.2 && shake > 0.1) f.vy += lift * dt * this.rng.range(0.4, 1.2);
+      }
+      const drag = 1 - Math.min(1, dt * (swirl > 0.01 ? 1.2 : 3));
+      f.vx *= drag;
+      f.vz *= drag;
+      f.vy = f.vy * drag - (1 - drag) * f.fall;
+      const sway = Math.sin(this.time * 0.9 + f.phase) * 0.15;
+      f.x += (f.vx + sway) * dt;
+      f.y += (f.vy - f.fall * (1 - swirl)) * dt;
+      f.z += f.vz * dt;
+      const dy = f.y - domeY;
+      if (f.x * f.x + dy * dy + f.z * f.z > (domeRadius - 0.3) ** 2) {
+        const len = Math.sqrt(f.x * f.x + dy * dy + f.z * f.z);
+        const s = (domeRadius - 0.35) / len;
+        f.x *= s;
+        f.z *= s;
+        f.y = domeY + dy * s;
+        f.vx *= -0.3;
+        f.vz *= -0.3;
+        f.vy *= -0.3;
+      }
+      if (f.y < 0.02) {
+        if (swirl > 0.2) {
+          f.y = 0.02;
+          f.vy = Math.abs(f.vy) * 0.5;
+        } else this.respawn(f, false);
+      }
+    }
+  }
+
+  private writeFlakes(): void {
+    const attr = this.snow.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const arr = attr.array as Float32Array;
+    this.flakes.forEach((f, i) => {
+      arr[i * 3] = f.x;
+      arr[i * 3 + 1] = f.y;
+      arr[i * 3 + 2] = f.z;
+    });
+    attr.needsUpdate = true;
+  }
+}
+
+/**
+ * The study behind the glass, out of focus: dark warm wood, the fire's glow low on one side,
+ * the frosty window high on the other, and soft bokeh from the tree lights.
+ */
+export function roomBackdrop(): THREE.Texture {
+  const w = 512;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const base = ctx.createLinearGradient(0, 0, 0, h);
+    base.addColorStop(0, '#141a2c');
+    base.addColorStop(0.55, '#1d1620');
+    base.addColorStop(1, '#2a1812');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, w, h);
+    const glow = (x: number, y: number, r: number, color: string): void => {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, color);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    };
+    glow(w * 0.1, h * 0.95, w * 0.55, 'rgba(255,120,50,0.45)');
+    glow(w * 0.85, h * 0.12, w * 0.4, 'rgba(120,150,220,0.28)');
+    const rng = createRng(0xb0ce).fork('bokeh');
+    for (let i = 0; i < 26; i++) {
+      const warm = rng.chance(0.75);
+      const x = rng.range(0, w);
+      const y = rng.range(h * 0.1, h);
+      const r = rng.range(8, 26);
+      ctx.globalAlpha = rng.range(0.08, 0.22);
+      ctx.fillStyle = warm ? (rng.chance(0.3) ? '#ff6a5a' : '#ffc874') : '#9db4d3';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

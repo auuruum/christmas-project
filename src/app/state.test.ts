@@ -38,6 +38,35 @@ describe('StateMachine', () => {
     expect(sm.current).toBe('Playing');
   });
 
+  it('plays a whole globe: pause, fly out, sill, memory, back to the room', () => {
+    const sm = new StateMachine();
+    for (const s of [
+      'TransitionIn',
+      'Playing',
+      'Paused',
+      'Playing',
+      'TransitionOut',
+      'Sill',
+      'Memory',
+      'Menu',
+    ] as const) {
+      sm.go(s);
+    }
+    expect(sm.current).toBe('Menu');
+  });
+
+  it('leaving from the pause menu flies out straight to the room', () => {
+    const sm = new StateMachine();
+    sm.go('TransitionIn');
+    sm.go('Playing');
+    sm.go('Paused');
+    sm.go('TransitionOut');
+    expect(sm.can('Sill')).toBe(true);
+    sm.go('Menu');
+    expect(sm.current).toBe('Menu');
+    expect(sm.can('Memory')).toBe(false);
+  });
+
   it('does not notify after unsubscribing', () => {
     const sm = new StateMachine();
     let calls = 0;

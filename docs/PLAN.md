@@ -126,9 +126,12 @@ Kiekvienas atliktas tikslas atveria vieną žvaigždės šukę: 4 gaubliai × 3 
   „Išbandyti“ – trumpas gaublys tik su tuo prakeiksmu, kad vertintojai galėtų greitai pamatyti
   kiekvieną.
 
-Dabartinė (12-04) versija: tik 1 gaublys, #1–#3 aktyvūs nuo pradžios (`activation.fromGlobe = 1`).
-Atrakinimą per purtymus atliks `CurseDirector` kartu su `ShakeDirector` (planas – 12-06); tada
-1 gaublys prasidės tik su #1.
+Dabartinė (12-04) versija: tik 1 gaublys; #1 ir #3 aktyvūs nuo pradžios (`activation.fromGlobe = 1`),
+#2 „Varvekliai“ – nuo 4-ojo gaublio (Grinčo ola, ledo uolos). Katalogo „Išbandyti“ paleidžia
+1-ąjį gaublį tik su tuo prakeiksmu (`activeRules`); tą patį kiekvienam „Žaisti“ daro
+`?debug=1&curse=trukdis-NN`. Bandomasis gaublys – tik treniruotė: įveikus
+grįžtama į kambarį, niekas neišsaugoma (žvaigždės ir prisiminimo nėra).
+Atrakinimą per purtymus atliks `CurseDirector` kartu su `ShakeDirector` (planas – 12-07).
 
 ### Laimėjimas ir nesėkmės
 
@@ -236,7 +239,12 @@ export interface StateMachine {
 
 Leistini perėjimai – lentelė; neleistinas perėjimas meta klaidą ir yra testuojamas. `Loading`
 apima `await RAPIER.init()` ir išteklių įkėlimą su progreso juosta. Įgyvendinta (12-02): `Menu` → `TransitionIn` →
-`Playing` (`src/app/state.ts`); 12-03 – `Playing` ⇄ `Paused`.
+`Playing` (`src/app/state.ts`). **12-04:** `Playing ⇄ Paused`, `Playing | Paused → TransitionOut`
+(išskridimas – įskridimo kelias atgal), `TransitionOut → Sill` (3 šukės išskrenda pro langą į
+žvaigždės vietą, žvaigždė prisipildo n/12, laikrodis pasistumia valanda, prie gaublio sušvinta
+šukė) `→ Memory` (prisiminimo scena, `src/ui/memoryScene.ts`) `→ Menu`. Išėjus per pauzę –
+`TransitionOut → Menu` be išsaugojimo. `BlessingPick`, `Ending`, `Credits` – vėliau. Kiekvienas
+įskridimas po pirmo kuria naują simuliaciją (naujas miškas, jei nėra `?seed=`).
 
 ### 3.3 Įvestis (`src/input/`)
 
@@ -402,8 +410,23 @@ ESLint draudžia `Math.random`, `Date.now`, `performance.now` už `src/core/loop
 ### 3.7 Pasaulio generatorius (`src/world/`)
 
 Gryna funkcija iš sėklos ir parinkčių į `WorldData`; etapai pavadinti, kad taisyklės galėtų
-įsiterpti. Dabar (12-02) veikia laikinas `createFlatWorld` (plokščias apvalus pasaulis su aikšte,
-egle, keliais ir nameliais); tikras generatorius – 12-04.
+įsiterpti. **Įgyvendinta (12-04), hibridinis variantas** – žemiau aprašyta pradinė schema, o
+tikrasis 1-ojo gaublio generatorius `src/world/generate.ts` nuo jos skiriasi taip:
+
+- **Vaikščiojamos grindys – vienas lygis (y = 0).** Terasos (žingsnis 0,5 m) – tai užblokuotos,
+  miškingos kalvos, kylančios link stiklo; elfas ant jų nelipa. Taip senieji trukdžiai (pusnys,
+  varvekliai, anglys) veikia be pakeitimų, o kelio paieškai ir zonoms nereikia rampų.
+- **Ranka sukurti šablonai** (`templates.ts`): kaimelio aikštė su 4 žibintais, 3 nameliai, varpų
+  giraitė su akmeniu, elnio aptvaras. Sėkla parenka jų kampus, reljefą, mišką, kelius, tvenkinį,
+  dovanų vietas ir dekoracijas.
+- Keliai – Dijkstra (kalvos kerta brangiau) nuo kiekvienos vietos iki eglės; kelias išlygina kalvą.
+- **Patikra** – užliejimas (`src/nav/reach.ts`) su elfo spinduliu per kliūtis; nepavykus pirmiausia
+  nuimamos dekoracijos, tada `seed + 1` (iki 20), tada `fallback.ts` (tie patys šablonai,
+  fiksuoti kampai). 500 sėklų testas: 0 atsarginių, ~4 ms pasauliui.
+- Uolos trukdžiui #2: bent 2, su laisvomis grindimis aplink; jei vietos trūksta, kalva aplink uolą
+  nukasama.
+- Vaizdas (`src/render/levelView.ts`) iš duomenų stato reljefą (viena tinklo dalis), egles ir
+  smulkius daiktus per `InstancedMesh`, namelius, žibintus ir varpus – po vieną sujungtą tinklą.
 
 ```ts
 export interface WorldGenOptions {
@@ -711,6 +734,16 @@ ir vienas įvykis iš rinkinio (`rng.fork('shake')`, filtrai, svoriai; aktyvių 
 Bendri įvykiai (v1): `objects-shuffle`, `presents-scatter`, `snow-settle`, `lake-freeze-toggle`,
 `terrain-chunk-rearrange` (keičia tik daiktų grupes; reljefas – tik per tinklelio API su patikra).
 
+**Įgyvendinta (12-04, plona versija).** `src/events/shake.ts` – `ShakeDirector` simuliacijoje:
+Grinčo matuoklis = tikslų `cheer`, slenksčiai 36 / 70 / 100 (≈ 3 purtymai gaublyje, pirmas – po
+mokomosios šukės). Eiga: 0,8 s artėja Grinčo rankos (`grinch` 0→1, tamsesnis dangus, kamera
+atitolsta iki viso gaublio) → `GlobeShaker.kick` (`src/sim/shaker.ts`, spyruoklė + 1,1 s
+supimas) + 0,6 s valdymo užraktas → po 0,5 s vienas įvykis (`src/events/general/`: dovanos
+nurieda į kitas pasiekiamas vietas, nešama dovana iškrenta, varpai susimaišo, elfas nusirita;
+svoris 0 – negalimas) ir prakeiksmo kortelė (kitas aktyvus trukdis, dar nerodytas) → nurimus
+`shake:settled`. Visi atsitiktiniai sprendimai – `rng.fork('shake')`. Užbaigus gaublį – nebepurto.
+Prakeiksmai kol kas aktyvūs nuo pradžios (kortelė tik praneša); `CurseDirector.unlockNext` – vėliau.
+
 ### 3.15 Taisyklių sąsaja: trukdžiai ir palaiminimai (`src/rules/`, `src/disruptions/`) – įgyvendinta bazė
 
 Prisitaikymo širdis. Viena taisyklė = vienas aplankas, vienas `default export`.
@@ -823,6 +856,23 @@ export interface GoalInstance {
 Visi tikslai atlikti → `BlessingPick`. Progresas skleidžia `cheer`, kuris pildo Grinčo matuoklį.
 Taisyklės gali registruoti naujus tikslų tipus.
 
+**Įgyvendinta (12-04, 1-asis gaublys).** Paprastesnė nei schema aukščiau: `GoalDef` – duomenys
+(`src/goals/globe1.ts`: `id`, `kind`, pavadinimas, užuomina, `after` – po kurių šukių atsirakina,
+`cheer` už žingsnį ir išsprendimą), o elgesį duoda rūšys `src/goals/kinds.ts`:
+
+- `light` – „Žiburių kelias“ (mokomasis): uždegti 4 aikštės žibintus → užsidega eglės žvaigždė,
+  šukė nukrenta prie eglės.
+- `deliver` – „Pasimetusios dovanos“: 3 spalvotos dovanos miške, nešama po vieną į namelį su tos
+  pačios spalvos kaspinu (spalvos namams sumaišomos pagal sėklą); netinkamas namelis atmeta →
+  šukė iš paskutinio namelio kamino.
+- `sequence` – „Varpų giesmė“: 3 skirtingo dydžio varpai ant stulpų (išdėstymas pagal sėklą),
+  akmenyje išraižyta tvarka (niekada ne tiesiog maža → didelė); klaida – iš naujo → pabunda
+  elnias, šukė prie aptvaro vartų.
+
+Sąveika – `src/sim/interact.ts` (artimiausias pasiekiamas objektas, `Tarpas`/`Enter` arba lietimo
+mygtukas su veiksmažodžiu). Šukė tūpia 1,2 s, paimama priėjus ≤ 0,9 m. Visos 3 → `globe:complete`.
+Nėra laikmačių ir pralaimėjimo. `src/debug/autoplay.ts` išsprendžia tikslus testams ir `?debug=1`.
+
 ### 3.17 Palaiminimai ir prakeiksmų kortelės (`src/rules/blessings/`, `src/ui/curses/`)
 
 - Palaiminimas – `RuleDef` su `kind: 'blessing'`, aktyvus iki ėjimo pabaigos. Siūlomi 3 (pagal
@@ -861,6 +911,13 @@ Howler.js 2.2.4 už mažo valdiklio; id iš manifesto; trys kanalai `music`, `sf
 Reaguoja į magistralės įvykius (`shake:started` → barškėjimas, `goal:completed` → skambesys).
 Simuliacija garso tiesiogiai nekviečia. Atrakinama pirmu vartotojo veiksmu.
 
+**Įgyvendinta (12-04):** `src/audio/gameSound.ts` – gaublio garsai (`art/audio/globe1.py`, CC0
+sintezė): miško melodija su rogių varpeliais (ciklas, purtant prislopinama), žingsniai kas
+0,75 m, žibintas, sprendimas, šukė, dovanos paėmimas / įteikimas / atmetimas, trys varpai ir
+klaidos dzingtelėjimas, Grinčo purtymo akordas su stiklo ūžesiu. Garsumas ir nutildymas –
+bendras Howler garsumas (meniu slankiklis); paslėptame skirtuke tyla. Vibracija (`shake`,
+`shard`) – per `MenuVibration`, paisant „Vibracija“ jungiklio.
+
 ### 3.20 Tekstai (`src/i18n/`) – įgyvendinta
 
 Tik lietuvių kalba. `src/i18n/lt.ts` – plokšti raktai, `t(key, params)` su `{vardas}` pakaitais.
@@ -886,6 +943,11 @@ export interface SaveV1 {
 ```
 
 Migracijos pagal versiją; nežinomi taisyklių id ignoruojami; sugadintas įrašas → `null` + pranešimas.
+
+**Įgyvendinta (12-04, plona versija):** `src/save/save.ts` saugo tik `{ version: 1, completed:
+GlobeTheme[] }` – įrašoma užbaigus gaublį (prieš `Sill`), nuskaitoma paleidus: įveiktas gaublys
+švyti, prie jo šukė, žvaigždė ir laikrodis atitinka pažangą. Sugadintas ar kitos versijos įrašas →
+tuščias. Kiti laukai – su 2-uoju gaubliu.
 
 ### 3.22 Derinimo skydelis (`src/debug/`)
 
@@ -1105,6 +1167,12 @@ Tikslinis kompiuteris: **tipinis nešiojamasis** – Ryzen 5 3500U / 3600 klasė
 | Rapier compat              | ≈ 1,65 MB gzip (WASM įterptas base64; 4,3 MB neglaustas), atskiras gabalas įkėlimo metu |
 | Ištekliai iš viso          | ≤ 15 MB; modeliai su meshopt; muzika .ogg ≤ 3 MB                                        |
 | Iki įkėlimo ekrano         | < 1 s                                                                                   |
+
+**1-asis gaublys (12-04, „Aukšta“, su šešėlių praėjimu ir post-fx):** ~108 piešimo komandos
+žaidžiant, ~121 purtant (Grinčo rankos), ~94 k trikampių. Kaip laikomasi: daugiamedžiagiai modeliai
+(elfas su skeletu, elnio galva, Grinčo pirštai, uolos) sulieti į vieną viršūnių spalvų tinklą;
+smulkios detalės (žibintų stiklai, vainikų kaspinai, langai, akmens raštas) ir pakylos dalys
+šešėlių nemeta. Ribą tikrina `tests/e2e/budget.spec.ts` (`renderInfo()` žaidžiant ir purtant).
 
 Kokybės lygis parenkamas pagal 2 s FPS bandymą meniu, keičiamas nustatymuose. Atvaizdavimas –
 `WebGLRenderer` (pmndrs `postprocessing` 6.39 skirtas WebGL; WebGPU nenaudojamas).

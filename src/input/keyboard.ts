@@ -9,8 +9,12 @@ const ACTION_KEYS: Readonly<Record<string, Action>> = {
   KeyQ: 'rotateCamLeft',
   KeyE: 'rotateCamRight',
   Escape: 'pause',
+  KeyP: 'pause',
   Tab: 'toggleCurses',
 };
+
+const INTERACT = new Set(['Space', 'Enter', 'NumpadEnter']);
+const CONTROLS = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'A']);
 
 /** Screen-space axes from the keyboard; x right, y up. */
 export class KeyboardInput {
@@ -23,8 +27,15 @@ export class KeyboardInput {
     target.addEventListener('keydown', (e) => {
       if (this.stale.has(e.code)) return;
       this.down.add(e.code);
+      if (e.repeat) return;
       const action = ACTION_KEYS[e.code];
-      if (action && !e.repeat) this.pressed.push(action);
+      if (action) this.pressed.push(action);
+      // On a focused button or field Space / Enter belong to it (keyboard access to the HUD).
+      const tag = (e.target as HTMLElement | null)?.tagName ?? '';
+      if (INTERACT.has(e.code) && !CONTROLS.has(tag)) {
+        e.preventDefault();
+        this.pressed.push('interact');
+      }
     });
     target.addEventListener('keyup', (e) => {
       this.down.delete(e.code);
@@ -45,7 +56,7 @@ export class KeyboardInput {
   held(): Set<Action> {
     const out = new Set<Action>();
     for (const code of this.down) {
-      const action = ACTION_KEYS[code];
+      const action = ACTION_KEYS[code] ?? (INTERACT.has(code) ? 'interact' : undefined);
       if (action) out.add(action);
     }
     return out;

@@ -1,0 +1,544 @@
+"""Globe kit: the pedestal and every prop of the first globe, low-poly and flat-shaded.
+
+Run headless (then compress with scripts/optimize-models.ts):
+    blender -b --factory-startup --python art/blender/kit.py -- --export /tmp/kit.glb
+
+Every asset is a top-level object at the origin, standing on z = 0 with its front towards -y
+(+z in three.js). Named children the game relies on (src/render/kit.ts):
+  Pedestal / Pedestal_Plate (front quad, UV 0..1, the globe name is painted on it)
+  Fir_A, Fir_B, Fir_C, Tree_Big (+ Tree_Lights, Tree_Star)
+  House_A/B/C (+ House_*_Windows: emissive, Wreath_Bow: tinted per goal)
+  Lamp (+ Lamp_Glass), Fence, Present (+ Present_Ribbon), Shard, Bell, Bell_Post,
+  Sign_Stone (+ Sign_Face: UV quad with the bell order), Reindeer (+ Reindeer_Head),
+  Rock_A, Rock_B, Stump, Logs, Snowman, Sled, Hay, Drift, Icicles,
+  Grinch_Hand (+ Finger_1..4, Thumb: origins at the knuckles, so the game can curl them)
+"""
+
+import math
+import sys
+from pathlib import Path
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lowpoly as lp  # noqa: E402
+
+TOP = []
+
+
+def asset(ob):
+    TOP.append(ob)
+    return ob
+
+
+def quad_uv(name, material, w, h, loc, rot=(0, 0, 0)):
+    """A single quad facing -y with UVs 0..1, for faces the game paints on (plate, sign)."""
+    me = bpy.data.meshes.new(name)
+    verts = [(-w / 2, 0, -h / 2), (w / 2, 0, -h / 2), (w / 2, 0, h / 2), (-w / 2, 0, h / 2)]
+    me.from_pydata(verts, [], [(0, 1, 2, 3)])
+    uv = me.uv_layers.new(name="UVMap")
+    for loop, co in zip(me.loops, [(0, 0), (1, 0), (1, 1), (0, 1)]):
+        uv.data[loop.index].uv = co
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    me.materials.append(lp.mat(material))
+    ob.location = loc
+    ob.rotation_euler = rot
+    return ob
+
+
+def apply_all(ob):
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+
+def apply_transform(ob):
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+
+
+# --------------------------------------------------------------------------- pedestal
+
+
+def pedestal():
+    wood = lp.lathe("Pedestal", "woodDark", [
+        (1.10, 0.0), (1.13, 0.03), (1.13, 0.09), (1.05, 0.11), (1.0, 0.15), (0.94, 0.22),
+        (0.91, 0.30), (0.91, 0.42), (0.95, 0.47), (0.97, 0.51), (0.92, 0.55), (0.88, 0.58),
+    ], sides=36)
+    band = lp.lathe("Pedestal_Band", "brass", [
+        (1.06, 0.105), (1.075, 0.125), (1.06, 0.145), (1.0, 0.15),
+    ], sides=36, cap=False)
+    collar = lp.lathe("Pedestal_Collar", "brass", [
+        (0.89, 0.575), (0.915, 0.6), (0.9, 0.64), (0.86, 0.66), (0.83, 0.66),
+    ], sides=36)
+    body = lp.join("Pedestal", [wood, band, collar])
+    frame = lp.box("Pedestal_PlateFrame", "brass", (0.66, 0.03, 0.2), loc=(0, -0.915, 0.255),
+                   rot=(math.radians(-6), 0, 0))
+    lp.parent(frame, body)
+    plate = quad_uv("Pedestal_Plate", "brass", 0.6, 0.15, (0, -0.935, 0.355),
+                    (math.radians(84), 0, 0))
+    lp.parent(plate, body)
+    return asset(body)
+
+
+# --------------------------------------------------------------------------- trees
+
+
+def fir(name, tiers, trunk_h, color, rng, snow=True):
+    parts = [lp.cone(f"{name}_trunk", "woodDark", 0.13, 0.1, trunk_h + 0.2, sides=6)]
+    for k, (r, h, z) in enumerate(tiers):
+        rot = (0, 0, rng.uniform(0, math.tau))
+        parts.append(lp.cone(f"{name}_t{k}", color, r, 0.04, h, sides=7, loc=(0, 0, z), rot=rot,
+                             rng=rng, jit=r * 0.06))
+        if snow:
+            # A snowy cap over the upper part of each tier.
+            sh = h * 0.5
+            parts.append(lp.cone(f"{name}_s{k}", "snow", r * 0.56, 0.03, sh, sides=7,
+                                 loc=(0, 0, z + h - sh + 0.02), rot=rot))
+    return lp.join(name, parts)
+
+
+def trees():
+    rng = lp.rng_for("firs")
+    asset(fir("Fir_A", [(0.95, 1.2, 0.3), (0.72, 1.0, 0.95), (0.48, 0.85, 1.55)], 0.3,
+              "pine", rng))
+    asset(fir("Fir_B", [(1.2, 1.3, 0.3), (0.98, 1.15, 0.95), (0.74, 1.0, 1.6), (0.45, 0.8, 2.2)],
+              0.3, "pineDark", rng))
+    asset(fir("Fir_C", [(0.7, 0.9, 0.2), (0.48, 0.75, 0.65)], 0.2, "pineLight", rng))
+    big = fir("Tree_Big", [(1.55, 1.5, 0.4), (1.28, 1.3, 1.15), (1.0, 1.15, 1.9), (0.7, 1.0, 2.6),
+                           (0.42, 0.8, 3.25)], 0.4, "pine", rng, snow=False)
+    deco = []
+    lights = []
+    for k in range(34):
+        t = k / 34
+        z = 0.65 + t * 3.0
+        r = 1.45 * (1 - t) + 0.12
+        a = k * 2.399
+        p = (math.cos(a) * r * 0.86, math.sin(a) * r * 0.86, z)
+        if k % 3 == 0:
+            deco.append(lp.uvsphere(f"b{k}", "berry" if k % 2 else "gold", 0.1, 6, 4, loc=p))
+        elif k % 3 == 1:
+            # Šiaudinukas: a small straw diamond.
+            deco.append(lp.ico(f"s{k}", "straw", 0.09, 0, loc=p, scale=(0.8, 0.8, 1.4)))
+        lights.append(lp.uvsphere(f"l{k}", "warm_glow", 0.05, 5, 3,
+                                  loc=(p[0] * 1.04, p[1] * 1.04, p[2] + 0.15)))
+    big = lp.join("Tree_Big", [big] + deco)
+    light_ob = lp.join("Tree_Lights", lights)
+    lp.parent(light_ob, big)
+    star_pts = []
+    for i in range(10):
+        a = math.pi / 2 + i * math.pi / 5
+        rr = 0.32 if i % 2 == 0 else 0.14
+        star_pts.append((math.cos(a) * rr, math.sin(a) * rr))
+    star = lp.prism("Tree_Star", "gold_glow", star_pts, 0.09, loc=(0, 0, 4.3))
+    lp.parent(star, big)
+    asset(big)
+
+
+# --------------------------------------------------------------------------- houses
+
+
+def gable_roof(name, w, d, wall_h, roof_h, over, material, rng):
+    """Two roof slabs from the ridge down past the eaves, a snow layer on each, ridge along x."""
+    ridge = Vector((0, 0, wall_h + roof_h))
+    parts = []
+    for s in (-1, 1):
+        # Slope line from the ridge through the wall top, extended by the overhang.
+        eave_wall = Vector((0, s * d / 2, wall_h))
+        dirv = (eave_wall - ridge).normalized()
+        eave = eave_wall + dirv * over
+        length = (eave - ridge).length + 0.06
+        mid = (ridge + eave) / 2
+        angle = math.atan2(dirv.z, abs(dirv.y)) * s
+        slab = lp.box(f"{name}_slab{s}", material, (w + over * 2, length, 0.12),
+                      loc=(0, 0, -0.06))
+        slab.rotation_euler = (angle, 0, 0)
+        slab.location = mid
+        snow = lp.box(f"{name}_snow{s}", "snow", (w + over * 2 - 0.12, length * 0.9, 0.1),
+                      loc=(0, 0, 0.04))
+        snow.rotation_euler = (angle, 0, 0)
+        snow.location = mid + Vector((0, -s * 0.02, 0))
+        apply_all(slab)
+        apply_all(snow)
+        parts += [slab, snow]
+    return parts
+
+
+def house(name, w, d, wall_h, roof_h, wall_mat, roof_mat, trim_mat, rng, round_window=False):
+    parts = [
+        lp.box(f"{name}_found", "stone", (w + 0.12, d + 0.12, 0.18)),
+        lp.box(f"{name}_walls", wall_mat, (w, d, wall_h)),
+    ]
+    gable = lp.prism(f"{name}_gable", wall_mat,
+                     [(-d / 2, wall_h), (d / 2, wall_h), (0, wall_h + roof_h)], w,
+                     rot=(0, 0, math.pi / 2))
+    parts.append(gable)
+    parts += gable_roof(name, w, d, wall_h, roof_h, 0.22, roof_mat, rng)
+    if wall_mat == "wood":
+        for k in range(4):
+            z = 0.35 + k * (wall_h - 0.4) / 3
+            parts.append(lp.box(f"{name}_log{k}", "woodDark", (w + 0.04, d + 0.04, 0.05),
+                                loc=(0, 0, z)))
+    if wall_mat == "plaster":
+        for x in (-w / 2 + 0.05, w / 2 - 0.05):
+            parts.append(lp.box(f"{name}_beam{x}", trim_mat, (0.1, d + 0.03, wall_h),
+                                loc=(x, 0, 0)))
+        parts.append(lp.box(f"{name}_beamH", trim_mat, (w + 0.03, d + 0.03, 0.1),
+                            loc=(0, 0, wall_h - 0.1)))
+    chim = lp.box(f"{name}_chim", "stone", (0.3, 0.3, roof_h + 0.6), loc=(w * 0.25, d * 0.18,
+                                                                           wall_h))
+    chim_snow = lp.box(f"{name}_chimsnow", "snow", (0.36, 0.36, 0.08),
+                       loc=(w * 0.25, d * 0.18, wall_h + roof_h + 0.6))
+    door = lp.box(f"{name}_door", "woodDark", (0.48, 0.08, 0.86), loc=(0, -d / 2 - 0.02, 0.18))
+    door_frame = lp.box(f"{name}_doorframe", trim_mat, (0.6, 0.06, 0.96),
+                        loc=(0, -d / 2 - 0.005, 0.16))
+    step = lp.box(f"{name}_step", "stone", (0.8, 0.35, 0.1), loc=(0, -d / 2 - 0.15, 0))
+    parts += [chim, chim_snow, door_frame, door, step]
+    # Icicles along the front eave.
+    for k in range(7):
+        x = -w / 2 + 0.15 + k * (w - 0.3) / 6
+        ln = rng.uniform(0.12, 0.3)
+        parts.append(lp.cone(f"{name}_ic{k}", "ice", 0.035, 0.0, ln, sides=4,
+                             loc=(x, -d / 2 - 0.2, wall_h - ln + 0.05), rot=(math.pi, 0, 0)))
+    body = lp.join(name, parts)
+
+    wins = []
+    frames = []
+    for x in (-w * 0.3, w * 0.3):
+        wins.append(lp.box(f"{name}_w{x}", "warm_glow", (0.36, 0.06, 0.42),
+                           loc=(x, -d / 2 - 0.01, wall_h * 0.42)))
+        frames.append(lp.box(f"{name}_wf{x}", trim_mat, (0.46, 0.05, 0.06),
+                             loc=(x, -d / 2 - 0.03, wall_h * 0.42 + 0.18)))
+        frames.append(lp.box(f"{name}_wfv{x}", trim_mat, (0.05, 0.05, 0.42),
+                             loc=(x, -d / 2 - 0.04, wall_h * 0.42)))
+        frames.append(lp.box(f"{name}_wfs{x}", "snow", (0.5, 0.12, 0.05),
+                             loc=(x, -d / 2 - 0.05, wall_h * 0.42 - 0.03)))
+    for y in (-d * 0.2, d * 0.2):
+        wins.append(lp.box(f"{name}_ws{y}", "warm_glow", (0.06, 0.32, 0.38),
+                           loc=(w / 2 + 0.01, y, wall_h * 0.42)))
+    if round_window:
+        win = lp.cone(f"{name}_wr", "warm_glow", 0.17, 0.17, 0.06, sides=8,
+                      loc=(w / 2 - 0.02, 0, wall_h + roof_h * 0.38), rot=(0, math.pi / 2, 0))
+        wins.append(win)
+    windows = lp.join(f"{name}_Windows", wins)
+    lp.parent(windows, body)
+    trim = lp.join(f"{name}_Trim", frames)
+    body = lp.join(name, [body, trim])
+    lp.parent(windows, body)
+
+    wreath = lp.torus(f"{name}_Wreath", "pine", 0.15, 0.055, 10, 4, loc=(0, -d / 2 - 0.09, 0.82),
+                      rot=(math.pi / 2, 0, 0))
+    lp.parent(wreath, body)
+    bow = lp.join(f"{name}_Bow", [
+        lp.ico(f"{name}_bowA", "berry", 0.07, 0, loc=(-0.06, -d / 2 - 0.13, 0.7),
+               scale=(1.2, 0.5, 0.8)),
+        lp.ico(f"{name}_bowB", "berry", 0.07, 0, loc=(0.06, -d / 2 - 0.13, 0.7),
+               scale=(1.2, 0.5, 0.8)),
+        lp.box(f"{name}_bowC", "berry", (0.05, 0.05, 0.2), loc=(0, -d / 2 - 0.12, 0.5)),
+    ])
+    bow.name = f"{name}_Wreath_Bow"
+    lp.parent(bow, body)
+    return asset(body)
+
+
+def houses():
+    rng = lp.rng_for("houses")
+    house("House_A", 2.0, 1.8, 1.25, 0.95, "wood", "berry", "woodLight", rng)
+    house("House_B", 2.1, 1.7, 1.3, 0.9, "plaster", "roofBlue", "woodDark", rng)
+    house("House_C", 1.6, 1.6, 1.7, 1.2, "woodLight", "roofGreen", "woodDark", rng,
+          round_window=True)
+
+
+# --------------------------------------------------------------------------- village props
+
+
+def lamp():
+    rng = lp.rng_for("lamp")
+    parts = [
+        lp.cone("Lamp_base", "iron", 0.16, 0.1, 0.18, sides=8),
+        lp.cone("Lamp_post", "iron", 0.05, 0.04, 1.7, sides=6, loc=(0, 0, 0.18)),
+        lp.box("Lamp_bottom", "iron", (0.3, 0.3, 0.05), loc=(0, 0, 1.86)),
+        lp.cone("Lamp_cap", "iron", 0.24, 0.02, 0.22, sides=4, loc=(0, 0, 2.18),
+                rot=(0, 0, math.pi / 4)),
+        lp.cone("Lamp_snow", "snow", 0.17, 0.02, 0.1, sides=4, loc=(0, 0, 2.28),
+                rot=(0, 0, math.pi / 4)),
+    ]
+    for x, y in ((-0.12, -0.12), (0.12, -0.12), (0.12, 0.12), (-0.12, 0.12)):
+        parts.append(lp.box(f"Lamp_bar{x}{y}", "iron", (0.03, 0.03, 0.3), loc=(x, y, 1.9)))
+    body = lp.join("Lamp", parts)
+    glass = lp.box("Lamp_Glass", "warm_glow", (0.2, 0.2, 0.28), loc=(0, 0, 1.91))
+    lp.parent(glass, body)
+    del rng
+    return asset(body)
+
+
+def fence():
+    parts = []
+    for x in (-0.5, 0.5):
+        parts.append(lp.box(f"F_post{x}", "woodDark", (0.09, 0.09, 0.72), loc=(x, 0, 0)))
+        parts.append(lp.box(f"F_postsnow{x}", "snow", (0.12, 0.12, 0.06), loc=(x, 0, 0.72)))
+    for z in (0.28, 0.54):
+        parts.append(lp.box(f"F_rail{z}", "wood", (1.08, 0.05, 0.09), loc=(0, 0, z)))
+    parts.append(lp.box("F_railsnow", "snow", (1.0, 0.08, 0.04), loc=(0, 0, 0.63)))
+    return asset(lp.join("Fence", parts))
+
+
+def present():
+    wrap = lp.box("Present", "berry", (0.44, 0.44, 0.4))
+    lid = lp.box("Present_lid", "berry", (0.48, 0.48, 0.08), loc=(0, 0, 0.38))
+    wrap = lp.join("Present", [wrap, lid])
+    ribbon = lp.join("Present_Ribbon", [
+        lp.box("R1", "gold", (0.08, 0.5, 0.48)),
+        lp.box("R2", "gold", (0.5, 0.08, 0.48)),
+        lp.torus("Bow1", "gold", 0.07, 0.025, 8, 4, loc=(-0.07, 0, 0.52), rot=(0, 1.1, 0)),
+        lp.torus("Bow2", "gold", 0.07, 0.025, 8, 4, loc=(0.07, 0, 0.52), rot=(0, -1.1, 0)),
+    ])
+    lp.parent(ribbon, wrap)
+    return asset(wrap)
+
+
+def shard():
+    bm = bmesh.new()
+    rng = lp.rng_for("shard")
+    top = bm.verts.new((0.02, 0.0, 0.62))
+    bottom = bm.verts.new((-0.02, 0.01, -0.26))
+    ring = []
+    for i in range(5):
+        a = i / 5 * math.tau + rng.uniform(-0.2, 0.2)
+        r = rng.uniform(0.12, 0.19)
+        ring.append(bm.verts.new((math.cos(a) * r, math.sin(a) * r, rng.uniform(0.05, 0.2))))
+    for i in range(5):
+        j = (i + 1) % 5
+        bm.faces.new((ring[i], ring[j], top))
+        bm.faces.new((ring[j], ring[i], bottom))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return asset(lp.new_object("Shard", bm, "shard_glow"))
+
+
+def bell():
+    profile = [(0.29, 0.0), (0.31, 0.03), (0.26, 0.08), (0.21, 0.19), (0.18, 0.31), (0.16, 0.39),
+               (0.11, 0.45), (0.0, 0.47)]
+    b = lp.lathe("Bell", "bronze", [(r, z - 0.5) for r, z in profile], sides=10)
+    loop = lp.torus("Bell_loop", "iron", 0.05, 0.015, 8, 4, loc=(0, 0, -0.0),
+                    rot=(math.pi / 2, 0, 0))
+    clapper = lp.uvsphere("Bell_clapper", "iron", 0.06, 6, 4, loc=(0, 0, -0.48))
+    return asset(lp.join("Bell", [b, loop, clapper]))
+
+
+def bell_post():
+    parts = [
+        lp.box("BP_post", "woodDark", (0.14, 0.14, 1.75)),
+        lp.box("BP_arm", "woodDark", (0.1, 0.62, 0.1), loc=(0, -0.26, 1.6)),
+        lp.box("BP_brace", "woodDark", (0.07, 0.07, 0.42), loc=(0, -0.14, 1.32),
+               rot=(math.radians(-40), 0, 0)),
+        lp.box("BP_snow", "snow", (0.16, 0.66, 0.06), loc=(0, -0.26, 1.7)),
+        lp.box("BP_cap", "snow", (0.18, 0.18, 0.06), loc=(0, 0, 1.75)),
+        lp.cone("BP_mound", "snow", 0.32, 0.1, 0.14, sides=7),
+    ]
+    return asset(lp.join("Bell_Post", parts))
+
+
+def sign_stone():
+    rng = lp.rng_for("sign")
+    pts = [(-0.55, 0.0), (0.55, 0.0), (0.58, 0.8), (0.42, 1.05), (0.0, 1.15), (-0.42, 1.05),
+           (-0.58, 0.8)]
+    slab = lp.prism("Sign_Stone", "stoneLight", pts, 0.24)
+    snow = lp.ico("Sign_snow", "snow", 0.42, 1, loc=(0, 0, 1.08), scale=(1.3, 0.45, 0.3),
+                  rng=rng, jit=0.03)
+    base = lp.ico("Sign_base", "stone", 0.5, 1, loc=(0, 0, 0.0), scale=(1.4, 0.8, 0.35),
+                  rng=rng, jit=0.05)
+    body = lp.join("Sign_Stone", [slab, snow, base])
+    face = quad_uv("Sign_Face", "stoneLight", 0.92, 0.72, (0, -0.125, 0.55),
+                   (math.pi / 2, 0, 0))
+    lp.parent(face, body)
+    return asset(body)
+
+
+def reindeer():
+    rng = lp.rng_for("reindeer")
+    parts = [
+        lp.ico("RD_body", "reindeer", 0.5, 1, loc=(0, 0, 0.82), scale=(0.62, 1.15, 0.6), rng=rng,
+               jit=0.03),
+        lp.ico("RD_belly", "reindeerLight", 0.4, 1, loc=(0, 0.02, 0.7), scale=(0.6, 1.1, 0.45)),
+        lp.cone("RD_tail", "reindeerLight", 0.08, 0.02, 0.16, sides=5, loc=(0, 0.6, 0.95),
+                rot=(math.radians(-60), 0, 0)),
+    ]
+    for x in (-0.18, 0.18):
+        for y in (-0.36, 0.36):
+            parts.append(lp.box(f"RD_leg{x}{y}", "reindeer", (0.11, 0.11, 0.62),
+                                loc=(x, y, 0.06)))
+            parts.append(lp.box(f"RD_hoof{x}{y}", "coal", (0.13, 0.13, 0.08), loc=(x, y, 0)))
+    body = lp.join("Reindeer", parts)
+    head_parts = [
+        lp.cone("RD_neck", "reindeer", 0.17, 0.13, 0.5, sides=6, rot=(math.radians(-25), 0, 0)),
+        lp.ico("RD_head", "reindeer", 0.2, 1, loc=(0, -0.3, 0.5), scale=(0.75, 1.2, 0.8)),
+        lp.ico("RD_muzzle", "reindeerLight", 0.12, 1, loc=(0, -0.5, 0.44),
+               scale=(0.8, 1.0, 0.7)),
+        lp.uvsphere("RD_nose", "berry", 0.055, 6, 4, loc=(0, -0.6, 0.47)),
+    ]
+    for s in (-1, 1):
+        head_parts.append(lp.cone(f"RD_ear{s}", "reindeer", 0.06, 0.01, 0.18, sides=4,
+                                  loc=(s * 0.13, -0.22, 0.6), rot=(0, s * 1.2, 0)))
+        head_parts.append(lp.uvsphere(f"RD_eye{s}", "coal", 0.025, 5, 3,
+                                      loc=(s * 0.1, -0.42, 0.56)))
+        base = (s * 0.08, -0.25, 0.62)
+        head_parts.append(lp.box(f"RD_ant{s}", "antler", (0.04, 0.04, 0.42), loc=base,
+                                 rot=(0.2, s * 0.45, 0)))
+        tip = (s * 0.27, -0.2, 0.95)
+        head_parts.append(lp.box(f"RD_antB{s}", "antler", (0.035, 0.035, 0.22),
+                                 loc=(s * 0.16, -0.28, 0.78), rot=(0.7, s * 0.2, 0)))
+        head_parts.append(lp.box(f"RD_antC{s}", "antler", (0.035, 0.035, 0.2), loc=tip,
+                                 rot=(-0.3, s * 0.9, 0)))
+    head = lp.join("Reindeer_Head", head_parts)
+    head.location = (0, -0.55, 1.0)
+    lp.parent(head, body)
+    return asset(body)
+
+
+def rocks():
+    for name, r, seed in (("Rock_A", 0.6, 1), ("Rock_B", 0.45, 2)):
+        rng = lp.rng_for(name)
+        stone = lp.ico(name, "stone", r, 1, loc=(0, 0, r * 0.45), scale=(1.2, 1.0, 0.8), rng=rng,
+                       jit=r * 0.18)
+        cap = lp.ico(f"{name}_cap", "snow", r * 0.8, 1, loc=(0, 0, r * 0.9),
+                     scale=(1.15, 0.95, 0.35), rng=rng, jit=r * 0.08)
+        asset(lp.join(name, [stone, cap]))
+        del seed
+
+
+def small_props():
+    rng = lp.rng_for("props")
+    asset(lp.join("Stump", [
+        lp.cone("St_body", "wood", 0.32, 0.28, 0.38, sides=8),
+        lp.cone("St_top", "snow", 0.28, 0.22, 0.06, sides=8, loc=(0, 0, 0.38)),
+    ]))
+    logs = []
+    for k, (x, z) in enumerate(((-0.17, 0.0), (0.17, 0.0), (0.0, 0.28))):
+        logs.append(lp.cone(f"Log{k}", "wood", 0.16, 0.16, 0.9, sides=7, loc=(x, 0.45, z + 0.16),
+                            rot=(math.pi / 2, 0, 0)))
+        logs.append(lp.cone(f"LogEnd{k}", "woodLight", 0.13, 0.13, 0.01, sides=7,
+                            loc=(x, -0.46, z + 0.16), rot=(math.pi / 2, 0, 0)))
+    logs.append(lp.box("Log_snow", "snow", (0.6, 0.8, 0.06), loc=(0, 0, 0.58)))
+    asset(lp.join("Logs", logs))
+    asset(lp.join("Snowman", [
+        lp.ico("SM_a", "snow", 0.42, 1, loc=(0, 0, 0.36), rng=rng, jit=0.02),
+        lp.ico("SM_b", "snow", 0.3, 1, loc=(0, 0, 0.92), rng=rng, jit=0.02),
+        lp.ico("SM_c", "snow", 0.22, 1, loc=(0, 0, 1.33), rng=rng, jit=0.015),
+        lp.cone("SM_nose", "carrot", 0.05, 0.0, 0.22, sides=5, loc=(0, -0.2, 1.34),
+                rot=(math.pi / 2, 0, 0)),
+        lp.uvsphere("SM_e1", "coal", 0.03, 5, 3, loc=(-0.08, -0.19, 1.42)),
+        lp.uvsphere("SM_e2", "coal", 0.03, 5, 3, loc=(0.08, -0.19, 1.42)),
+        lp.torus("SM_scarf", "berry", 0.24, 0.06, 10, 4, loc=(0, 0, 1.13)),
+        lp.cone("SM_hat", "coal", 0.15, 0.15, 0.22, sides=8, loc=(0, 0, 1.5)),
+        lp.cone("SM_brim", "coal", 0.24, 0.24, 0.03, sides=8, loc=(0, 0, 1.5)),
+    ]))
+    asset(lp.join("Sled", [
+        lp.box("SL_seat", "berry", (0.5, 1.0, 0.08), loc=(0, 0, 0.22)),
+        lp.box("SL_r1", "woodDark", (0.05, 1.1, 0.05), loc=(-0.2, 0, 0.02)),
+        lp.box("SL_r2", "woodDark", (0.05, 1.1, 0.05), loc=(0.2, 0, 0.02)),
+        lp.box("SL_l1", "woodDark", (0.05, 0.05, 0.2), loc=(-0.2, 0.3, 0.04)),
+        lp.box("SL_l2", "woodDark", (0.05, 0.05, 0.2), loc=(0.2, 0.3, 0.04)),
+        lp.box("SL_l3", "woodDark", (0.05, 0.05, 0.2), loc=(-0.2, -0.3, 0.04)),
+        lp.box("SL_l4", "woodDark", (0.05, 0.05, 0.2), loc=(0.2, -0.3, 0.04)),
+        lp.cone("SL_curl1", "woodDark", 0.03, 0.03, 0.25, sides=4, loc=(-0.2, -0.55, 0.02),
+                rot=(-0.6, 0, 0)),
+        lp.cone("SL_curl2", "woodDark", 0.03, 0.03, 0.25, sides=4, loc=(0.2, -0.55, 0.02),
+                rot=(-0.6, 0, 0)),
+    ]))
+    asset(lp.join("Hay", [
+        lp.box("Hay_b", "straw", (0.8, 0.5, 0.45)),
+        lp.box("Hay_s", "snow", (0.7, 0.42, 0.06), loc=(0, 0, 0.45)),
+        lp.box("Hay_t1", "woodDark", (0.03, 0.52, 0.47), loc=(-0.22, 0, 0)),
+        lp.box("Hay_t2", "woodDark", (0.03, 0.52, 0.47), loc=(0.22, 0, 0)),
+    ]))
+    asset(lp.ico("Drift", "snow", 0.7, 1, loc=(0, 0, 0.0), scale=(1.3, 1.0, 0.45), rng=rng,
+                 jit=0.06))
+    ice = []
+    for k, (x, ln) in enumerate(((-0.12, 0.5), (0.0, 0.75), (0.13, 0.42))):
+        ice.append(lp.cone(f"Ic{k}", "ice", 0.06, 0.0, ln, sides=5, loc=(x, 0, 0),
+                           rot=(math.pi, 0, 0)))
+    asset(lp.join("Icicles", ice))
+
+
+def grinch_hand():
+    rng = lp.rng_for("grinch")
+    palm = lp.ico("Grinch_Hand", "grinch", 0.55, 1, loc=(0, 0, 0), scale=(1.0, 0.45, 1.1),
+                  rng=rng, jit=0.05)
+    cuff = lp.cone("GH_cuff", "grinchDark", 0.42, 0.5, 0.9, sides=8, loc=(0, 0, -1.4))
+    hand = lp.join("Grinch_Hand", [palm, cuff])
+    for k in range(4):
+        x = -0.36 + k * 0.24
+        ln = (0.55, 0.68, 0.64, 0.5)[k]
+        segs = [
+            lp.cone(f"F{k}a", "grinch", 0.1, 0.09, ln, sides=6),
+            lp.cone(f"F{k}b", "grinch", 0.09, 0.07, ln * 0.8, sides=6, loc=(0, 0, ln),
+                    rot=(0.15, 0, 0)),
+            lp.cone(f"F{k}c", "coal", 0.07, 0.0, 0.26, sides=5, loc=(0, -0.06, ln * 1.75),
+                    rot=(0.5, 0, 0)),
+            lp.uvsphere(f"F{k}k", "grinchDark", 0.11, 6, 4, loc=(0, 0, ln * 0.98)),
+        ]
+        finger = lp.join(f"Finger_{k + 1}", segs)
+        finger.location = (x, 0, 0.5)
+        lp.parent(finger, hand)
+    thumb = lp.join("Thumb", [
+        lp.cone("Th_a", "grinch", 0.11, 0.09, 0.45, sides=6),
+        lp.cone("Th_c", "coal", 0.08, 0.0, 0.24, sides=5, loc=(0, -0.05, 0.45), rot=(0.4, 0, 0)),
+    ])
+    thumb.location = (0.48, -0.05, -0.05)
+    thumb.rotation_euler = (0.3, 0.9, -0.2)
+    lp.parent(thumb, hand)
+    return asset(hand)
+
+
+def build():
+    lp.clear_scene()
+    pedestal()
+    trees()
+    houses()
+    lamp()
+    fence()
+    present()
+    shard()
+    bell()
+    bell_post()
+    sign_stone()
+    reindeer()
+    rocks()
+    small_props()
+    grinch_hand()
+    for ob in bpy.data.objects:
+        if ob.type == "MESH" and ob.parent is None and ob not in TOP:
+            raise RuntimeError(f"stray object {ob.name}")
+
+
+def export(path):
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.ops.export_scene.gltf(
+        filepath=path,
+        export_format="GLB",
+        export_yup=True,
+        export_apply=True,
+        export_normals=False,
+        export_texcoords=True,
+        export_cameras=False,
+        export_lights=False,
+        export_extras=False,
+        export_animations=False,
+        export_materials="EXPORT",
+    )
+    print("EXPORTED", path)
+
+
+build()
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+if "--export" in argv:
+    export(argv[argv.index("--export") + 1])
+tris = sum(len(o.data.loop_triangles) for o in bpy.data.objects if o.type == "MESH" and
+           (o.data.calc_loop_triangles() or True))
+print("KIT OK", len(TOP), "assets", tris, "triangles")

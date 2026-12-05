@@ -19,6 +19,7 @@ export class TouchControls {
   private drag = { x: 0, y: 0 };
   private enabled: boolean;
   private playing = false;
+  private readonly action = document.createElement('button');
 
   constructor(parent: HTMLElement) {
     this.enabled = window.matchMedia('(pointer: coarse)').matches;
@@ -28,7 +29,19 @@ export class TouchControls {
       this.rotateButton('rotateCamLeft', '⟲', t('touch.rotateLeft')),
       this.rotateButton('rotateCamRight', '⟳', t('touch.rotateRight')),
     );
-    this.root.append(this.base, buttons);
+    this.action.type = 'button';
+    this.action.className = 'touch-action';
+    this.action.disabled = true;
+    this.action.textContent = t('act.none');
+    this.action.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (!this.action.disabled) this.pressed.push('interact');
+    });
+    this.action.addEventListener('click', (e) => {
+      if (e.detail === 0 && !this.action.disabled) this.pressed.push('interact');
+    });
+    this.root.append(this.base, buttons, this.action);
     parent.append(this.root);
 
     // A touch anywhere switches the controls on (e.g. a laptop with a touch screen).
@@ -69,6 +82,13 @@ export class TouchControls {
     this.playing = playing;
     if (!playing) this.reset();
     this.sync();
+  }
+
+  /** The verb of what the elf can use now, or null: the action button shows it. */
+  setAction(label: string | null): void {
+    const text = label ?? t('act.none');
+    if (this.action.textContent !== text) this.action.textContent = text;
+    this.action.disabled = label === null;
   }
 
   axes(): { x: number; y: number } {

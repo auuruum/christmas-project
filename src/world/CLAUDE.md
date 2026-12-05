@@ -1,22 +1,26 @@
 # src/world/ – procedūrinis gaublio generatorius ir plytelių tinklelis
 
-Gryna funkcija `generateWorld(opts, hooks) → WorldData` ir `TileGrid`. Projektas: `docs/PLAN.md`
-§3.7–3.8. Dabar veikia laikinas `createFlatWorld` (plokščias apvalus pasaulis su aikšte, egle,
-keliais ir nameliais); tikras generatorius – 12-04, su ta pačia `WorldData` forma.
+Gryna funkcija `generateWorld(opts, hooks) → WorldData` (`generate.ts`) ir `TileGrid`. Projektas:
+`docs/PLAN.md` §3.7–3.8. Hibridas: triukšmo reljefas + ranka sukurti šablonai (`templates.ts`) +
+atsarginis išdėstymas (`fallback.ts`). `createFlatWorld` lieka testams (plokščias pasaulis).
 
 ## Sutartis
 
 - Etapai tokia tvarka: `heightmap → terraces → biomes → pois → roads → goals → props → rules →
 validate`. Taisyklės įsiterpia etape `rules` (pagal taisyklės id) per `WorldGenHook`.
-- `validate` užlieja nuo pradžios per praeinamas plyteles (tas pats terasos lygis arba rampa).
-  Kiekvienas POI ir tikslas pasiekiamas, eglės aikštė laisva. Nepavykus → `seed + 1` (iki 20
-  kartų) → ranka sukurtas `fallback.ts`. Generavimas niekada nemeta klaidos kvietėjui.
+- `validate` užlieja nuo pradžios per praeinamas plyteles, atsižvelgdama į kliūtis ir elfo
+  spindulį (`src/nav/reach.ts`). Kiekvienos durys, žibintas, varpas, akmuo, aptvaro vartai ir
+  dovanų vieta pasiekiami. Nepavykus → nuimamos dekoracijos → `seed + 1` (iki 20 kartų) → ranka
+  sukurtas `fallback.ts`. Generavimas niekada nemeta klaidos kvietėjui.
 - `WorldData.protectedTiles` – plytelės, kurių taisyklės niekada negali uždengti ar užblokuoti
   (pradžia, durys, tikslai).
 - `WorldData.rocks` – uolos (`x`, `z`, `r`, `h` – iškyšos aukštis), kurias taisyklės gali
-  „apkalti“ (trukdis #2). Kiekviena uola yra ir `obstacles` narys. Plokščiame pasaulyje jos stovi
-  ne ant kelių, ≥ 1,2 m nuo kelių ir kitų uolų, toliau nuo namelių, pradžios ir krašto; turi savo
-  `fork('rocks')`. Tikras generatorius uolomis pavers terasų skardžius su ta pačia forma.
+  „apkalti“ (trukdis #2). Kiekviena uola yra ir `obstacles` narys. Jų visada ≥ 2; aplink kiekvieną
+  `r + 1,9` m laisvos grindys (varveklio smūgis turi kur nublokšti elfą). Savo `fork('rocks')`.
+- Vaikščiojamos tik lygio 0 plytelės (`Walkable`); `levels > 0` – užblokuotos kalvos (`Blocked`).
+  Simuliacija plyteles be `Walkable` laiko kietais kvadratais.
+- `WorldData.sites` – tikslų vietos (žibintai, dovanos ir jų atsarginės vietos, varpai, akmuo,
+  aptvaras, elnias, tvenkinys). Plokščiame pasaulyje – `null`.
 - Tinklelio pakeitimai žaidimo metu – per `setFlag` / lygio keitiklius (vėliau skleis `grid:changed`).
 
 ## Invariantai

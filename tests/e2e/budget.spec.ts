@@ -1,0 +1,45 @@
+import { test, type Page } from '@playwright/test';
+
+/** PLAN §9: at most 150 draw calls and 300k triangles per frame inside the globe. */
+const MAX_CALLS = 150;
+const MAX_TRIANGLES = 300_000;
+
+async function peak(page: Page, ms: number): Promise<{ calls: number; triangles: number }> {
+  return page.evaluate(async (ms) => {
+    let calls = 0;
+    let triangles = 0;
+    const end = performance.now() + ms;
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame);
+      const info = window.__game?.renderInfo();
+      calls = Math.max(calls, info?.calls ?? 0);
+      triangles = Math.max(triangles, info?.triangles ?? 0);
+    }
+    return { calls, triangles };
+  }, ms);
+}
+
+test('high quality: globe 1 stays within the draw call and triangle budget, also when shaken', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('kaledos.menu.quality', 'high');
+  });
+  await page.goto('./?seed=12345&debug=1');
+  await page.waitForFunction(() => window.__game?.roomReady === true);
+  await page.getByRole('button', { name: 'Žaisti' }).click();
+  await page.waitForFunction(() => window.__game?.state === 'Playing');
+  test.expect(await page.evaluate(() => window.__game?.renderInfo().quality)).toBe('high');
+
+  const play = await peak(page, 1500);
+  test.expect(play.calls).toBeGreaterThan(20);
+  test.expect(play.calls).toBeLessThanOrEqual(MAX_CALLS);
+  test.expect(play.triangles).toBeLessThanOrEqual(MAX_TRIANGLES);
+
+  await page.evaluate(() => {
+    window.__game?.debug.forceShake('elf-tumble');
+  });
+  const shake = await peak(page, 2000);
+  test.expect(shake.calls).toBeLessThanOrEqual(MAX_CALLS);
+  test.expect(shake.triangles).toBeLessThanOrEqual(MAX_TRIANGLES);
+});

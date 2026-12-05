@@ -1,100 +1,115 @@
 import { t } from '../i18n';
 
 export interface PauseHandlers {
-  onPause(): void;
+  /** The pause button: opening is a game state change, so the game does it. */
+  onOpen(): void;
   onResume(): void;
-  onRespawn(): void;
+  onReturnToTree(): void;
+  onQuit(): void;
 }
 
-/** The pause button in the HUD corner and the pause card (PLAN §3.18). */
+/** Pause button (always reachable by touch) and the pause dialog: Tęsti, Grįžti prie eglės, Į meniu. */
 export class PauseMenu {
-  private readonly button = document.createElement('button');
-  private readonly overlay = el('div', 'menu-panel pause-panel');
-  private readonly seedLine = el('p', 'pause-seed');
+  readonly button = document.createElement('button');
+  private readonly root = document.createElement('div');
   private readonly resume: HTMLButtonElement;
+  private readonly seedLine = document.createElement('p');
+  /** Focus before the dialog opened; given back when it closes. */
+  private lastFocus: HTMLElement | null = null;
 
-  constructor(
-    parent: HTMLElement,
-    private readonly handlers: PauseHandlers,
-  ) {
+  constructor(parent: HTMLElement, handlers: PauseHandlers) {
     this.button.type = 'button';
     this.button.className = 'pause-toggle';
-    this.button.textContent = '⏸';
     const label = t('pause.open');
     this.button.setAttribute('aria-label', label);
     this.button.title = label;
+    this.button.textContent = '❚❚';
     this.button.hidden = true;
-    // The touch stick listens on the whole screen; a press here must not start a drag.
     this.button.addEventListener('pointerdown', (e) => {
+      // Not a stick drag, and no focus left on it (Space must stay the interact key).
       e.stopPropagation();
+      e.preventDefault();
     });
     this.button.addEventListener('click', () => {
-      this.handlers.onPause();
+      handlers.onOpen();
     });
 
-    const card = el('div', 'card panel-card pause-card');
-    const title = el('h2');
-    title.textContent = t('pause.title');
-    this.resume = button(t('pause.resume'), 'primary');
-    const respawn = button(t('pause.respawn'));
-    const nav = el('nav', 'menu-buttons');
-    nav.append(this.resume, respawn);
-    const controls = el('p', 'controls');
-    const coarse = window.matchMedia('(pointer: coarse)').matches;
-    controls.textContent = t(coarse ? 'menu.controlsTouch' : 'menu.controls');
-    card.append(title, nav, this.seedLine, controls);
-    this.overlay.append(card);
-    this.overlay.hidden = true;
-    this.overlay.setAttribute('role', 'dialog');
-    this.overlay.setAttribute('aria-modal', 'true');
-    this.overlay.setAttribute('aria-label', t('pause.title'));
-    this.overlay.addEventListener('pointerdown', (e) => {
+    this.root.className = 'pause';
+    this.root.hidden = true;
+    this.root.setAttribute('role', 'dialog');
+    this.root.setAttribute('aria-modal', 'true');
+    // The touch stick listens on the whole screen; a press on the card must not start a drag.
+    this.root.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
     });
-    this.overlay.addEventListener('click', (e) => {
-      if (e.target === this.overlay) this.handlers.onResume();
+    this.root.addEventListener('click', (e) => {
+      if (e.target === this.root) handlers.onResume();
     });
-    this.resume.addEventListener('click', () => {
-      this.handlers.onResume();
+    const card = document.createElement('div');
+    card.className = 'pause-card';
+    const title = document.createElement('h2');
+    title.textContent = t('pause.title');
+    title.id = 'pause-title';
+    this.root.setAttribute('aria-labelledby', 'pause-title');
+    this.resume = this.action(t('pause.resume'), () => {
+      handlers.onResume();
     });
-    respawn.addEventListener('click', () => {
-      this.handlers.onRespawn();
-    });
-    parent.append(this.button, this.overlay);
+    this.seedLine.className = 'pause-seed';
+    const controls = document.createElement('p');
+    controls.className = 'pause-controls';
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    controls.textContent = t(coarse ? 'menu.controlsTouch' : 'menu.controls');
+    card.append(
+      title,
+      this.resume,
+      this.action(t('pause.tree'), () => {
+        handlers.onReturnToTree();
+      }),
+      this.action(t('pause.quit'), () => {
+        handlers.onQuit();
+      }),
+      this.seedLine,
+      controls,
+    );
+    this.root.append(card);
+    parent.append(this.root, this.button);
   }
 
   get open(): boolean {
-    return !this.overlay.hidden;
+    return !this.root.hidden;
   }
 
-  setPlaying(playing: boolean): void {
-    this.button.hidden = !playing;
+  setButtonVisible(on: boolean): void {
+    this.button.hidden = !on;
   }
 
   show(seed: number): void {
     this.seedLine.textContent = t('pause.seed', { seed });
-    this.overlay.hidden = false;
-    this.button.hidden = true;
+    const active = document.activeElement;
+    this.lastFocus = active instanceof HTMLElement && active !== this.button ? active : null;
+    this.root.hidden = false;
     this.resume.focus();
   }
 
   hide(): void {
-    this.overlay.hidden = true;
-    this.button.hidden = false;
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    // Called on every state change; only a visible dialog gives focus back.
+    if (this.root.hidden) return;
+    this.root.hidden = true;
+    const back = this.lastFocus;
+    this.lastFocus = null;
+    // Back to the game (body), never onto a button: Space and Enter must stay the interact keys.
+    if (back && back !== document.body && back.isConnected && back.tagName !== 'BUTTON') {
+      back.focus();
+    } else if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
   }
-}
 
-function el(tag: string, className?: string): HTMLElement {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  return node;
-}
-
-function button(label: string, className?: string): HTMLButtonElement {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.textContent = label;
-  if (className) b.className = className;
-  return b;
+  private action(label: string, fn: () => void): HTMLButtonElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.addEventListener('click', fn);
+    return b;
+  }
 }

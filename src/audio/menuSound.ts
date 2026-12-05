@@ -96,6 +96,13 @@ export class MenuSound {
     this.play(this.globe);
   }
 
+  /** Back from a globe: the room's music and fire fade in again. */
+  returnToRoom(): void {
+    if (this.inRoom) return;
+    this.inRoom = true;
+    this.startRoom();
+  }
+
   /** End the room mix; the entrance chime may finish even when the fly-in is skipped. */
   finishFlyIn(): void {
     for (const sound of [this.music, this.fire, this.tick, ...Object.values(this.effects)]) {
