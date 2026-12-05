@@ -21,8 +21,22 @@ export interface TestApi {
     eyesShown: number;
     presentHops: number;
   } | null;
+  /** Draw calls and triangles of the last rendered frame, and the graphics profile (PLAN §9). */
+  renderInfo(): { calls: number; triangles: number; quality: string };
+  /** Objects the active rules have in the level scene. */
+  ruleObjects(): number;
+  /** The in-globe scene, for draw-call budgeting scripts. */
+  gameScene(): unknown;
   /** Page coordinates where a click reaches a room toy. */
   toyScreenPos(toy: ToyId): { x: number; y: number } | null;
+  /** Shortcuts for tests and testers (src/debug/autoplay.ts). */
+  readonly debug: {
+    use(id: string): boolean;
+    solve(goalId: string): void;
+    solveAll(): void;
+    /** Starts a shake now; an event id picks the shake event. */
+    forceShake(eventId?: string): void;
+  };
 }
 
 declare global {

@@ -128,7 +128,8 @@ Finale žvaigždė vėl įsižiebia, o laikrodis išmuša Kūčių vidurnaktį.
 ## Dar neišspręsta
 
 - **Prisiminimų scenų forma (K25).** 2D iliustracijos, „nuotraukos“ ar 3D scenos – nuspręsime
-  šlifavimo etape. Kol kas – tik tekstas i18n raktuose ir vieta scenai.
+  šlifavimo etape. Kol kas (12-04) – laikina 2D iliustracija, piešiama drobėje
+  (`src/ui/memoryScene.ts`), ir 3 eilutės i18n raktuose `memory.forest.*`.
 - Ar Kalėdų Senelis matomas žaidime (kambaryje, finale).
 
 ## Juodraštis: 50 metų paslaptis (K3, priimta kaip kryptis)

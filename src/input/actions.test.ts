@@ -3,6 +3,7 @@ import { DT } from '../core/loop';
 import type { RuleDef } from '../rules/rule';
 import { MutableClock } from '../sim/clock';
 import { Simulation } from '../sim/simulation';
+import { createFlatWorld } from '../world/flatWorld';
 import { InputTransforms, wasPressed, type Action, type InputFrame } from './actions';
 
 describe('InputTransforms', () => {
@@ -49,7 +50,12 @@ describe('input transforms in rules', () => {
   };
 
   it('bends movement exactly and stops when the rule is switched off', () => {
-    const sim = new Simulation({ seed: 5, rules: [reversed], activeRules: ['reversed'] });
+    const sim = new Simulation({
+      seed: 5,
+      world: createFlatWorld(5),
+      rules: [reversed],
+      activeRules: ['reversed'],
+    });
     sim.teleport(-2, 6);
     sim.advance(30, { moveX: -1, moveZ: 0 });
     expect(sim.player.x).toBeCloseTo(-2 + 4 * 30 * DT, 9);

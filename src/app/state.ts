@@ -1,11 +1,18 @@
-/** Game flow (PLAN §3.2). Only the states that exist so far; more are added with their features. */
-export type GameState = 'Menu' | 'TransitionIn' | 'Playing' | 'Paused';
+/**
+ * Game flow (PLAN §3.2): room → fly-in → play (pause) → fly-out → shards to the sky (Sill) →
+ * memory scene → room. Leaving from the pause menu flies out straight back to the room.
+ */
+export type GameState =
+  'Menu' | 'TransitionIn' | 'Playing' | 'Paused' | 'TransitionOut' | 'Sill' | 'Memory';
 
 const TRANSITIONS: Record<GameState, readonly GameState[]> = {
   Menu: ['TransitionIn'],
   TransitionIn: ['Playing'],
-  Playing: ['Paused'],
-  Paused: ['Playing'],
+  Playing: ['Paused', 'TransitionOut'],
+  Paused: ['Playing', 'TransitionOut'],
+  TransitionOut: ['Sill', 'Menu'],
+  Sill: ['Memory'],
+  Memory: ['Menu'],
 };
 
 export class StateMachine {

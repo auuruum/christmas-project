@@ -3,6 +3,8 @@ export const TileFlag = {
   Road: 2,
   Plaza: 4,
   Blocked: 8,
+  /** Frozen pond: walkable, drawn as ice. */
+  Ice: 16,
 } as const;
 export type TileFlag = (typeof TileFlag)[keyof typeof TileFlag];
 

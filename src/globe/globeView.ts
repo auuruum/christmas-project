@@ -1,40 +1,19 @@
 import * as THREE from 'three';
 import { createRng } from '../core/rng';
+import { isMesh, type Kit } from '../render/kit';
 import { PALETTE } from '../render/palette';
 import { softDotTexture } from '../render/softDot';
 import type { GlobeTheme } from './defs';
+import { createGlassDome, type GlassUniforms } from './glass';
+import { paintNamePlate } from './namePlate';
 import { stepFlakes, type Flake } from './snow';
 
-const GLASS_VERT = /* glsl */ `
-  varying vec3 vNormal;
-  varying vec3 vView;
-  void main() {
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    vNormal = normalize(normalMatrix * normal);
-    vView = normalize(-mv.xyz);
-    gl_Position = projectionMatrix * mv;
-  }
-`;
-
-const GLASS_FRAG = /* glsl */ `
-  uniform vec3 uTint;
-  uniform float uGlow;
-  uniform float uDim;
-  varying vec3 vNormal;
-  varying vec3 vView;
-  void main() {
-    float f = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 2.5);
-    // soft window highlight, upper left
-    float spec = pow(max(dot(normalize(vNormal), normalize(vec3(-0.45, 0.6, 0.65))), 0.0), 40.0);
-    vec3 col = mix(uTint, vec3(1.0), f * 0.6) + spec * 0.9 + uGlow * vec3(1.0, 0.85, 0.5) * f;
-    float a = 0.05 + f * 0.55 + spec * 0.6 + uDim * 0.45;
-    gl_FragColor = vec4(mix(col, uTint * 0.25, uDim), clamp(a, 0.0, 0.95));
-  }
-`;
+/** Pedestal top in model units (art/blender/kit.py); the model is scaled by the glass radius. */
+const PEDESTAL_TOP = 0.66;
 
 /**
  * A snow globe as a toy on the sill: pedestal, Fresnel glass, a tiny diorama and falling snow.
- * Presentation only. The in-game globe still lives in GameView; it moves here on 12-06 (PLAN §3.13).
+ * Presentation only; the in-game globe is `GameGlobe`. Both share the glass and the pedestal.
  */
 export class GlobeView {
   readonly root = new THREE.Group();
@@ -42,60 +21,56 @@ export class GlobeView {
   readonly glass: THREE.Mesh;
   readonly radius: number;
   private readonly lift = new THREE.Group();
-  private readonly glassMat: THREE.ShaderMaterial;
+  private readonly glassUniforms: GlassUniforms;
   private readonly snow: THREE.Points;
   private readonly flakes: Flake[] = [];
   private highlight = 0;
   private highlightGoal = 0;
   private pulse = false;
   private time = 0;
+  private completed = false;
+  /** A small shard by the pedestal, lit once the globe is done (docs/ISTORIJA.md K4). */
+  private readonly shard: THREE.Object3D;
 
-  constructor(theme: GlobeTheme, radius: number, opts: { dark?: boolean } = {}) {
+  constructor(
+    theme: GlobeTheme,
+    radius: number,
+    kit: Kit,
+    name: string,
+    opts: { dark?: boolean } = {},
+  ) {
     this.radius = radius;
     const r = radius;
-    const baseH = r * 0.5;
+    const baseH = PEDESTAL_TOP * r;
     this.root.add(this.lift);
 
-    const base = flat(new THREE.CylinderGeometry(r * 0.9, r * 1.05, baseH, 10), PALETTE.wood);
-    base.position.y = baseH / 2;
-    const ring = flat(new THREE.TorusGeometry(r * 0.9, r * 0.06, 6, 24), PALETTE.gold, {
-      metalness: 0.7,
-      roughness: 0.35,
-    });
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = baseH;
-    const plate = flat(new THREE.BoxGeometry(r * 0.7, r * 0.2, r * 0.04), PALETTE.gold, {
-      metalness: 0.7,
-      roughness: 0.35,
-    });
-    plate.position.set(0, baseH * 0.5, r * 0.98);
-    plate.rotation.x = -0.12;
-    this.lift.add(base, ring, plate);
+    const pedestal = kit.clone('Pedestal');
+    pedestal.scale.setScalar(r);
+    const plate = pedestal.getObjectByName('Pedestal_Plate');
+    if (plate && isMesh(plate)) paintNamePlate(plate, name);
+    this.lift.add(pedestal);
+
+    this.shard = kit.clone('Shard');
+    this.shard.scale.setScalar(r * 0.32);
+    this.shard.position.set(r * 0.78, PEDESTAL_TOP * r * 0.35, r * 0.62);
+    this.shard.visible = false;
+    this.root.add(this.shard);
 
     const inner = new THREE.Group();
-    inner.position.y = baseH + r * 0.05;
+    inner.position.y = baseH;
     this.lift.add(inner);
     const groundColor = theme === 'cave' ? 0x8a8f99 : PALETTE.snow;
-    const ground = flat(new THREE.CylinderGeometry(r * 0.88, r * 0.88, r * 0.12, 14), groundColor);
-    ground.position.y = r * 0.02;
+    const ground = flat(new THREE.CylinderGeometry(r * 0.84, r * 0.86, r * 0.06, 20), groundColor);
+    ground.position.y = r * 0.03;
     inner.add(ground);
-    buildDiorama(inner, theme, r);
+    buildDiorama(inner, theme, r, kit);
 
-    this.glassMat = new THREE.ShaderMaterial({
-      vertexShader: GLASS_VERT,
-      fragmentShader: GLASS_FRAG,
-      transparent: true,
-      depthWrite: false,
-      uniforms: {
-        uTint: { value: new THREE.Color(theme === 'cave' ? 0x9fc28a : 0xdbe8f7) },
-        uGlow: { value: 0 },
-        uDim: { value: opts.dark ? 0.55 : 0 },
-      },
-    });
-    this.glass = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), this.glassMat);
-    this.glass.position.y = baseH + r * 0.78;
-    this.glass.renderOrder = 2;
-    this.lift.add(this.glass);
+    const dome = createGlassDome(r, theme === 'cave' ? 0x9fc28a : 0xdbe8f7, 40);
+    dome.group.position.y = baseH + r * 0.5;
+    dome.uniforms.uDim.value = opts.dark ? 0.55 : 0;
+    this.glassUniforms = dome.uniforms;
+    this.glass = dome.outer;
+    this.lift.add(dome.group);
 
     const rng = createRng(0x910be).fork(theme);
     const count = 90;
@@ -118,7 +93,7 @@ export class GlobeView {
         depthWrite: false,
       }),
     );
-    this.snow.position.copy(this.glass.position);
+    this.snow.position.set(0, baseH + r * 0.5, 0);
     this.snow.renderOrder = 1;
     this.lift.add(this.snow);
     this.writeFlakes();
@@ -138,13 +113,24 @@ export class GlobeView {
     this.pulse = on;
   }
 
+  /** The globe has been played through: a warm steady glow and its shard on the sill. */
+  setCompleted(on: boolean): void {
+    this.completed = on;
+    this.shard.visible = on;
+  }
+
+  get isCompleted(): boolean {
+    return this.completed;
+  }
+
   update(dt: number): void {
     this.time += dt;
     this.highlight += (this.highlightGoal - this.highlight) * (1 - Math.exp(-10 * dt));
     this.lift.position.y = this.highlight * this.radius * 0.18;
-    const glow = this.glassMat.uniforms['uGlow'];
     const breath = this.pulse ? 0.45 + 0.35 * Math.sin(this.time * 2.4) : 0;
-    if (glow) glow.value = Math.max(this.highlight, breath);
+    const done = this.completed ? 0.3 : 0;
+    this.glassUniforms.uGlow.value = Math.max(this.highlight, breath, done);
+    if (this.completed) this.shard.rotation.y += dt * 0.8;
     const lim = this.radius * 0.85;
     stepFlakes(this.flakes, dt, lim);
     this.writeFlakes();
@@ -187,13 +173,12 @@ function flat(
   return new THREE.Mesh(geo, mat);
 }
 
-function pine(r: number, h: number, color: number = PALETTE.pine): THREE.Group {
-  const g = new THREE.Group();
-  const a = flat(new THREE.ConeGeometry(r, h * 0.65, 6), color);
-  a.position.y = h * 0.35;
-  const b = flat(new THREE.ConeGeometry(r * 0.7, h * 0.5, 6), color);
-  b.position.y = h * 0.7;
-  g.add(a, b);
+const FIR_HEIGHT: Record<string, number> = { Fir_A: 2.4, Fir_B: 3.0, Fir_C: 1.4 };
+
+/** A kit fir scaled to height h. */
+function pine(kit: Kit, h: number, variant: 'Fir_A' | 'Fir_B' | 'Fir_C' = 'Fir_A'): THREE.Group {
+  const g = kit.clone(variant);
+  g.scale.setScalar(h / (FIR_HEIGHT[variant] ?? 2.4));
   return g;
 }
 
@@ -202,31 +187,25 @@ function place(parent: THREE.Object3D, obj: THREE.Object3D, x: number, y: number
   parent.add(obj);
 }
 
-function buildDiorama(inner: THREE.Group, theme: GlobeTheme, r: number): void {
-  const y = r * 0.08;
+function buildDiorama(inner: THREE.Group, theme: GlobeTheme, r: number, kit: Kit): void {
+  const y = r * 0.06;
   switch (theme) {
     case 'forest': {
-      for (const [x, z, s] of [
-        [-0.45, -0.3, 1],
-        [0.4, -0.4, 0.85],
-        [-0.15, -0.55, 1.15],
-        [0.55, 0.15, 0.75],
-        [-0.55, 0.2, 0.8],
-      ] as const) {
-        place(inner, pine(r * 0.16 * s, r * 0.6 * s), x * r, y, z * r);
-      }
-      const house = new THREE.Group();
-      const walls = flat(new THREE.BoxGeometry(r * 0.28, r * 0.2, r * 0.24), PALETTE.wood);
-      walls.position.y = r * 0.1;
-      const roof = flat(new THREE.ConeGeometry(r * 0.24, r * 0.16, 4), PALETTE.berry);
-      roof.position.y = r * 0.28;
-      roof.rotation.y = Math.PI / 4;
-      const win = flat(new THREE.BoxGeometry(r * 0.07, r * 0.07, 0.002), PALETTE.warm, {
-        emissive: PALETTE.warm,
-      });
-      win.position.set(0, r * 0.1, r * 0.121);
-      house.add(walls, roof, win);
-      place(inner, house, r * 0.1, y, r * 0.15);
+      const firs = [
+        [-0.45, -0.3, 1, 'Fir_B'],
+        [0.4, -0.4, 0.85, 'Fir_A'],
+        [-0.15, -0.55, 1.1, 'Fir_A'],
+        [0.55, 0.15, 0.7, 'Fir_C'],
+        [-0.55, 0.2, 0.75, 'Fir_C'],
+      ] as const;
+      for (const [x, z, s, v] of firs) place(inner, pine(kit, r * 0.55 * s, v), x * r, y, z * r);
+      const house = kit.clone('House_A');
+      house.scale.setScalar(r * 0.14);
+      house.rotation.y = -0.3;
+      place(inner, house, r * 0.12, y, r * 0.18);
+      const tree = kit.clone('Tree_Big');
+      tree.scale.setScalar(r * 0.1);
+      place(inner, tree, -r * 0.3, y, r * 0.35);
       break;
     }
     case 'lakes': {
@@ -234,8 +213,8 @@ function buildDiorama(inner: THREE.Group, theme: GlobeTheme, r: number): void {
         roughness: 0.2,
       });
       place(inner, ice, r * 0.05, y, r * 0.05);
-      place(inner, pine(r * 0.14, r * 0.5), -r * 0.6, y, -r * 0.2);
-      place(inner, pine(r * 0.12, r * 0.42), r * 0.6, y, -r * 0.35);
+      place(inner, pine(kit, r * 0.5), -r * 0.6, y, -r * 0.2);
+      place(inner, pine(kit, r * 0.42, 'Fir_C'), r * 0.6, y, -r * 0.35);
       place(inner, flat(new THREE.DodecahedronGeometry(r * 0.1, 0), 0x8f949c), r * 0.5, y, r * 0.4);
       break;
     }
@@ -251,7 +230,7 @@ function buildDiorama(inner: THREE.Group, theme: GlobeTheme, r: number): void {
       });
       bridge.rotation.z = 0.08;
       place(inner, bridge, 0, y + r * 0.55, 0);
-      place(inner, pine(r * 0.1, r * 0.35), -r * 0.45, y + r * 0.58, 0);
+      place(inner, pine(kit, r * 0.35, 'Fir_C'), -r * 0.45, y + r * 0.58, 0);
       break;
     }
     case 'cave': {

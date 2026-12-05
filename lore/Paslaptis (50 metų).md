@@ -10,7 +10,11 @@ Grinčas sudaužė žvaigždę, „kad visi sužinotų, kaip tai – pasiklysti�
 
 **Kaip atsiskleidžia.** Po kiekvieno gaublio – viena prisiminimo scena, 4 gabalėliai:
 
-1. Miškas – mažas žalias vaikas ant kalno žiūri į tolimą žvaigždę. _(juodraštis)_
+1. Miškas – mažas žalias vaikas ant kalno žiūri į tolimą žvaigždę. _(žaidime nuo 12-04: „Toli
+   šiaurėje, ant Ledinio kalno, kurio nebuvo jokiame žemėlapyje, gyveno mažas žalias vaikas. /
+   Kiekvieną vakarą jis žiūrėdavo į Kelrodę žvaigždę. Jos šviesa į kalną niekada
+   neatkeliaudavo. / Pirmosios šukės sušvito ant palangės. Kalėdų Senelis ilgai žiūrėjo pro langą
+   ir nieko nesakė.“)_
 2. Ežerai – jis rašo laišką ir paleidžia jį su vėju. _(juodraštis)_
 3. Tiltai – Senelis laiko tą laišką rankose… ir padeda į stalčių. _(juodraštis)_
 4. Ola – Kūčių naktis, tuščias stalas ant kalno; rogės praskrenda pro šalį. _(juodraštis)_

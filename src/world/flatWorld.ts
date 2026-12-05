@@ -1,39 +1,15 @@
 import { createRng } from '../core/rng';
 import { TileFlag, TileGrid } from './grid';
+import type { House, Obstacle, Rock, WorldData } from './types';
 
-export interface Obstacle {
-  x: number;
-  z: number;
-  r: number;
-}
-
-/** A snowy rock outcrop ("uola"); its footprint is also an obstacle. */
-export interface Rock {
-  x: number;
-  z: number;
-  r: number;
-  /** Height of the overhang in metres. */
-  h: number;
-  rotY: number;
-}
-
-export interface WorldData {
-  seed: number;
-  grid: TileGrid;
-  spawn: { x: number; z: number };
-  tree: { x: number; z: number };
-  houses: { x: number; z: number; rotY: number }[];
-  rocks: Rock[];
-  obstacles: Obstacle[];
-  /** Tiles that rules must never cover or block (spawn, doorsteps). */
-  protectedTiles: ReadonlySet<number>;
-}
+export type { Obstacle, Rock, WorldData } from './types';
 
 const PLAZA_RADIUS = 2.5;
 
 /**
- * Temporary layout until the real generator (docs/PLAN.md §3.7): a flat round globe with a
- * plaza and tree in the middle and roads leading out to houses.
+ * The first, plain layout (before the generator, docs/PLAN.md §3.7): a flat round globe with a
+ * plaza and tree in the middle and roads leading out to houses. No goal sites; kept for the
+ * disruption tests that were written against it.
  */
 export function createFlatWorld(seed: number, radius = 11): WorldData {
   const rng = createRng(seed).fork('worldgen');
@@ -47,20 +23,21 @@ export function createFlatWorld(seed: number, radius = 11): WorldData {
 
   const houseCount = rng.int(3, 5);
   const offset = rng.range(0, Math.PI * 2);
-  const houses: WorldData['houses'] = [];
+  const houses: House[] = [];
   const protectedTiles = new Set<number>();
   for (let h = 0; h < houseCount; h++) {
     const angle = offset + (h / houseCount) * Math.PI * 2 + rng.range(-0.25, 0.25);
     const dist = radius - 3;
     const hx = Math.cos(angle) * dist;
     const hz = Math.sin(angle) * dist;
-    houses.push({ x: hx, z: hz, rotY: -angle + Math.PI / 2 });
+    const door = { x: Math.cos(angle) * (dist - 1.5), z: Math.sin(angle) * (dist - 1.5) };
+    houses.push({ x: hx, z: hz, rotY: -angle + Math.PI / 2, variant: h % 3, door });
     for (let d = PLAZA_RADIUS; d <= dist - 1.5; d += 0.25) {
       const i = grid.worldToIndex(Math.cos(angle) * d, Math.sin(angle) * d);
       if (i >= 0) grid.setFlag(i, TileFlag.Road, true);
     }
-    const door = grid.worldToIndex(Math.cos(angle) * (dist - 1.5), Math.sin(angle) * (dist - 1.5));
-    if (door >= 0) protectedTiles.add(door);
+    const doorTile = grid.worldToIndex(door.x, door.z);
+    if (doorTile >= 0) protectedTiles.add(doorTile);
   }
 
   const spawn = { x: 0, z: 2 };
@@ -74,7 +51,21 @@ export function createFlatWorld(seed: number, radius = 11): WorldData {
     ...rocks.map((r) => ({ x: r.x, z: r.z, r: r.r })),
   ];
 
-  return { seed, grid, spawn, tree: { x: 0, z: 0 }, houses, rocks, obstacles, protectedTiles };
+  return {
+    seed,
+    grid,
+    levels: new Uint8Array(grid.flags.length),
+    spawn,
+    tree: { x: 0, z: 0 },
+    houses,
+    rocks,
+    obstacles,
+    protectedTiles,
+    trees: [],
+    props: [],
+    sites: null,
+    fallback: false,
+  };
 }
 
 const ROCK_ATTEMPTS = 80;

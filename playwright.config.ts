@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
+/** Lets two checkouts test side by side without reusing each other's preview server. */
+const port = Number(process.env.PREVIEW_PORT || 4173);
+const baseURL = `http://localhost:${port}/christmas-project/`;
+
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 30_000,
@@ -9,7 +13,7 @@ export default defineConfig({
   ...(process.env.CI ? {} : { workers: 4 }),
   reporter: process.env.CI ? 'github' : 'list',
   use: {
-    baseURL: 'http://localhost:4173/christmas-project/',
+    baseURL,
     trace: 'retain-on-failure',
   },
   projects: [
@@ -19,7 +23,7 @@ export default defineConfig({
   ],
   webServer: {
     command: 'pnpm preview',
-    url: 'http://localhost:4173/christmas-project/',
+    url: baseURL,
     reuseExistingServer: !process.env.CI,
   },
 });
