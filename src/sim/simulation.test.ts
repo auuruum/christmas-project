@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DT } from '../core/loop';
 import type { RuleDef } from '../rules/rule';
 import { createFlatWorld } from '../world/flatWorld';
-import { Simulation, type InputFrame } from './simulation';
+import { TileFlag } from '../world/grid';
+import { PLAYER_RADIUS, Simulation, type InputFrame } from './simulation';
 
 function scripted(tick: number): InputFrame {
   return { moveX: Math.sin(tick * 0.05), moveZ: Math.cos(tick * 0.031) };
@@ -101,5 +102,19 @@ describe('Simulation', () => {
     expect(sim.stats.get('player.moveSpeed')).toBe(4);
     expect(sim.zones.all().length).toBe(0);
     expect(sim.tickHookCount()).toBe(0);
+  });
+
+  it('never leaves the elf inside a rock pinched against a cliff tile', () => {
+    const world = createFlatWorld(5);
+    world.obstacles = [{ x: 0, z: 0, r: 0.9 }];
+    const cliff = world.grid.worldToIndex(2, 0);
+    world.grid.setFlag(cliff, TileFlag.Walkable, false);
+    const sim = new Simulation({ seed: 5, world, activeRules: [] });
+    sim.teleport(1.25, 1.0);
+    for (let i = 0; i < 90; i++) {
+      sim.tick({ moveX: 0, moveZ: -1 });
+      const d = Math.hypot(sim.player.x, sim.player.z);
+      expect(d).toBeGreaterThanOrEqual(0.9 + PLAYER_RADIUS - 1e-6);
+    }
   });
 });

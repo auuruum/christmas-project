@@ -7,6 +7,8 @@ import * as THREE from 'three';
  */
 export function disposeTree(root: THREE.Object3D): void {
   root.traverse((o) => {
+    // Frees the instance matrix (and colour) buffers too.
+    if (o instanceof THREE.InstancedMesh) o.dispose();
     const r = o as Partial<THREE.Mesh>;
     if (!r.geometry) return;
     r.geometry.dispose();

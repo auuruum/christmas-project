@@ -5,6 +5,7 @@ import { generateWorld } from '../world/generate';
 import { GameSound, STEP_LENGTH } from './gameSound';
 
 const plays = vi.hoisted(() => new Map<string, ReturnType<typeof vi.fn>>());
+const stops = vi.hoisted(() => new Map<string, ReturnType<typeof vi.fn>>());
 
 vi.mock('howler', () => ({
   Howler: { volume: vi.fn() },
@@ -20,6 +21,7 @@ vi.mock('howler', () => ({
 
     constructor(options: { src: string[] }) {
       plays.set(options.src[0] ?? '', this.play);
+      stops.set(options.src[0] ?? '', this.stop);
     }
   },
 }));
@@ -41,6 +43,19 @@ describe('GameSound', () => {
     sim.shake.force();
     for (let i = 0; i < 120; i++) sim.tick({ moveX: 0, moveZ: 0 });
     expect(count('shake')).toBe(0);
+  });
+
+  it('stops cues already playing when the game is hidden', () => {
+    const sound = new GameSound('/');
+    const sim = new Simulation({ seed: 4, world: generateWorld({ seed: 4 }), activeRules: [] });
+    sound.attach(sim);
+    sound.setPlaying(true);
+    const lamps = count('lamp');
+    solveGoal(sim, 'lights');
+    expect(count('lamp')).toBeGreaterThan(lamps);
+    const stopped = stops.get('/audio/lamp.mp3')?.mock.calls.length ?? 0;
+    sound.setVisible(false);
+    expect(stops.get('/audio/lamp.mp3')?.mock.calls.length).toBe(stopped + 1);
   });
 
   it('stays silent at 0 % volume', () => {

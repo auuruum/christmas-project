@@ -80,15 +80,24 @@ def effects():
     noise(shard, 0, 1.1, 5, (6000, 11000), lambda t: 0.25 * exp(-t / 0.35))
     yield 'shard', shard
 
-    solved = buffer(2.2)
+    # The last pluck starts at 0.27 s and rings 2 s: the buffer must hold it, or it wraps around.
+    solved = buffer(2.3)
     for k, note in enumerate([67, 71, 74, 79]):
         pluck(solved, k * 0.09, midi(note), 0.26, decay=0.9, length=2.0)
     bell(solved, 0.36, midi(86), 0.12, decay=0.8, length=1.8)
     yield 'solved', solved
 
-    step = buffer(0.16)
-    noise(step, 0, 0.16, 12, (300, 3200), lambda t: 0.9 * min(1, t / 0.008) * exp(-t / 0.04))
-    noise(step, 0.02, 0.1, 13, (1200, 6000), lambda t: 0.35 * exp(-t / 0.025))
+    # A boot in fresh snow: a soft muffled press, then many tiny squeaky grains packing together.
+    step = buffer(0.24)
+    noise(step, 0, 0.12, 12, (60, 420), lambda t: 0.5 * min(1, t / 0.012) * exp(-t / 0.045))
+    grains = Random(13)
+    for k in range(46):
+        when = 0.008 + 0.15 * grains.random() ** 1.6
+        gain = grains.uniform(0.12, 0.38) * (1 - when / 0.2)
+        length = grains.uniform(0.003, 0.009)
+        band = (grains.uniform(1400, 2600), grains.uniform(4500, 8000))
+        noise(step, when, length, 100 + k, band,
+              lambda t, g=gain, n=length: g * min(1, t / 0.0006) * exp(-t / (n * 0.35)))
     yield 'step', step
 
     shake = buffer(2.6)

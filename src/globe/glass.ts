@@ -63,7 +63,7 @@ const FRAG = /* glsl */ `
     spec += pow(max(dot(r, normalize(vec3(0.62, 0.25, 0.75))), 0.0), 400.0) * 1.2;
     spec *= uSpec;
     // Thin bright line where the glass is seen edge-on: its thickness.
-    float edge = smoothstep(0.16, 0.02, cosT);
+    float edge = 1.0 - smoothstep(0.02, 0.16, cosT);
     vec3 col = uTint * 0.15 + refl * (0.35 + fres * 1.6) + spec + edge * vec3(0.85, 0.92, 1.0) * 0.55;
     col += uGlow * vec3(1.0, 0.85, 0.5) * fres * 1.4;
     float a = 0.035 + fres * 0.6 + spec * 0.4 + edge * 0.35 + max(max(refl.r, refl.g), refl.b) * 0.12 * (0.4 + fres);

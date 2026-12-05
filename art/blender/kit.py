@@ -81,8 +81,9 @@ def pedestal():
     frame = lp.box("Pedestal_PlateFrame", "brass", (0.66, 0.03, 0.2), loc=(0, -0.915, 0.255),
                    rot=(math.radians(-6), 0, 0))
     lp.parent(frame, body)
+    # quad_uv is already upright: tilt it with the frame's front (-6°), just in front of it.
     plate = quad_uv("Pedestal_Plate", "brass", 0.6, 0.15, (0, -0.935, 0.355),
-                    (math.radians(84), 0, 0))
+                    (math.radians(-6), 0, 0))
     lp.parent(plate, body)
     return asset(body)
 
@@ -354,8 +355,8 @@ def sign_stone():
     base = lp.ico("Sign_base", "stone", 0.5, 1, loc=(0, 0, 0.0), scale=(1.4, 0.8, 0.35),
                   rng=rng, jit=0.05)
     body = lp.join("Sign_Stone", [slab, snow, base])
-    face = quad_uv("Sign_Face", "stoneLight", 0.92, 0.72, (0, -0.125, 0.55),
-                   (math.pi / 2, 0, 0))
+    # Upright, just in front of the slab: the bell order painted on it stays in view.
+    face = quad_uv("Sign_Face", "stoneLight", 0.92, 0.72, (0, -0.125, 0.55))
     lp.parent(face, body)
     return asset(body)
 
@@ -376,7 +377,8 @@ def reindeer():
             parts.append(lp.box(f"RD_hoof{x}{y}", "coal", (0.13, 0.13, 0.08), loc=(x, y, 0)))
     body = lp.join("Reindeer", parts)
     head_parts = [
-        lp.cone("RD_neck", "reindeer", 0.17, 0.13, 0.5, sides=6, rot=(math.radians(-25), 0, 0)),
+        # Leans forward (-y), so its top meets the head instead of sticking up behind it.
+        lp.cone("RD_neck", "reindeer", 0.17, 0.13, 0.5, sides=6, rot=(math.radians(25), 0, 0)),
         lp.ico("RD_head", "reindeer", 0.2, 1, loc=(0, -0.3, 0.5), scale=(0.75, 1.2, 0.8)),
         lp.ico("RD_muzzle", "reindeerLight", 0.12, 1, loc=(0, -0.5, 0.44),
                scale=(0.8, 1.0, 0.7)),

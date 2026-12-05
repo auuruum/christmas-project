@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /** Lets two checkouts test side by side without reusing each other's preview server. */
-const port = Number(process.env.PREVIEW_PORT ?? 4173);
+const port = Number(process.env.PREVIEW_PORT || 4173);
 const baseURL = `http://localhost:${port}/christmas-project/`;
 
 export default defineConfig({

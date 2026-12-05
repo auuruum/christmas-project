@@ -70,6 +70,9 @@ export interface FixedLayout {
 
 class GenError extends Error {}
 
+/** Collision radius of the solid props (their model's footprint). */
+const PROP_RADIUS = { hay: 0.4, logs: 0.4, sled: 0.35 } as const;
+
 /**
  * Seed -> globe (PLAN §3.7): procedural terraces, biomes and forest around hand-authored village,
  * bell grove and reindeer pen templates. Never throws: failed seeds retry with seed + 1 up to
@@ -89,7 +92,8 @@ export function generateWorld(
         return finish(draft, opts.seed, false);
       }
     } catch (err) {
-      if (!(err instanceof GenError)) throw err;
+      // A failed seed or a rule hook that threw (its half-edited draft is dropped): next seed.
+      if (!(err instanceof GenError)) console.error('World generation failed', err);
     }
   }
   return fixedWorld(opts.seed, radius);
@@ -97,7 +101,14 @@ export function generateWorld(
 
 /** The hand-made layout: same templates, fixed angles, a plain ring of wooded hills. */
 export function fixedWorld(seed: number, radius = DEFAULT_RADIUS): WorldData {
-  const draft = buildDraft(0x5afe, radius, 3, FALLBACK_LAYOUT);
+  let draft: WorldDraft;
+  try {
+    draft = buildDraft(0x5afe, radius, 3, FALLBACK_LAYOUT);
+  } catch (err) {
+    // Too small a globe for the templates: the hand-made layout at the size it was made for.
+    if (radius === DEFAULT_RADIUS || !(err instanceof GenError)) throw err;
+    draft = buildDraft(0x5afe, DEFAULT_RADIUS, 3, FALLBACK_LAYOUT);
+  }
   if (!validate(draft)) clearDecor(draft);
   return finish(draft, seed, true);
 }
@@ -652,6 +663,8 @@ function placeRocks(d: WorldDraft, rng: Rng): Rock[] {
 function placeProps(d: WorldDraft, rng: Rng, pen: Facing): void {
   const hay = place(pen, REINDEER_PEN.hay);
   d.props.push({ kind: 'hay', x: hay.x, z: hay.z, rotY: pen.rotY + 0.4, scale: 1 });
+  // Solid props: the elf walks around them, never through them.
+  d.obstacles.push({ x: hay.x, z: hay.z, r: PROP_RADIUS.hay });
   // A snowman and a sled on the plaza edge, logs by a house: the village is lived in.
   const a = rng.range(0, Math.PI * 2);
   const snowman = { x: Math.cos(a) * 2.2, z: Math.sin(a) * 2.2 };
@@ -669,6 +682,10 @@ function placeProps(d: WorldDraft, rng: Rng, pen: Facing): void {
     const p = place(h, { x: side * 1.55, z: 0.2 });
     const kind = rng.pick(['logs', 'sled'] as const);
     d.props.push({ kind, ...p, rotY: h.rotY + rng.range(-0.3, 0.3), scale: 1 });
+    // Decor: if it ever blocks a way, validation clears it (with its model) instead of the seed.
+    const o = { ...p, r: PROP_RADIUS[kind] };
+    d.obstacles.push(o);
+    d.decor.add(o);
   }
   // Stumps and boulders at the forest edge, never on the way.
   const keep: Point[] = [...d.houses.map((h) => h.door), ...d.sites.presentSpots, ...d.sites.bells];
@@ -736,5 +753,6 @@ export function worldHash(w: WorldData): number {
   for (const t of w.trees) parts.push(t.x, t.z, t.variant, t.scale);
   for (const p of w.props) parts.push(p.x, p.z, p.rotY);
   if (w.sites) for (const p of w.sites.presentSpots) parts.push(p.x, p.z);
+  for (const h of w.houses) parts.push(h.x, h.z, h.rotY, h.variant);
   return hash32(...parts);
 }

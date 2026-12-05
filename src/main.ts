@@ -101,9 +101,13 @@ function boot(app: HTMLElement): void {
   applyQuality(quality);
   window.addEventListener('resize', resize);
   // First run: measure the menu for a moment and step down if the machine struggles (K11).
+  /** A profile the player picked is final: a later probe result must not replace it. */
+  let probeActive = !savedQuality;
   const probe = savedQuality
     ? null
     : new FpsProbe(2, (fps) => {
+        if (!probeActive) return;
+        probeActive = false;
         const next = qualityAfterProbe(quality, fps);
         if (next !== quality) applyQuality(next);
         writeQuality(next);
@@ -231,8 +235,10 @@ function boot(app: HTMLElement): void {
   new FullscreenButton(app);
   const canvas = renderer.domElement;
 
-  const startGlobe = (index: number): void => {
+  /** Only the catalogue („Išbandyti“) passes a trial; every other way in is a normal run. */
+  const startGlobe = (index: number, trialId: string | null = pinnedTrial): void => {
     if (states.current !== 'Menu' || menu.panelOpen) return;
+    trial = trialId;
     // Every visit after the first starts a new run: a new forest, goals from the start.
     if (runUsed || runTrial !== trial) sim = newRun(sim);
     runUsed = true;
@@ -280,16 +286,15 @@ function boot(app: HTMLElement): void {
     DISRUPTIONS.filter((d) => d.kind === 'disruption'),
     {
       onPlay: () => {
-        trial = pinnedTrial;
         startGlobe(0);
       },
       onTryCurse: (id) => {
-        trial = id;
-        startGlobe(0);
+        startGlobe(0, id);
       },
       volume,
       quality,
       onQuality: (level) => {
+        probeActive = false;
         applyQuality(level);
         writeQuality(level);
       },

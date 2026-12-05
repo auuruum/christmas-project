@@ -40,6 +40,8 @@ export class PostFx {
     this.bloom = null;
     if (!profile.postFx) {
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      // EffectComposer turned autoClear off and does not restore it: direct rendering needs it.
+      this.renderer.autoClear = true;
       return;
     }
     this.renderer.toneMapping = THREE.NoToneMapping;

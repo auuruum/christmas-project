@@ -17,6 +17,11 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 const MODELS = ['kit', 'elf'] as const;
 
 const wanted = process.argv.slice(2);
+const unknown = wanted.filter((w) => !(MODELS as readonly string[]).includes(w));
+if (unknown.length > 0) {
+  console.error(`Unknown model(s): ${unknown.join(', ')}. Known: ${MODELS.join(', ')}`);
+  process.exit(1);
+}
 const names = wanted.length > 0 ? MODELS.filter((m) => wanted.includes(m)) : MODELS;
 const tmp = mkdtempSync(join(tmpdir(), 'models-'));
 
@@ -38,7 +43,8 @@ try {
     const doc = await io.read(raw);
     await doc.transform(
       dedup(),
-      prune(),
+      // Sign_Face and Pedestal_Plate get their textures in the browser: keep their UVs.
+      prune({ keepAttributes: true }),
       weld(),
       quantize(),
       meshopt({ encoder: MeshoptEncoder, level: 'high' }),

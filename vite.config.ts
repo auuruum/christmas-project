@@ -2,6 +2,11 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   base: '/christmas-project/',
+  // Lets two checkouts test side by side; playwright.config.ts reads the same variable.
+  preview: {
+    port: Number(process.env.PREVIEW_PORT || 4173),
+    strictPort: true,
+  },
   build: {
     target: 'es2022',
     sourcemap: true,

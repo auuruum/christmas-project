@@ -266,6 +266,28 @@ export class GameGlobe {
     }
   }
 
+  /** Quality change on a globe already built: more or fewer flakes, the rest keep falling. */
+  setSnowCount(count: number): void {
+    const n = Math.max(0, Math.floor(count));
+    if (n === this.flakes.length) return;
+    if (n < this.flakes.length) this.flakes.length = n;
+    while (this.flakes.length < n) {
+      const f: Flake = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fall: 0, phase: 0 };
+      this.respawn(f, true);
+      this.flakes.push(f);
+    }
+    const old = this.snow.geometry;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    this.snow.geometry = geo;
+    old.dispose();
+    this.writeFlakes();
+  }
+
+  get snowCount(): number {
+    return this.flakes.length;
+  }
+
   private writeFlakes(): void {
     const attr = this.snow.geometry.getAttribute('position') as THREE.BufferAttribute;
     const arr = attr.array as Float32Array;

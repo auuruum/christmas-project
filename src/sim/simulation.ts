@@ -23,6 +23,7 @@ export const PLAYER_RADIUS = 0.35;
 /** Knockback velocity kept per tick; a push of v m/s carries the elf about v × 0.11 m. */
 export const KNOCKBACK_DAMPING = 0.85;
 const KNOCKBACK_STOP = 0.05;
+const COLLISION_PASSES = 4;
 
 export { IDLE, type InputFrame };
 
@@ -237,6 +238,27 @@ export class Simulation {
     }
   }
 
+  private resolveObstacles(): void {
+    const p = this.player;
+    for (const o of this.world.obstacles) {
+      const dx = p.x - o.x;
+      const dz = p.z - o.z;
+      const min = o.r + PLAYER_RADIUS;
+      const d = Math.hypot(dx, dz);
+      if (d < min && d > 1e-6) {
+        p.x = o.x + (dx / d) * min;
+        p.z = o.z + (dz / d) * min;
+      }
+    }
+  }
+
+  private insideObstacle(): boolean {
+    const p = this.player;
+    return this.world.obstacles.some(
+      (o) => Math.hypot(p.x - o.x, p.z - o.z) < o.r + PLAYER_RADIUS - 1e-6,
+    );
+  }
+
   /** Plateau (non-walkable) tiles are solid squares: the elf slides along the cliff foot. */
   private resolveTiles(): void {
     const p = this.player;
@@ -272,17 +294,20 @@ export class Simulation {
 
   private resolveCollisions(): void {
     const p = this.player;
-    for (const o of this.world.obstacles) {
-      const dx = p.x - o.x;
-      const dz = p.z - o.z;
-      const min = o.r + PLAYER_RADIUS;
-      const d = Math.hypot(dx, dz);
-      if (d < min && d > 1e-6) {
-        p.x = o.x + (dx / d) * min;
-        p.z = o.z + (dz / d) * min;
-      }
+    // A tile push can move the elf back into a rock (a pinch): repeat until both agree, and if
+    // they never do, stay where the tick started rather than inside a rock.
+    let settled = false;
+    for (let pass = 0; pass < COLLISION_PASSES && !settled; pass++) {
+      const x = p.x;
+      const z = p.z;
+      this.resolveObstacles();
+      this.resolveTiles();
+      settled = Math.abs(p.x - x) < 1e-9 && Math.abs(p.z - z) < 1e-9;
     }
-    this.resolveTiles();
+    if (!settled && this.insideObstacle()) {
+      p.x = p.prevX;
+      p.z = p.prevZ;
+    }
     const limit = this.world.grid.radius - 0.5;
     const r = Math.hypot(p.x, p.z);
     if (r > limit) {

@@ -110,6 +110,8 @@ export class GameSound {
   setVisible(on: boolean): void {
     this.visible = on;
     this.syncTheme();
+    // Howler keeps playing cues already started; a hidden tab must go quiet at once.
+    if (!on) for (const s of Object.values(this.cues)) s.stop();
   }
 
   /** Called every frame with the distance the elf moved; plays a footstep every stride. */

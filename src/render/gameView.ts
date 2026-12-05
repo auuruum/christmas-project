@@ -87,6 +87,7 @@ export class GameView implements ViewHost {
 
   setQuality(profile: QualityProfile): void {
     this.profile = profile;
+    this.globe?.setSnowCount(profile.snow);
     this.moon.castShadow = profile.shadows;
     this.moon.shadow.mapSize.set(profile.shadowMapSize, profile.shadowMapSize);
     this.moon.shadow.map?.dispose();

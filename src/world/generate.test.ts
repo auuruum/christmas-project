@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TileFlag } from './grid';
 import {
   fixedWorld,
@@ -114,5 +114,45 @@ describe('generateWorld', () => {
     generateWorld({ seed: 8 }, [hook('a'), hook('b')]);
     expect(seen).toEqual(first);
     expect(first[0]?.startsWith('a:')).toBe(true);
+  });
+
+  it('a rule hook that throws never reaches the caller: the safe world is used', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const broken: WorldGenHook = {
+      ruleId: 'test-broken',
+      stage: 'rules',
+      apply: (d) => {
+        d.obstacles.length = 0;
+        throw new Error('half-way');
+      },
+    };
+    const w = generateWorld({ seed: 3 }, [broken]);
+    err.mockRestore();
+    expect(w.fallback).toBe(true);
+    expect(worldHash(w)).toBe(worldHash(fixedWorld(3)));
+  });
+
+  it('a globe too small for the templates falls back to a valid size instead of throwing', () => {
+    const w = generateWorld({ seed: 1, radius: 5 });
+    expect(w.fallback).toBe(true);
+    expect(validate({ ...w, sites: sitesOf(w) })).toBe(true);
+  });
+
+  it('the world hash changes with a house model', () => {
+    const w = generateWorld({ seed: 4 });
+    const h = w.houses[0];
+    if (!h) throw new Error('no houses');
+    const before = worldHash(w);
+    h.variant = (h.variant + 1) % 3;
+    expect(worldHash(w)).not.toBe(before);
+  });
+
+  it('the hay bale in the reindeer pen is solid', () => {
+    for (const seed of [0, 7, 42]) {
+      const w = generateWorld({ seed });
+      const hay = w.props.find((p) => p.kind === 'hay');
+      if (!hay) throw new Error('no hay');
+      expect(w.obstacles.some((o) => Math.hypot(o.x - hay.x, o.z - hay.z) < 1e-9)).toBe(true);
+    }
   });
 });

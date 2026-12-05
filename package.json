@@ -12,7 +12,7 @@
     "dev:tunnel": "node scripts/dev-tunnel.ts",
     "models": "node scripts/optimize-models.ts",
     "build": "vite build",
-    "preview": "vite preview --port ${PREVIEW_PORT:-4173} --strictPort",
+    "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",

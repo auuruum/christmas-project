@@ -192,6 +192,10 @@ export class Menu {
   /** The FPS probe may pick a lower profile after the menu is built. */
   setQuality(level: QualityLevel): void {
     this.quality = level;
+    // An open quality panel shows the profile now in use.
+    for (const input of document.querySelectorAll<HTMLInputElement>('.quality-panel input')) {
+      input.checked = input.value === level;
+    }
   }
 
   private openQuality(): void {
