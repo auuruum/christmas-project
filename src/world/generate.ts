@@ -567,7 +567,6 @@ function placeRocks(d: WorldDraft, rng: Rng): Rock[] {
   const { grid } = d;
   const want = rng.int(3, 4);
   // Near a cliff, but with open floor all around: an icicle under any side can be walked to.
-  /** Tiles a rock at (x, z) needs as open floor, or null when the disc leaves the globe. */
   /**
    * Visits the tiles a rock at (x, z) needs as open floor; false when the disc leaves the globe or
    * `visit` stops the scan. Runs for every candidate tile, so it allocates nothing.
