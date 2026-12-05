@@ -28,5 +28,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
     environment: 'node',
+    // Seed sweeps (hundreds of generated worlds) take ~5 s on a GitHub runner; the 5 s default
+    // made them flaky between identical runs.
+    testTimeout: 30_000,
   },
 });
