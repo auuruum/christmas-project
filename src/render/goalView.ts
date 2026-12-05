@@ -359,6 +359,8 @@ function paintStone(face: THREE.Mesh, order: readonly number[]): void {
   // glTF UVs start at the top left (v down), like the canvas: no flip, or the text is upside down.
   tex.flipY = false;
   const mat = face.material as THREE.MeshStandardMaterial;
+  // Repainted on every bells swap: free the previous carving (the kit's own maps are not canvases).
+  if (mat.map instanceof THREE.CanvasTexture) mat.map.dispose();
   mat.map = tex;
   mat.color.set(0xffffff);
   mat.needsUpdate = true;
