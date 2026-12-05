@@ -169,6 +169,8 @@ export class Kit {
     }
     const body = new THREE.Mesh(mergeOrEmpty(parts), this.vertexColorMaterial);
     body.name = `${root.name}_baked`;
+    body.castShadow = baked.some((o) => o.castShadow);
+    body.receiveShadow = baked.some((o) => o.receiveShadow);
     root.add(body);
   }
 
