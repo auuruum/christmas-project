@@ -121,3 +121,52 @@ export class FpsProbe {
     }
   }
 }
+
+/** Frame time the globe should stay under (45 fps) and the one that allows a step back up. */
+const SLOW_FRAME = 1 / 45;
+const FAST_FRAME = 1 / 55;
+/** Seconds of slow (fast) frames before a step down (up): rare steps, a resize costs a frame. */
+const SLOW_SECONDS = 2;
+const FAST_SECONDS = 5;
+const STEP = 0.85;
+const MIN_SCALE = 0.6;
+
+/**
+ * Dynamic resolution while playing: the quality probe only measures the lighter menu, so a globe
+ * that runs slow lowers its pixel ratio a step at a time instead of stuttering.
+ */
+export class ResolutionGovernor {
+  /** Steps below full resolution; the scale is STEP ** level, never under MIN_SCALE. */
+  private level = 0;
+  private avg = 1 / 60;
+  private slowFor = 0;
+  private fastFor = 0;
+
+  get scale(): number {
+    return Math.max(MIN_SCALE, STEP ** this.level);
+  }
+
+  reset(): void {
+    this.level = 0;
+    this.avg = 1 / 60;
+    this.slowFor = 0;
+    this.fastFor = 0;
+  }
+
+  /** Feeds one frame time; returns the new scale when it changed, else null. */
+  frame(dt: number): number | null {
+    // Hitches (tab switch, a resize, a GC pause) say nothing about the steady frame rate.
+    if (dt <= 0 || dt > 0.25) return null;
+    this.avg += (dt - this.avg) * 0.1;
+    this.slowFor = this.avg > SLOW_FRAME ? this.slowFor + dt : 0;
+    this.fastFor = this.avg < FAST_FRAME ? this.fastFor + dt : 0;
+    let level = this.level;
+    if (this.slowFor >= SLOW_SECONDS && this.scale > MIN_SCALE) level++;
+    else if (this.fastFor >= FAST_SECONDS && level > 0) level--;
+    if (level === this.level) return null;
+    this.level = level;
+    this.slowFor = 0;
+    this.fastFor = 0;
+    return this.scale;
+  }
+}
