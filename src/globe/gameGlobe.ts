@@ -56,21 +56,22 @@ interface Flake {
   phase: number;
 }
 
+/** Zoom-out (0 = on the elf, 1 = whole globe) over which the dome's far shell fades in. */
+const GLASS_INNER_FROM = 0.2;
+const GLASS_INNER_TO = 0.3;
+
 /**
  * The in-game snow globe around the level (PLAN §3.13): glass dome, the wooden pedestal with the
  * brass name plate, the snow inside, the dark room behind the glass, and the Grinch's hands that
  * grab it during a shake. Presentation only; the tilt comes from the simulation's GlobeShaker.
  */
-/** Zoom-out (0 = on the elf, 1 = whole globe) from which the dome's far shell is drawn. */
-const GLASS_INNER_ZOOM = 0.25;
-
 export class GameGlobe {
   /** Tilts with the shaker; the level goes in `content`. */
   readonly tilt = new THREE.Group();
   readonly content = new THREE.Group();
   readonly shape: GlobeShape;
   private readonly glass: GlassUniforms;
-  private readonly glassInner: THREE.Mesh;
+  private readonly glassInner: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private readonly snow: THREE.Points;
   private readonly flakes: Flake[] = [];
   private readonly rng: Rng;
@@ -187,7 +188,9 @@ export class GameGlobe {
     this.glass.uSpec.value = 0.12 + 0.88 * k;
     // Close up the far shell is faint and mostly behind the ground, yet it would be blended over
     // the whole screen a second time: it only shows once the camera pulls back.
-    this.glassInner.visible = k > GLASS_INNER_ZOOM;
+    const fade = THREE.MathUtils.smoothstep(k, GLASS_INNER_FROM, GLASS_INNER_TO);
+    this.glassInner.visible = fade > 0;
+    (this.glassInner.material.uniforms as unknown as GlassUniforms).uFade.value = fade;
   }
 
   setReducedMotion(on: boolean): void {
