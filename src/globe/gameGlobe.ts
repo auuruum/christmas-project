@@ -216,7 +216,6 @@ export class GameGlobe {
     else this.swirl = Math.max(0, this.swirl - dt * 0.5);
     this.updateHands(dt, grinch, azimuth);
     this.stepSnow(dt, shake);
-    this.writeFlakes();
   }
 
   private updateHands(dt: number, grinch: number, azimuth: number): void {
@@ -265,7 +264,10 @@ export class GameGlobe {
     const { domeRadius, domeY } = this.shape;
     const swirl = this.swirl;
     const lift = shake * 26;
-    for (const f of this.flakes) {
+    const attr = this.snow.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const out = attr.array as Float32Array;
+    for (let i = 0; i < this.flakes.length; i++) {
+      const f = this.flakes[i] as Flake;
       if (swirl > 0.01) {
         // A vortex around the globe's axis that lifts the snow off the ground.
         const r = Math.hypot(f.x, f.z) + 0.5;
@@ -299,7 +301,12 @@ export class GameGlobe {
           f.vy = Math.abs(f.vy) * 0.5;
         } else this.respawn(f, false);
       }
+      // Written here rather than in a second pass over all flakes.
+      out[i * 3] = f.x;
+      out[i * 3 + 1] = f.y;
+      out[i * 3 + 2] = f.z;
     }
+    attr.needsUpdate = true;
   }
 
   /** Quality change on a globe already built: more or fewer flakes, the rest keep falling. */
