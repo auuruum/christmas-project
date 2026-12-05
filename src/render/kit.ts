@@ -142,6 +142,36 @@ export class Kit {
     return wrap;
   }
 
+  /**
+   * Merges every plain opaque mesh under `root` (placed kit clones and primitives alike) into one
+   * vertex-coloured mesh: a static scene in one draw call. Glowing, metallic, transparent,
+   * textured or multi-material meshes stay as they are.
+   */
+  bake(root: THREE.Object3D): void {
+    root.updateWorldMatrix(true, true);
+    const rootInverse = root.matrixWorld.clone().invert();
+    const parts: THREE.BufferGeometry[] = [];
+    const baked: THREE.Mesh[] = [];
+    root.traverse((o) => {
+      if (!isMesh(o) || o instanceof THREE.InstancedMesh || Array.isArray(o.material)) return;
+      const mat = o.material;
+      if (!(mat instanceof THREE.MeshStandardMaterial)) return;
+      if (mat.transparent || mat.map || mat.name.endsWith(GLOW)) return;
+      // Metal (pedestal trim) would turn matte in the shared material.
+      if (mat.emissive.getHex() !== 0 || mat.metalness > 0) return;
+      parts.push(toColoredGeometry(o, rootInverse, mat.color));
+      baked.push(o);
+    });
+    if (baked.length < 2) return;
+    for (const o of baked) {
+      o.removeFromParent();
+      (o.material as THREE.Material).dispose();
+    }
+    const body = new THREE.Mesh(mergeOrEmpty(parts), this.vertexColorMaterial);
+    body.name = `${root.name}_baked`;
+    root.add(body);
+  }
+
   instanced(name: string): InstancedAsset {
     const cached = this.merged.get(name);
     if (cached) return cached;
