@@ -128,8 +128,21 @@ const FAST_FRAME = 1 / 55;
 /** Seconds of slow (fast) frames before a step down (up): rare steps, a resize costs a frame. */
 const SLOW_SECONDS = 2;
 const FAST_SECONDS = 5;
+/** Each step up that had to be undone doubles the wait before the next one, up to this. */
+const MAX_FAST_SECONDS = 60;
 const STEP = 0.85;
 const MIN_SCALE = 0.6;
+/**
+ * The loop clamps frames to this, so a stall (tab switch, a resize, a GC pause) arrives as exactly
+ * this long and says nothing about the steady rate. Shorter stalls wash out: `slowFor` restarts
+ * as soon as the average recovers.
+ */
+const HITCH = 0.25;
+/**
+ * Share of the pixel saving a step down must show in the frame time, else the rate is capped
+ * (vsync, power saving) and a lower resolution only blurs.
+ */
+const MIN_GAIN = 0.5;
 
 /**
  * Dynamic resolution while playing: the quality probe only measures the lighter menu, so a globe
@@ -141,6 +154,13 @@ export class ResolutionGovernor {
   private avg = 1 / 60;
   private slowFor = 0;
   private fastFor = 0;
+  private upAfter = FAST_SECONDS;
+  private lastStepUp = false;
+  /** Average frame time and scale when the last step down was taken, to check that it helped. */
+  private avgAtStep = 0;
+  private scaleAtStep = 1;
+  /** Lower resolution did not help: the frame rate is capped, so stop stepping down. */
+  private capped = false;
 
   get scale(): number {
     return Math.max(MIN_SCALE, STEP ** this.level);
@@ -151,19 +171,40 @@ export class ResolutionGovernor {
     this.avg = 1 / 60;
     this.slowFor = 0;
     this.fastFor = 0;
+    this.upAfter = FAST_SECONDS;
+    this.lastStepUp = false;
+    this.avgAtStep = 0;
+    this.capped = false;
   }
 
   /** Feeds one frame time; returns the new scale when it changed, else null. */
   frame(dt: number): number | null {
-    // Hitches (tab switch, a resize, a GC pause) say nothing about the steady frame rate.
-    if (dt <= 0 || dt > 0.25) return null;
+    if (dt <= 0 || dt >= HITCH) return null;
     this.avg += (dt - this.avg) * 0.1;
     this.slowFor = this.avg > SLOW_FRAME ? this.slowFor + dt : 0;
     this.fastFor = this.avg < FAST_FRAME ? this.fastFor + dt : 0;
     let level = this.level;
-    if (this.slowFor >= SLOW_SECONDS && this.scale > MIN_SCALE) level++;
-    else if (this.fastFor >= FAST_SECONDS && level > 0) level--;
+    if (this.slowFor >= SLOW_SECONDS && !this.capped) {
+      const pixels = (this.scale / this.scaleAtStep) ** 2;
+      if (
+        level > 0 &&
+        this.avgAtStep > 0 &&
+        this.avg > this.avgAtStep * (1 - (1 - pixels) * MIN_GAIN)
+      ) {
+        this.capped = true;
+        level--;
+      } else if (this.scale > MIN_SCALE) {
+        if (this.lastStepUp) this.upAfter = Math.min(this.upAfter * 2, MAX_FAST_SECONDS);
+        this.avgAtStep = this.avg;
+        this.scaleAtStep = this.scale;
+        level++;
+      }
+    } else if (this.fastFor >= this.upAfter && level > 0) {
+      level--;
+    }
     if (level === this.level) return null;
+    this.lastStepUp = level < this.level;
+    if (this.lastStepUp) this.avgAtStep = 0;
     this.level = level;
     this.slowFor = 0;
     this.fastFor = 0;

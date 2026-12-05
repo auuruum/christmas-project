@@ -72,6 +72,17 @@ describe('ResolutionGovernor', () => {
     }
     return changes;
   };
+  /** GPU bound: the frame time follows the pixel count, `full` at full resolution. */
+  const runGpu = (g: ResolutionGovernor, full: number, seconds: number): number[] => {
+    const changes: number[] = [];
+    for (let t = 0; t < seconds;) {
+      const dt = full * g.scale * g.scale;
+      t += dt;
+      const s = g.frame(dt);
+      if (s !== null) changes.push(s);
+    }
+    return changes;
+  };
 
   it('keeps full resolution at 60 fps', () => {
     const g = new ResolutionGovernor();
@@ -81,7 +92,7 @@ describe('ResolutionGovernor', () => {
 
   it('steps down after 2 s under 45 fps, never below 0.6', () => {
     const g = new ResolutionGovernor();
-    const changes = run(g, 1 / 30, 60);
+    const changes = runGpu(g, 1 / 10, 60);
     expect(changes[0]).toBeCloseTo(0.85, 6);
     expect(Math.min(...changes)).toBeGreaterThanOrEqual(0.6);
     expect(g.scale).toBeCloseTo(0.6, 6);
@@ -89,7 +100,7 @@ describe('ResolutionGovernor', () => {
 
   it('steps back up to exactly 1 after 5 s of fast frames, one step at a time', () => {
     const g = new ResolutionGovernor();
-    run(g, 1 / 30, 10);
+    runGpu(g, 1 / 20, 10);
     expect(g.scale).toBeLessThan(1);
     run(g, 1 / 60, 4);
     const before = g.scale;
@@ -98,9 +109,38 @@ describe('ResolutionGovernor', () => {
     expect(g.scale).toBe(1);
   });
 
-  it('ignores hitches longer than 0.25 s', () => {
+  it('ignores stalls, which the loop delivers clamped to 0.25 s', () => {
     const g = new ResolutionGovernor();
-    for (let i = 0; i < 50; i++) expect(g.frame(0.5)).toBeNull();
+    for (let i = 0; i < 50; i++) {
+      expect(g.frame(0.25)).toBeNull();
+      run(g, 1 / 60, 0.2);
+    }
     expect(g.scale).toBe(1);
+  });
+
+  it('keeps full resolution when a lower one does not help (30 Hz cap)', () => {
+    const g = new ResolutionGovernor();
+    const changes = run(g, 1 / 30, 60);
+    expect(changes).toHaveLength(2);
+    expect(changes[0]).toBeCloseTo(0.85, 6);
+    expect(changes[1]).toBe(1);
+    expect(g.scale).toBe(1);
+  });
+
+  it('waits longer before retrying a step up that had to be undone', () => {
+    const g = new ResolutionGovernor();
+    // 40 fps at full resolution, ~55 one step down.
+    const changes = runGpu(g, 1 / 40, 120);
+    // Retries after 5, 10, 20, 40 s rather than every 7 s (~17 changes).
+    expect(changes.length).toBeLessThanOrEqual(9);
+    expect(changes.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('reset forgets the cap and the backoff', () => {
+    const g = new ResolutionGovernor();
+    run(g, 1 / 30, 10);
+    expect(g.scale).toBe(1);
+    g.reset();
+    expect(run(g, 1 / 30, 2.5)).toHaveLength(1);
   });
 });
