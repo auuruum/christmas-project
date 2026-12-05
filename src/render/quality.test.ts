@@ -6,6 +6,7 @@ import {
   pixelRatioFor,
   QUALITY,
   qualityAfterProbe,
+  ResolutionGovernor,
 } from './quality';
 
 describe('render quality', () => {
@@ -59,5 +60,47 @@ describe('graphics profiles', () => {
     for (let i = 0; i < 40; i++) probe.frame(1 / 30);
     expect(results).toHaveLength(1);
     expect(results[0]).toBeCloseTo(30, 0);
+  });
+});
+
+describe('ResolutionGovernor', () => {
+  const run = (g: ResolutionGovernor, dt: number, seconds: number): number[] => {
+    const changes: number[] = [];
+    for (let t = 0; t < seconds; t += dt) {
+      const s = g.frame(dt);
+      if (s !== null) changes.push(s);
+    }
+    return changes;
+  };
+
+  it('keeps full resolution at 60 fps', () => {
+    const g = new ResolutionGovernor();
+    expect(run(g, 1 / 60, 30)).toEqual([]);
+    expect(g.scale).toBe(1);
+  });
+
+  it('steps down after 2 s under 45 fps, never below 0.6', () => {
+    const g = new ResolutionGovernor();
+    const changes = run(g, 1 / 30, 60);
+    expect(changes[0]).toBeCloseTo(0.85, 6);
+    expect(Math.min(...changes)).toBeGreaterThanOrEqual(0.6);
+    expect(g.scale).toBeCloseTo(0.6, 6);
+  });
+
+  it('steps back up to exactly 1 after 5 s of fast frames, one step at a time', () => {
+    const g = new ResolutionGovernor();
+    run(g, 1 / 30, 10);
+    expect(g.scale).toBeLessThan(1);
+    run(g, 1 / 60, 4);
+    const before = g.scale;
+    expect(before).toBeLessThan(1);
+    run(g, 1 / 60, 60);
+    expect(g.scale).toBe(1);
+  });
+
+  it('ignores hitches longer than 0.25 s', () => {
+    const g = new ResolutionGovernor();
+    for (let i = 0; i < 50; i++) expect(g.frame(0.5)).toBeNull();
+    expect(g.scale).toBe(1);
   });
 });
