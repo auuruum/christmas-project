@@ -1,0 +1,83 @@
+import { expect, type Page } from '@playwright/test';
+
+import type { Locator } from '@playwright/test';
+
+type Press = (page: Page) => Promise<void>;
+/** Presses a button (default: „Žaisti“) the way the device does: click or tap. */
+type Tap = (page: Page, target?: Locator) => Promise<void>;
+
+/** Stands the elf on an interactable (by its full id, e.g. 'lights/lamp:0'). */
+export async function standAt(page: Page, id: string): Promise<void> {
+  await page.evaluate((target) => {
+    const api = window.__game;
+    const it = api?.sim.interactions.get(target);
+    if (!api || !it) throw new Error(`no interactable ${target}`);
+    api.teleport(it.x, it.z);
+  }, id);
+}
+
+const state = (page: Page) => page.evaluate(() => window.__game?.state);
+
+/**
+ * The whole loop on one device: room → fly-in → the first lamp lit with the real interact
+ * control → the rest solved through the debug API → fly-out → shards to the sky → memory →
+ * the room with the globe saved as done → a second run starts fresh.
+ */
+export async function playWholeGlobe(page: Page, press: Press, tapPlay: Tap): Promise<void> {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  // Short transitions; the animated ones have their own tests.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./?seed=12345&debug=1');
+  await page.evaluate(() => {
+    localStorage.removeItem('supurtytos-kaledos.save.v1');
+  });
+  await page.waitForFunction(() => window.__game?.roomReady === true);
+  await tapPlay(page);
+  await page.waitForFunction(() => window.__game?.state === 'Playing');
+  await expect(page.locator('.hud-shards')).toHaveText(/Šukės 0\/3/);
+  await expect(page.locator('.hud-goals li[data-goal="lights"]')).toBeVisible();
+
+  // The interact action lights a lamp.
+  await standAt(page, 'lights/lamp:0');
+  await press(page);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const st = window.__game?.sim.goals?.get('lights')?.runtime.state;
+        return st?.kind === 'light' ? st.lit.filter(Boolean).length : -1;
+      }),
+    )
+    .toBe(1);
+  await expect(page.locator('.hud-goals li[data-goal="lights"] .hud-goal-count')).toHaveText('1/4');
+
+  await page.evaluate(() => {
+    window.__game?.debug.solve('lights');
+  });
+  await expect(page.locator('.hud-shards')).toHaveText(/Šukės 1\/3/);
+  await expect(page.locator('.hud-goals li[data-goal="presents"]')).toBeVisible();
+
+  await page.evaluate(() => {
+    window.__game?.debug.solveAll();
+  });
+  await expect(page.locator('.hud-shards')).toHaveText(/Šukės 3\/3/);
+  // The fly-out can be over between two polls: any state on the way to the memory counts.
+  await expect.poll(() => state(page), { timeout: 30_000 }).toMatch(/TransitionOut|Sill|Memory/);
+  await expect.poll(() => state(page), { timeout: 30_000 }).toMatch(/Sill|Memory/);
+  const memory = page.getByRole('dialog', { name: /Prisiminimas I/ });
+  await expect(memory).toBeVisible({ timeout: 30_000 });
+  await tapPlay(page, memory.getByRole('button', { name: 'Tęsti' }));
+  await expect.poll(() => state(page)).toBe('Menu');
+  await expect(page.getByRole('button', { name: 'Žaisti' })).toBeVisible();
+  const save = await page.evaluate(() => localStorage.getItem('supurtytos-kaledos.save.v1'));
+  expect(JSON.parse(save ?? '{}')).toEqual({ version: 1, completed: ['forest'] });
+
+  // Again: a fresh run, goals from the start.
+  await tapPlay(page);
+  await page.waitForFunction(() => window.__game?.state === 'Playing');
+  await expect(page.locator('.hud-shards')).toHaveText(/Šukės 0\/3/);
+  expect(errors).toEqual([]);
+}

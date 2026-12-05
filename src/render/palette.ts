@@ -1,3 +1,7 @@
+/**
+ * The one palette of the game (PLAN §10). Blender scripts in art/blender/ read this file, so the
+ * models and the code always share the same colours.
+ */
 export const PALETTE = {
   snow: 0xf4f7fb,
   snowAlt: 0xe8eef6,
@@ -5,12 +9,39 @@ export const PALETTE = {
   road: 0xb7a58c,
   shadowBlue: 0x9db4d3,
   pine: 0x2f5d50,
+  pineDark: 0x224739,
+  pineLight: 0x4a7f62,
   berry: 0xc8323c,
+  berryDark: 0x8e2a30,
   warm: 0xffc874,
   gold: 0xe9b949,
+  brass: 0xc9a24a,
+  bronze: 0xb0703a,
+  silver: 0xc8d2dc,
   wood: 0x8a5a3b,
+  woodDark: 0x5e3b26,
+  woodLight: 0xb07a4f,
+  plaster: 0xe6d5bc,
+  roofBlue: 0x3f5f8a,
+  roofGreen: 0x2f6b4a,
+  iron: 0x2b2f38,
   night: 0x1b2440,
   stone: 0x5d6678,
   stoneLight: 0x7a8396,
+  ice: 0xbcd8ee,
+  skin: 0xf2c9a5,
+  elfGreen: 0x3f7d4e,
+  elfGreenDark: 0x2c5a39,
+  straw: 0xe2c46a,
+  presentGreen: 0x3f8f5a,
+  reindeer: 0x8b5e3c,
+  reindeerLight: 0xd9b48a,
+  antler: 0xe8dcc0,
+  coal: 0x22201e,
+  carrot: 0xe07a2e,
+  shard: 0xfff4d6,
   grinch: 0x6b8f3a,
+  grinchDark: 0x4a6a24,
 } as const;
+
+export type PaletteName = keyof typeof PALETTE;

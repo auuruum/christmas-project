@@ -8,6 +8,8 @@ export interface TestApi {
   teleport(x: number, z: number): void;
   /** True once the menu room model has loaded. */
   readonly roomReady: boolean;
+  /** Fly-in / fly-out progress, 0 = room shot, 1 = in the globe; null when not flying. */
+  readonly flyProgress: number | null;
   /** Page coordinates of a sill globe, for clicking it in tests. */
   globeScreenPos(index: number): { x: number; y: number } | null;
   /** Menu room camera position. */
@@ -21,8 +23,22 @@ export interface TestApi {
     eyesShown: number;
     presentHops: number;
   } | null;
+  /** Draw calls and triangles of the last rendered frame, and the graphics profile (PLAN §9). */
+  renderInfo(): { calls: number; triangles: number; quality: string };
+  /** Objects the active rules have in the level scene. */
+  ruleObjects(): number;
+  /** The in-globe scene, for draw-call budgeting scripts. */
+  gameScene(): unknown;
   /** Page coordinates where a click reaches a room toy. */
   toyScreenPos(toy: ToyId): { x: number; y: number } | null;
+  /** Shortcuts for tests and testers (src/debug/autoplay.ts). */
+  readonly debug: {
+    use(id: string): boolean;
+    solve(goalId: string): void;
+    solveAll(): void;
+    /** Starts a shake now; an event id picks the shake event. */
+    forceShake(eventId?: string): void;
+  };
 }
 
 declare global {

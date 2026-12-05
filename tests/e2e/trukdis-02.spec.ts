@@ -9,10 +9,12 @@ test('#2 Varvekliai: an icicle trembles, falls after a second and stuns the elf'
     if (msg.type() === 'error') errors.push(msg.text());
   });
 
-  await page.goto('./?seed=12345&debug=1');
+  // From the 4th globe on; `?debug=1&curse=` puts it into globe 1 on its own.
+  await page.goto('./?seed=12345&debug=1&curse=trukdis-02');
   await page.getByRole('button', { name: 'Žaisti' }).click();
   await page.waitForFunction(() => window.__game?.state === 'Playing');
   await expect(page.locator('.hud-curses')).toContainText('Varvekliai');
+  expect(await page.evaluate(() => window.__game?.sim.rules.activeIds())).toEqual(['trukdis-02']);
   await expect(page.getByText('Bum! Varveklis')).toBeHidden();
 
   const startTick = await page.evaluate(() => {
@@ -40,4 +42,36 @@ test('#2 Varvekliai: an icicle trembles, falls after a second and stuns the elf'
   }));
   expect(left).toEqual({ zones: 0, speed: 4 });
   expect(errors).toEqual([]);
+});
+
+test('#2 Varvekliai: not in globe 1, but the catalogue „Išbandyti“ starts globe 1 with it alone', async ({
+  page,
+}) => {
+  await page.goto('./?seed=12345&debug=1');
+  await page.waitForFunction(() => window.__game?.roomReady === true);
+  expect(await page.evaluate(() => window.__game?.sim.rules.isActive('trukdis-02'))).toBe(false);
+
+  await page.getByRole('button', { name: 'Grinčo trukdžiai' }).click();
+  const catalog = page.getByRole('dialog', { name: 'Grinčo trukdžiai' });
+  await expect(catalog).toContainText('Gaubliuose nuo 4-ojo');
+  await catalog.getByRole('button', { name: 'Išbandyti „Varvekliai“ 1-ajame gaublyje' }).click();
+  await page.waitForFunction(() => window.__game?.state === 'Playing');
+  expect(await page.evaluate(() => window.__game?.sim.rules.activeIds())).toEqual(['trukdis-02']);
+  expect(await page.evaluate(() => window.__game?.sim.zones.all('icicle').length)).toBeGreaterThan(
+    0,
+  );
+  // Spikes, impact markers and ice shards are in the level, not only in the simulation.
+  expect(await page.evaluate(() => window.__game?.ruleObjects())).toBe(3);
+  await expect(page.locator('.hud-curses')).toContainText('Varvekliai');
+  await expect(page.locator('.hud-curses')).not.toContainText('Klampios pusnys');
+
+  // Back in the menu, „Žaisti“ is the globe's own curses again.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Į meniu' }).click();
+  await page.waitForFunction(() => window.__game?.state === 'Menu', null, { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Žaisti' }).click();
+  await page.waitForFunction(() => window.__game?.state === 'Playing');
+  const active = await page.evaluate(() => window.__game?.sim.rules.activeIds());
+  expect(active).toContain('trukdis-01');
+  expect(active).not.toContain('trukdis-02');
 });

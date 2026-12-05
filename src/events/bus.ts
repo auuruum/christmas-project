@@ -2,6 +2,9 @@ import mitt from 'mitt';
 
 export type RespawnReason = 'manual' | 'fell' | 'stuck' | 'hazard';
 
+/** A present's colour: the roof (and bow) of the house it belongs to. */
+export type PresentColor = 'red' | 'blue' | 'green';
+
 /** Every simulation event. Add new ones here with a typed payload (PLAN §3.5). */
 export type Events = {
   'rule:activated': { ruleId: string };
@@ -9,6 +12,36 @@ export type Events = {
   'zone:enter': { zoneId: string; entityId: number; tags: readonly string[] };
   'zone:exit': { zoneId: string; entityId: number; tags: readonly string[] };
   'player:respawn': { reason: RespawnReason; x: number; z: number };
+  /** A shake knocks the elf over: he slides along (dirX, dirZ) and lies stunned for `time` s. */
+  'player:tumble': { dirX: number; dirZ: number; time: number };
+  'interact:done': { id: string };
+  'lamp:lit': { index: number; lit: number; total: number };
+  'goal:unlocked': { goal: string };
+  'goal:progress': { goal: string; n: number; total: number };
+  'goal:solved': { goal: string };
+  /** A shard appears: it flies from (fromX, fromY, fromZ) and lands at (x, z). */
+  'shard:spawned': {
+    goal: string;
+    x: number;
+    z: number;
+    fromX: number;
+    fromY: number;
+    fromZ: number;
+  };
+  'shard:collected': { goal: string; count: number; total: number };
+  'present:pickup': { index: number; color: PresentColor };
+  'present:delivered': { index: number; house: number };
+  'present:rejected': { index: number; house: number; color: PresentColor };
+  'present:dropped': { index: number; x: number; z: number };
+  'present:moved': { index: number; x: number; z: number };
+  'bell:rung': { post: number; size: number; correct: boolean; step: number };
+  'bells:swapped': { a: number; b: number };
+  'stone:read': { order: readonly number[] };
+  cheer: { amount: number; total: number };
+  'globe:complete': Record<string, never>;
+  'shake:start': { strength: number; dirX: number; dirZ: number };
+  'shake:peak': { event: string | null; curse: string | null };
+  'shake:settled': Record<string, never>;
 };
 
 /** Synchronous hooks that rules may use to change an action before it happens. */

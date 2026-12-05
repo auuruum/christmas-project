@@ -1,5 +1,7 @@
+import { isQualityLevel, type QualityLevel } from '../render/quality';
+
 type MenuPreference = 'sound' | 'vibration';
-type StorageKey = MenuPreference | 'volume';
+type StorageKey = MenuPreference | 'volume' | 'quality';
 const DEFAULT_VOLUME = 25;
 
 function readValue(name: StorageKey): string | null {
@@ -36,4 +38,14 @@ export function readMenuVolume(): number {
 
 export function writeMenuVolume(percent: number): void {
   writeValue('volume', String(percent));
+}
+
+/** The chosen graphics profile, or null before the first-run FPS probe has picked one. */
+export function readQuality(): QualityLevel | null {
+  const saved = readValue('quality');
+  return isQualityLevel(saved) ? saved : null;
+}
+
+export function writeQuality(level: QualityLevel): void {
+  writeValue('quality', level);
 }

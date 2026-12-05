@@ -1,8 +1,12 @@
 import * as THREE from 'three';
+import { CLOCK_START_HOUR, clockHour } from './clock';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createRng } from '../core/rng';
 import { GLOBES } from '../globe/defs';
 import { GlobeView } from '../globe/globeView';
+import { t } from '../i18n';
+import type { Kit, Models } from '../render/kit';
+import type { PostFx } from '../render/postFx';
 import { PALETTE } from '../render/palette';
 import { softDotTexture } from '../render/softDot';
 import {
@@ -26,7 +30,13 @@ export type RoomPick =
 const GLOBE_RADIUS = 0.2;
 const BASE_FOV = 50;
 /** Christmas Eve, 20:00 before the first globe; each finished globe moves the clock an hour on. */
-export const CLOCK_START_HOUR = 20;
+/** Where the Guiding Star burned, in the sky beyond the window. */
+const STAR_PLACE = new THREE.Vector3(-0.2, 3.4, -13.5);
+/** Celebration shards: hover height and how far in front of the sill globe they hang. */
+const HOVER_Y = 1.75;
+const HOVER_FORWARD = 0.45;
+/** Part of each shard's flight spent rising to the hover point. */
+const SHARD_RISE = 0.45;
 
 const FROST_FRAG = /* glsl */ `
   varying vec2 vUv;
@@ -100,7 +110,23 @@ export class RoomView {
   private hourHand: THREE.Object3D | null = null;
   private minuteHand: THREE.Object3D | null = null;
   private time = 0;
-  private fly: { path: FlyInPath | null; p: number; duration: number } | null = null;
+  private fly: { path: FlyInPath | null; p: number; duration: number; dir: 1 | -1 } | null = null;
+  /** Shards flying from a completed globe to the star's place in the sky. */
+  private celebration: {
+    shards: THREE.Object3D[];
+    from: THREE.Vector3;
+    /** Where each shard hangs in front of the glass before it leaves through the window. */
+    hover: THREE.Vector3[];
+    t: number;
+    duration: number;
+    startGlow: number;
+    fromHour: number;
+    toHour: number;
+  } | null = null;
+  private starFill: THREE.Mesh | null = null;
+  private hour = CLOCK_START_HOUR;
+  private starGlow = 0;
+  private kitRef: Kit | null = null;
   private readonly pose: CameraPose = {
     position: new THREE.Vector3(),
     target: new THREE.Vector3(),
@@ -116,7 +142,10 @@ export class RoomView {
   private screenHeight = 1;
   private readonly stackedMenu = window.matchMedia(STACKED_ROOM_MENU);
 
-  constructor(private readonly renderer: THREE.WebGLRenderer) {
+  constructor(
+    private readonly renderer: THREE.WebGLRenderer,
+    private readonly postFx: PostFx,
+  ) {
     this.scene.background = new THREE.Color(PALETTE.night);
     this.scene.add(new THREE.HemisphereLight(0x8090c0, 0x3a2418, 0.9));
     const moon = new THREE.DirectionalLight(0xa9bfff, 1.1);
@@ -129,8 +158,8 @@ export class RoomView {
     });
   }
 
-  async load(url: string): Promise<void> {
-    const gltf = await new GLTFLoader().loadAsync(url);
+  async load(url: string, models: Promise<Models>): Promise<void> {
+    const [gltf, { kit }] = await Promise.all([new GLTFLoader().loadAsync(url), models]);
     const room = gltf.scene;
     this.scene.add(room);
     room.updateMatrixWorld(true);
@@ -185,10 +214,13 @@ export class RoomView {
       this.hits.push({ object: h.object, pick: { kind: 'toy', toy: h.toy } });
     }
 
+    this.kitRef = kit;
     GLOBES.forEach((def, i) => {
       const slot = node(`Slot_${i + 1}`);
       if (!slot) return;
-      const globe = new GlobeView(def.id, GLOBE_RADIUS, { dark: def.id === 'cave' });
+      const globe = new GlobeView(def.id, GLOBE_RADIUS, kit, t(def.name), {
+        dark: def.id === 'cave',
+      });
       globe.root.position.copy(slot.getWorldPosition(new THREE.Vector3()));
       this.scene.add(globe.root);
       globe.setPulse(i === 0);
@@ -201,6 +233,7 @@ export class RoomView {
 
   /** Hour on the clock, 20..24 (24 = Kūčių midnight). */
   setClock(hour: number): void {
+    this.hour = hour;
     this.hourAngle = -((hour % 12) / 12) * Math.PI * 2;
     this.minuteAngle = -(hour % 1) * Math.PI * 2;
     if (this.hourHand) this.hourHand.rotation.z = this.hourAngle;
@@ -306,15 +339,99 @@ export class RoomView {
       path: g && !reducedMotion ? createFlyInPath(this.currentShot(), g.center(), g.radius) : null,
       p: 0,
       duration: reducedMotion || !g ? REDUCED_DURATION : FLY_IN_DURATION,
+      dir: 1,
     };
   }
 
+  /** The fly-in backwards: out of the glass, back to the room shot, the snow clearing. */
+  beginFlyOut(index: number, reducedMotion: boolean): void {
+    const g = this.globes[index];
+    this.highlight(null);
+    this.fly = {
+      path: g && !reducedMotion ? createFlyInPath(this.currentShot(), g.center(), g.radius) : null,
+      p: 1,
+      duration: reducedMotion || !g ? REDUCED_DURATION : FLY_IN_DURATION,
+      dir: -1,
+    };
+  }
+
+  get flyProgress(): number | null {
+    return this.fly?.p ?? null;
+  }
+
+  get flyOutDone(): boolean {
+    return this.fly === null || (this.fly.dir === -1 && this.fly.p <= 0);
+  }
+
+  /** Drops the finished fly-out so the room shot follows the pointer again. */
+  endFly(): void {
+    this.fly = null;
+  }
+
+  /**
+   * Three shards rise from the globe and fly out of the window to the star's place; the star
+   * fills in a little (n of 12 shards). Reduced motion: the star just brightens.
+   */
+  celebrate(index: number, starShards: number, reducedMotion: boolean): void {
+    const g = this.globes[index];
+    const kit = this.kitRef;
+    const startGlow = this.starGlow;
+    const from = g ? g.center() : new THREE.Vector3();
+    const shards: THREE.Object3D[] = [];
+    if (kit && !reducedMotion) {
+      for (let i = 0; i < 3; i++) {
+        const s = kit.clone('Shard');
+        s.scale.setScalar(0.06);
+        s.position.copy(from);
+        this.scene.add(s);
+        shards.push(s);
+      }
+    }
+    // In the room, in front of the window glass (the wall is at z ≈ -2.2): a straight line to
+    // the star would vanish into the wall at once.
+    const hover = shards.map(
+      (_, i) =>
+        new THREE.Vector3(
+          THREE.MathUtils.lerp(from.x, STAR_PLACE.x, 0.5) + (i - 1) * 0.22,
+          HOVER_Y + (i === 1 ? 0.14 : 0),
+          from.z + HOVER_FORWARD,
+        ),
+    );
+    this.starGlow = starShards / 12;
+    this.celebration = {
+      shards,
+      from,
+      hover,
+      t: 0,
+      duration: reducedMotion ? 1.2 : 3.4,
+      startGlow,
+      // Each globe brings Kūčių midnight an hour closer (docs/ISTORIJA.md K5).
+      fromHour: this.hour,
+      toHour: clockHour(starShards / 3),
+    };
+  }
+
+  get celebrationDone(): boolean {
+    return this.celebration === null;
+  }
+
+  /** Marks globes done on the sill and sets the star and the clock (loaded from the save). */
+  setProgress(completed: readonly boolean[]): void {
+    const n = completed.filter(Boolean).length;
+    this.globes.forEach((g, i) => {
+      g.setCompleted(completed[i] === true);
+    });
+    this.setClock(clockHour(n));
+    this.starGlow = (n * 3) / 12;
+    this.updateStar(this.starGlow);
+  }
+
   skipFlyIn(): void {
-    if (this.fly) this.fly.p = 1;
+    if (this.fly) this.fly.p = this.fly.dir === 1 ? 1 : 0;
   }
 
   get flyInDone(): boolean {
-    return this.fly !== null && this.fly.p >= 1;
+    return this.fly !== null && this.fly.dir === 1 && this.fly.p >= 1;
   }
 
   /** How much snow covers the screen, 0..1. */
@@ -344,11 +461,15 @@ export class RoomView {
       }
     }
     for (const g of this.globes) g.update(frameDt);
+    this.updateCelebration(frameDt);
     this.updateOutsideSnow(frameDt);
     this.applyInset(frameDt);
 
     if (this.fly) {
-      this.fly.p = Math.min(1, this.fly.p + frameDt / this.fly.duration);
+      this.fly.p = Math.min(
+        1,
+        Math.max(0, this.fly.p + (this.fly.dir * frameDt) / this.fly.duration),
+      );
       if (this.fly.path) {
         this.fly.path.pose(this.fly.p, this.pose);
         this.applyPose(this.pose.position, this.pose.target, this.pose.fov);
@@ -361,7 +482,7 @@ export class RoomView {
       const s = this.currentShot();
       this.applyPose(s.position, s.target, s.fov);
     }
-    this.renderer.render(this.scene, this.camera);
+    this.postFx.render(this.scene, this.camera, frameDt);
   }
 
   private currentShot(): CameraPose {
@@ -498,8 +619,22 @@ export class RoomView {
       }),
     );
     ghost.computeLineDistances();
-    ghost.position.set(-0.2, 3.4, -13.5);
+    ghost.position.copy(STAR_PLACE);
     this.scene.add(ghost);
+    // The star filling in, shard by shard.
+    const shape = new THREE.Shape(outline.slice(0, 10).map((v) => new THREE.Vector2(v.x, v.y)));
+    this.starFill = new THREE.Mesh(
+      new THREE.ShapeGeometry(shape),
+      new THREE.MeshBasicMaterial({
+        color: PALETTE.shard,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      }),
+    );
+    this.starFill.position.copy(STAR_PLACE).setZ(STAR_PLACE.z + 0.01);
+    this.starFill.visible = false;
+    this.scene.add(this.starFill);
 
     const hillMat = new THREE.MeshStandardMaterial({ color: 0xc9d6ea, flatShading: true });
     for (const [x, z, r, h] of [
@@ -545,6 +680,47 @@ export class RoomView {
       }),
     );
     this.scene.add(this.outsideSnow);
+  }
+
+  private updateCelebration(dt: number): void {
+    const c = this.celebration;
+    if (!c) return;
+    c.t += dt;
+    const k = Math.min(1, c.t / c.duration);
+    const star = STAR_PLACE;
+    c.shards.forEach((s, i) => {
+      const hover = c.hover[i] ?? star;
+      // Staggered: rise out of the globe to hang in front of the glass, then out of the window
+      // to the star, speeding up as they go.
+      const u = THREE.MathUtils.clamp((k - i * 0.08) / 0.75, 0, 1);
+      if (u < SHARD_RISE) {
+        const a = THREE.MathUtils.smoothstep(u / SHARD_RISE, 0, 1);
+        s.position.lerpVectors(c.from, hover, a);
+        s.position.y += Math.sin(this.time * 3 + i) * 0.03 * a;
+      } else {
+        const b = (u - SHARD_RISE) / (1 - SHARD_RISE);
+        s.position.lerpVectors(hover, star, b * b);
+      }
+      s.rotation.y += dt * 4;
+      s.scale.setScalar(0.06 + 0.16 * THREE.MathUtils.smoothstep(u, 0, 0.25));
+      s.visible = u > 0 && u < 1;
+    });
+    const glowK = THREE.MathUtils.clamp((k - 0.65) / 0.35, 0, 1);
+    this.updateStar(c.startGlow + (this.starGlow - c.startGlow) * glowK);
+    this.setClock(c.fromHour + (c.toHour - c.fromHour) * glowK);
+    if (k >= 1) {
+      for (const s of c.shards) s.removeFromParent();
+      this.celebration = null;
+    }
+  }
+
+  private updateStar(glow: number): void {
+    const fill = this.starFill;
+    if (!fill) return;
+    fill.visible = glow > 0;
+    const mat = fill.material as THREE.MeshBasicMaterial;
+    mat.opacity = Math.min(1, 0.2 + glow * 1.6);
+    fill.scale.setScalar(0.35 + glow * 0.65);
   }
 
   private updateOutsideSnow(dt: number): void {

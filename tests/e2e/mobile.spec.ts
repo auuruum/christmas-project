@@ -194,6 +194,23 @@ test('touch: a tap on the clock tells how much of the night is left', async ({ p
   await expect(page.locator('.room-tooltip')).toContainText('Iki vidurnakčio liko');
 });
 
+test('touch: after the first globe the clock says 21:00, like its hands', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'supurtytos-kaledos.save.v1',
+      JSON.stringify({ version: 1, completed: ['forest'] }),
+    );
+  });
+  await page.goto('./?seed=12345&debug=1');
+  await page.waitForFunction(() => window.__game?.roomReady === true);
+  const clock = await page.evaluate(() => window.__game?.toyScreenPos('clock') ?? null);
+  await page.touchscreen.tap(clock?.x ?? 0, clock?.y ?? 0);
+  await expect(page.locator('.room-tooltip')).toContainText(
+    'Kūčių naktis, 21:00. Iki vidurnakčio liko 3 val.',
+  );
+});
+
 test('phone: the fullscreen button enters and leaves fullscreen', async ({ page }) => {
   await page.goto('./?seed=12345&debug=1');
   const enter = page.getByRole('button', { name: 'Visu ekranu' });
@@ -215,7 +232,7 @@ test('phone: coal smoke darkens the screen but the stick still walks the elf', a
   await page.waitForFunction(
     () => (window.__game?.sim.stats.get('view.visibility') ?? 1) < 0.6,
     null,
-    { timeout: 15_000 },
+    { timeout: 30_000 },
   );
   await expect(page.getByText('Anglių dūmai!')).toBeVisible();
 

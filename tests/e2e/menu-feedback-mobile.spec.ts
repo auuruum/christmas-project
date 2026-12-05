@@ -7,10 +7,11 @@ declare global {
   }
 }
 
-async function tapToy(page: Page, toy: ToyId): Promise<void> {
+async function tapToy(page: Page, toy: ToyId, times = 1): Promise<void> {
   const pos = await page.evaluate((id) => window.__game?.toyScreenPos(id), toy);
   if (!pos) throw new Error(`${toy} is not on screen`);
-  await page.touchscreen.tap(pos.x, pos.y);
+  // One lookup, then the taps back to back: a slow runner must not stretch a knock series.
+  for (let i = 0; i < times; i++) await page.touchscreen.tap(pos.x, pos.y);
 }
 
 async function mockVibration(page: Page, accepts = true): Promise<void> {
@@ -42,7 +43,7 @@ test('clock and window taps pulse even when audio is muted', async ({ page }) =>
   expect(await page.evaluate(() => window.testVibrations)).toEqual([]);
 
   await tapToy(page, 'clock');
-  for (let i = 0; i < 3; i++) await tapToy(page, 'window');
+  await tapToy(page, 'window', 3);
   expect(await page.evaluate(() => window.testVibrations)).toEqual([65, 55, 55, [70, 75, 90]]);
   expect(await page.evaluate(() => window.__game?.roomToys()?.eyesShown)).toBe(1);
 });

@@ -24,7 +24,9 @@ pnpm dev:tunnel # tas pats + viešas https adresas telefonui (reikia cloudflared
 ```
 
 Kitos komandos: `pnpm build` (versija `dist/` aplanke), `pnpm test` (testai), `pnpm check`
-(visos patikros). Žaidimo adresui galima pridėti `?seed=123`, kad pasaulis būtų visada tas pats.
+(visos patikros). Žaidimo adresui galima pridėti `?seed=123`, kad pasaulis būtų visada tas pats, o
+`?debug=1&curse=trukdis-02` – kad 1-asis gaublys būtų tik su tuo Grinčo trukdžiu (meniu kataloge
+tam yra mygtukas „Išbandyti“).
 
 ## Valdymas
 
@@ -49,12 +51,12 @@ tiek reaguoja garsu ir judesiu.
 
 Visas trukdžių žurnalas su interpretacijomis: [docs/TRUKDZIAI.md](docs/TRUKDZIAI.md).
 
-| #   | Data       | Pavadinimas      | Kas žaidime                                                                       | Būsena          |
-| --- | ---------- | ---------------- | --------------------------------------------------------------------------------- | --------------- |
-| 1   | 2026-12-02 | Klampios pusnys  | Ant kelių supustytos pusnys, kuriose elfas juda perpus lėčiau                     | gilinama        |
-| 2   | 2026-12-03 | Varvekliai       | Priėjus prie uolos varveklis sudreba ir po sekundės nukrenta; pataikęs apsvaigina | atlikta (plona) |
-| 3   | 2026-12-04 | Anglių lietus    | Grinčas mėto anglis; šalia sudužusi anglis pakelia dūmus ir ekranas 3 s aptemsta  | atlikta (plona) |
-| 4   | 2026-12-05 | Apversti ženklai | Užlipus ant apversto kelio ženklo kairė ir dešinė 5 s susikeičia                  | atlikta (plona) |
+| #   | Data       | Pavadinimas      | Kas žaidime                                                                                                        | Būsena          |
+| --- | ---------- | ---------------- | ------------------------------------------------------------------------------------------------------------------ | --------------- |
+| 1   | 2026-12-02 | Klampios pusnys  | Ant kelių supustytos pusnys, kuriose elfas juda perpus lėčiau                                                      | gilinama        |
+| 2   | 2026-12-03 | Varvekliai       | Grinčo oloje (nuo 4-ojo gaublio) priėjus prie uolos varveklis sudreba ir po sekundės nukrenta; pataikęs apsvaigina | atlikta (plona) |
+| 3   | 2026-12-04 | Anglių lietus    | Grinčas mėto anglis; šalia sudužusi anglis pakelia dūmus ir ekranas 3 s aptemsta                                   | atlikta (plona) |
+| 4   | 2026-12-05 | Apversti ženklai | Užlipus ant apversto kelio ženklo kairė ir dešinė 5 s susikeičia                                                   | atlikta (plona) |
 
 ## Technologijos
 

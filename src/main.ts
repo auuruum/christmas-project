@@ -1,34 +1,69 @@
+import * as THREE from 'three';
 import './style.css';
 import { StateMachine } from './app/state';
+import { GameSound } from './audio/gameSound';
 import { MenuSound } from './audio/menuSound';
 import { FixedLoop } from './core/loop';
 import { randomSeed } from './core/rng';
+import type { Models } from './render/kit';
+import { loadSave, storeSave, withCompleted } from './save/save';
+import { MEMORY_FOREST, MemoryScene } from './ui/memoryScene';
+import { solveAll, solveGoal, useAt } from './debug/autoplay';
 import { debugEnabled, installTestApi } from './debug/testApi';
 import { DISRUPTIONS } from './disruptions';
 import { GLOBES } from './globe/defs';
 import { t } from './i18n';
 import { KeyboardInput } from './input/keyboard';
 import { screenToWorld } from './input/iso';
+import { wheelZoomDelta } from './input/pinch';
 import { GameView } from './render/gameView';
-import { CLOCK_START_HOUR, RoomView, type RoomPick } from './room/roomView';
+import { loadModels } from './render/kit';
+import { PostFx } from './render/postFx';
+import {
+  FpsProbe,
+  initialQuality,
+  isSoftwareRenderer,
+  pixelRatioFor,
+  QUALITY,
+  qualityAfterProbe,
+  rendererName,
+  type QualityLevel,
+} from './render/quality';
+import { clockHour } from './room/clock';
+import { RoomView, type RoomPick } from './room/roomView';
 import type { RuleDef } from './rules/rule';
 import { Simulation } from './sim/simulation';
 import { FullscreenButton } from './ui/fullscreenButton';
+import { GoalHud } from './ui/goalHud';
 import { Hud } from './ui/hud';
 import { Menu, showFatal } from './ui/menu';
 import {
   readMenuPreference,
   readMenuVolume,
+  readQuality,
   writeMenuPreference,
   writeMenuVolume,
+  writeQuality,
 } from './ui/menuPreferences';
 import { canRequestVibration, MenuVibration, vibrationSupport } from './ui/menuVibration';
 import { PauseMenu } from './ui/pauseMenu';
 import { SnowCurtain } from './ui/snowCurtain';
 import { TouchControls } from './ui/touchControls';
 
+/** Keys that zoom the camera out (+) or in (−) while playing. */
+const ZOOM_KEYS: Readonly<Record<string, number>> = {
+  Minus: 0.15,
+  NumpadSubtract: 0.15,
+  Equal: -0.15,
+  NumpadAdd: -0.15,
+};
+
 /** Seconds for the snow curtain to clear once the game is visible. */
 const CURTAIN_FADE = 0.8;
+/** Seconds between the last shard and leaving the globe. */
+const COMPLETE_DELAY = 2.2;
+/** Seconds into the fly-out before a press may skip it. */
+const SKIP_GRACE = 0.6;
 /** Only the first globe is playable until globe progression exists (PLAN §11). */
 const PLAYABLE_GLOBES = 1;
 
@@ -42,41 +77,174 @@ function boot(app: HTMLElement): void {
   const params = new URLSearchParams(location.search);
   const hud = new Hud(app);
   hud.setVisible(false);
-  let view: GameView;
+  const goalHud = new GoalHud(app);
+  goalHud.setVisible(false);
+  let renderer: THREE.WebGLRenderer;
   try {
-    view = new GameView(app, hud);
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   } catch {
     showFatal(app, t('menu.noWebgl'));
     return;
   }
+  app.prepend(renderer.domElement);
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Post-processing renders in several passes; count the whole frame (PLAN §9 budget).
+  renderer.info.autoReset = false;
+  const software = isSoftwareRenderer(rendererName(renderer.getContext()));
+  const postFx = new PostFx(renderer);
+  const view = new GameView(renderer, postFx, app, hud);
+  const resize = (): void => {
+    const w = app.clientWidth || window.innerWidth;
+    const h = app.clientHeight || window.innerHeight;
+    renderer.setSize(w, h);
+    postFx.setSize(w, h);
+  };
+  const savedQuality = readQuality();
+  let quality: QualityLevel = savedQuality ?? initialQuality(software);
+  const applyQuality = (level: QualityLevel): void => {
+    quality = level;
+    const profile = QUALITY[level];
+    renderer.setPixelRatio(pixelRatioFor(window.devicePixelRatio, software, profile.maxPixelRatio));
+    renderer.shadowMap.enabled = profile.shadows;
+    postFx.configure(profile);
+    view.setQuality(profile);
+    resize();
+  };
+  applyQuality(quality);
+  window.addEventListener('resize', resize);
+  // First run: measure the menu for a moment and step down if the machine struggles (K11).
+  /** A profile the player picked is final: a later probe result must not replace it. */
+  let probeActive = !savedQuality;
+  const probe = savedQuality
+    ? null
+    : new FpsProbe(2, (fps) => {
+        if (!probeActive) return;
+        probeActive = false;
+        const next = qualityAfterProbe(quality, fps);
+        if (next !== quality) applyQuality(next);
+        writeQuality(next);
+        menu.setQuality(next);
+      });
+  const models = loadModels(import.meta.env.BASE_URL);
+
+  // ?seed= pins every run to one world (tests, sharing a layout); otherwise each run is new.
+  const pinnedSeed = params.has('seed') ? readSeed(params) : null;
+  let loadedModels: Models | null = null;
+  let viewReady = false;
+  /** Seconds since the last shard: the globe is left after a short moment of joy. */
+  let completeFor = -1;
+  /** Seconds since the fly-out began. */
+  let flightAge = 0;
+
+  const gameSound = new GameSound(import.meta.env.BASE_URL);
+  gameSound.setVisible(!document.hidden);
+  let stepFrom = { x: 0, z: 0 };
+  /**
+   * A catalogue trial: globe 1 with only this curse („Išbandyti“, or `?debug=1&curse=trukdis-02`
+   * for every „Žaisti“). null = the globe's own curses.
+   */
+  const curseParam = debugEnabled(params) ? params.get('curse') : null;
+  const pinnedTrial = DISRUPTIONS.some((d) => d.id === curseParam) ? curseParam : null;
+  let trial: string | null = pinnedTrial;
+  /** The trial the current run was made with. */
+  let runTrial: string | null = null;
+  /** A fresh simulation for one run of a globe; the previous run's rules are switched off. */
+  const newRun = (previous: Simulation | null): Simulation => {
+    previous?.dispose();
+    runTrial = trial;
+    const next = new Simulation({
+      seed: pinnedSeed ?? randomSeed(),
+      rules: DISRUPTIONS,
+      view,
+      ...(trial ? { activeRules: [trial] } : {}),
+    });
+    hud.setCurses(
+      next.rules
+        .activeIds()
+        .map((id) => next.rules.all().find((d) => d.id === id))
+        .filter((d): d is RuleDef => d?.kind === 'disruption'),
+    );
+    goalHud.attach(next);
+    gameSound.attach(next);
+    stepFrom = { x: next.player.x, z: next.player.z };
+    next.events.on('shake:start', () => {
+      vibration.play('shake');
+    });
+    next.events.on('shard:collected', () => {
+      vibration.play('shard');
+    });
+    next.events.on('lamp:lit', () => {
+      vibration.play('lamp');
+    });
+    next.events.on('bell:rung', (e) => {
+      vibration.play(e.correct ? 'bell' : 'bellWrong');
+    });
+    next.events.on('present:pickup', () => {
+      vibration.play('pickup');
+    });
+    next.events.on('present:delivered', () => {
+      vibration.play('deliver');
+    });
+    next.events.on('present:rejected', () => {
+      vibration.play('reject');
+    });
+    next.events.on('goal:solved', () => {
+      vibration.play('solved');
+    });
+    next.events.on('globe:complete', () => {
+      completeFor = 0;
+    });
+    completeFor = -1;
+    viewReady = false;
+    if (loadedModels) {
+      view.attach(next, loadedModels, GLOBES[0]?.name ?? 'globe.forest');
+      viewReady = true;
+    }
+    return next;
+  };
 
   let sim: Simulation;
+  let runUsed = false;
   try {
-    sim = new Simulation({ seed: readSeed(params), rules: DISRUPTIONS, view });
-    view.attach(sim);
+    sim = newRun(null);
   } catch (err) {
     console.error(err);
     showFatal(app, t('menu.startFailed'));
     return;
   }
-  hud.setCurses(
-    sim.rules
-      .activeIds()
-      .map((id) => sim.rules.all().find((d) => d.id === id))
-      .filter((d): d is RuleDef => d?.kind === 'disruption'),
-  );
-
-  const room = new RoomView(view.renderer);
-  room.load(`${import.meta.env.BASE_URL}models/room.glb`).catch((err: unknown) => {
-    // The menu still works without the room model; only the backdrop is missing.
-    console.warn('Room model failed to load', err);
-  });
+  models
+    .then((m) => {
+      loadedModels = m;
+      view.attach(sim, m, GLOBES[0]?.name ?? 'globe.forest');
+      viewReady = true;
+    })
+    .catch((err: unknown) => {
+      console.error(err);
+      showFatal(app, t('menu.startFailed'));
+    });
+  let save = loadSave();
+  const progress = (): boolean[] => GLOBES.map((g) => save.completed.includes(g.id));
+  const room = new RoomView(renderer, postFx);
+  room
+    .load(`${import.meta.env.BASE_URL}models/room.glb`, models)
+    .then(() => {
+      room.setProgress(progress());
+    })
+    .catch((err: unknown) => {
+      // The menu still works without the room model; only the backdrop is missing.
+      console.warn('Room model failed to load', err);
+    });
+  const memory = new MemoryScene(app);
+  /** Whether the run being left was finished (shards to the sky) or abandoned (straight back). */
+  let leavingDone = false;
   const curtain = new SnowCurtain(app);
   const states = new StateMachine();
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   room.setReducedMotion(reducedMotion);
+  view.setReducedMotion(reducedMotion);
   const volume = readMenuVolume();
   const roomSound = new MenuSound(import.meta.env.BASE_URL, volume, !document.hidden);
+  gameSound.setVolume(volume);
   const vibrationMode = vibrationSupport(navigator);
   const vibration = new MenuVibration(
     vibrationMode === 'available' ? navigator.vibrate.bind(navigator) : undefined,
@@ -91,20 +259,59 @@ function boot(app: HTMLElement): void {
   for (const gesture of soundGestures) window.addEventListener(gesture, activateSound, true);
   document.addEventListener('visibilitychange', () => {
     roomSound.setVisible(!document.hidden);
+    gameSound.setVisible(!document.hidden);
     if (document.hidden) vibration.cancel();
   });
   const keyboard = new KeyboardInput(window);
   const touch = new TouchControls(app);
   new FullscreenButton(app);
-  const canvas = view.renderer.domElement;
+  const canvas = renderer.domElement;
 
-  const startGlobe = (index: number): void => {
+  /** Only the catalogue („Išbandyti“) passes a trial; every other way in is a normal run. */
+  const startGlobe = (index: number, trialId: string | null = pinnedTrial): void => {
     if (states.current !== 'Menu' || menu.panelOpen) return;
+    trial = trialId;
+    // Every visit after the first starts a new run: a new forest, goals from the start.
+    if (runUsed || runTrial !== trial) sim = newRun(sim);
+    runUsed = true;
     menu.hide();
     canvas.style.cursor = '';
     states.go('TransitionIn');
     room.beginFlyIn(index, reducedMotion);
   };
+
+  /**
+   * Leaves the globe: finished → shards to the sky and a memory; abandoned → back to the room.
+   * A catalogue trial is practice: it never counts as the globe done.
+   */
+  const leaveGlobe = (finished: boolean): void => {
+    completeFor = -1;
+    leavingDone = finished && runTrial === null;
+    if (leavingDone) {
+      save = withCompleted(save, 'forest');
+      storeSave(save);
+    }
+    states.go('TransitionOut');
+    room.beginFlyOut(0, reducedMotion);
+  };
+
+  const pause = new PauseMenu(app, {
+    onOpen: () => {
+      if (states.current === 'Playing') states.go('Paused');
+    },
+    onResume: () => {
+      if (states.current === 'Paused') states.go('Playing');
+    },
+    onReturnToTree: () => {
+      if (states.current !== 'Paused') return;
+      sim.respawn('manual');
+      states.go('Playing');
+    },
+    onQuit: () => {
+      // Paused during the short wait after the 3rd shard: the globe is still done.
+      if (states.current === 'Paused') leaveGlobe(sim.goals?.complete === true);
+    },
+  });
 
   const menu = new Menu(
     app,
@@ -113,9 +320,19 @@ function boot(app: HTMLElement): void {
       onPlay: () => {
         startGlobe(0);
       },
+      onTryCurse: (id) => {
+        startGlobe(0, id);
+      },
       volume,
+      quality,
+      onQuality: (level) => {
+        probeActive = false;
+        applyQuality(level);
+        writeQuality(level);
+      },
       onVolume: (percent) => {
         roomSound.setVolume(percent);
+        gameSound.setVolume(percent);
         writeMenuVolume(percent);
       },
       vibration: {
@@ -136,9 +353,10 @@ function boot(app: HTMLElement): void {
     switch (pick.kind) {
       case 'globe': {
         const name = t(GLOBES[pick.index]?.name ?? 'globe.forest');
-        return pick.index < PLAYABLE_GLOBES
-          ? t('room.globePlay', { name })
-          : t('room.globeLocked', { name });
+        if (pick.index >= PLAYABLE_GLOBES) return t('room.globeLocked', { name });
+        return progress()[pick.index]
+          ? t('room.globeDone', { name })
+          : t('room.globePlay', { name });
       }
       case 'map':
         return t('room.map');
@@ -146,9 +364,11 @@ function boot(app: HTMLElement): void {
         return null;
       case 'toy':
         // Toys speak for themselves; only the clock tells how much of the night is left.
-        return pick.toy === 'clock'
-          ? t('room.clock', { hour: CLOCK_START_HOUR, left: 24 - CLOCK_START_HOUR })
-          : null;
+        if (pick.toy !== 'clock') return null;
+        {
+          const hour = clockHour(save.completed.length);
+          return t('room.clock', { hour, left: 24 - hour });
+        }
     }
   };
 
@@ -202,47 +422,68 @@ function boot(app: HTMLElement): void {
       }
     }
   });
-  const skip = (): void => {
+  /**
+   * A fresh press skips a flight. Auto-repeat of a key still held from play (walking onto the
+   * last shard) and presses in the fly-out's first moment, still meant for the game, do not.
+   */
+  const skip = (e: Event): void => {
+    if (e instanceof KeyboardEvent && e.repeat) return;
     if (states.current === 'TransitionIn') room.skipFlyIn();
+    if (states.current === 'TransitionOut' && flightAge >= SKIP_GRACE) room.skipFlyIn();
   };
   window.addEventListener('pointerdown', skip);
   window.addEventListener('keydown', skip);
 
-  const pause = new PauseMenu(app, {
-    onPause: () => {
-      if (states.current === 'Playing') states.go('Paused');
-    },
-    onResume: () => {
-      if (states.current === 'Paused') states.go('Playing');
-    },
-    onRespawn: () => {
-      sim.respawn('manual');
-      if (states.current === 'Paused') states.go('Playing');
-    },
-  });
-
   states.onChange((next, prev) => {
+    if (next === 'TransitionOut') flightAge = 0;
     if (next === 'TransitionIn') {
       roomSound.enterGlobe();
       vibration.play('globe');
       for (const gesture of soundGestures) window.removeEventListener(gesture, activateSound, true);
     }
+    const inGlobe = next === 'Playing' || next === 'Paused';
+    gameSound.setPlaying(next === 'Playing');
+    hud.setVisible(inGlobe);
+    goalHud.setVisible(inGlobe);
+    touch.setPlaying(next === 'Playing');
+    pause.setButtonVisible(next === 'Playing');
+    if (next === 'Paused') pause.show(sim.seed);
+    else pause.hide();
     if (next === 'Playing') {
-      roomSound.finishFlyIn();
       // Presses made in the menu or the pause card must not leak into play.
       keyboard.release();
       touch.drain();
-      hud.setVisible(true);
-      touch.setPlaying(true);
-      pause.setPlaying(true);
     }
-    if (prev === 'Paused') pause.hide();
-    if (next === 'Paused') {
-      touch.setPlaying(false);
-      pause.show(sim.seed);
+    if (next === 'Playing' && prev === 'TransitionIn') {
+      roomSound.finishFlyIn();
+      view.beginLanding();
+    }
+    if (next === 'TransitionOut') roomSound.returnToRoom();
+    if (next === 'Sill') room.celebrate(0, save.completed.length * 3, reducedMotion);
+    if (next === 'Memory') {
+      memory.show(MEMORY_FOREST, () => {
+        states.go('Menu');
+      });
+    }
+    if (next === 'Menu') {
+      room.setProgress(progress());
+      menu.show();
     }
   });
+  // Camera zoom while playing (presentation only): wheel, - / = keys, two-finger pinch.
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      if (states.current !== 'Playing') return;
+      e.preventDefault();
+      view.zoomBy(wheelZoomDelta(e.deltaY, e.deltaMode));
+    },
+    { passive: false },
+  );
   window.addEventListener('keydown', (e) => {
+    if (states.current === 'Playing' && ZOOM_KEYS[e.code] !== undefined) {
+      view.zoomBy(ZOOM_KEYS[e.code] ?? 0);
+    }
     if (e.code === 'Tab' && states.current === 'Playing') e.preventDefault();
     if (e.code === 'Escape' && states.current === 'Paused' && !e.repeat) states.go('Playing');
   });
@@ -256,12 +497,25 @@ function boot(app: HTMLElement): void {
 
   const loop = new FixedLoop(
     () => {
+      const actions = [...keyboard.drain(), ...touch.drain()];
+      if (states.current === 'Paused' && actions.includes('pause')) {
+        states.go('Playing');
+        return;
+      }
       if (states.current !== 'Playing') return;
-      const pressed = new Set([...keyboard.drain(), ...touch.drain()]);
-      if (pressed.has('pause')) {
+      if (actions.includes('pause')) {
         states.go('Paused');
         return;
       }
+      if (completeFor >= 0) {
+        completeFor += 1 / 60;
+        if (completeFor >= COMPLETE_DELAY) {
+          completeFor = -1;
+          leaveGlobe(true);
+          return;
+        }
+      }
+      const pressed = new Set(actions);
       if (pressed.has('toggleCurses')) hud.toggleCurses();
       if (pressed.has('rotateCamLeft')) view.rotate(-1);
       if (pressed.has('rotateCamRight')) view.rotate(1);
@@ -277,18 +531,35 @@ function boot(app: HTMLElement): void {
       });
     },
     (alpha, frameDt) => {
+      renderer.info.reset();
       if (states.current === 'Playing') {
+        view.zoomBy(touch.drainZoom());
         view.render(alpha, frameDt);
+        goalHud.update();
+        const p = sim.player;
+        gameSound.walk(Math.hypot(p.x - stepFrom.x, p.z - stepFrom.z));
+        stepFrom = { x: p.x, z: p.z };
+        touch.setAction(sim.focus ? t(sim.focus.verb) : null);
         curtain.set(curtain.value - frameDt / CURTAIN_FADE);
       } else if (states.current === 'Paused') {
         // Frozen: the last simulated pose, no animation time.
         view.render(1, 0);
+        goalHud.update();
       } else {
         room.setRightInset(menu.cardInset());
         room.render(frameDt);
+        if (states.current === 'Menu' && room.loaded) probe?.frame(frameDt);
         if (states.current === 'Menu') roomSound.clock(room.clockHalf);
         curtain.set(room.curtain);
-        if (states.current === 'TransitionIn' && room.flyInDone) states.go('Playing');
+        flightAge += frameDt;
+        if (states.current === 'TransitionIn' && room.flyInDone && viewReady) {
+          states.go('Playing');
+        }
+        if (states.current === 'TransitionOut' && room.flyOutDone) {
+          room.endFly();
+          states.go(leavingDone ? 'Sill' : 'Menu');
+        }
+        if (states.current === 'Sill' && room.celebrationDone) states.go('Memory');
       }
       curtain.update(frameDt);
     },
@@ -303,9 +574,15 @@ function boot(app: HTMLElement): void {
       get cameraAzimuth() {
         return view.azimuth;
       },
-      sim,
+      // A getter: every new run replaces the simulation.
+      get sim() {
+        return sim;
+      },
       teleport: (x, z) => {
         sim.teleport(x, z);
+      },
+      get flyProgress() {
+        return room.flyProgress;
       },
       get roomReady() {
         return room.loaded;
@@ -316,6 +593,25 @@ function boot(app: HTMLElement): void {
         const rect = canvas.getBoundingClientRect();
         const p = room.toyScreenPos(toy, rect.width, rect.height);
         return p ? { x: p.x + rect.left, y: p.y + rect.top } : null;
+      },
+      renderInfo: () => ({
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        quality,
+      }),
+      gameScene: () => view.scene,
+      ruleObjects: () => view.ruleObjectCount(),
+      debug: {
+        use: (id) => useAt(sim, id),
+        solve: (goalId) => {
+          solveGoal(sim, goalId);
+        },
+        solveAll: () => {
+          solveAll(sim);
+        },
+        forceShake: (eventId) => {
+          sim.shake.force(eventId ?? null);
+        },
       },
       globeScreenPos: (index) => {
         const rect = canvas.getBoundingClientRect();

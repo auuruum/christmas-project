@@ -1,9 +1,11 @@
 # src/events/ – įvykių magistralė, ShakeDirector, CurseDirector, purtymo įvykiai
 
-Tipizuota `mitt` magistralė (`bus.ts`), tvarkinga atšaukiama `HookBus` (`hooks.ts`),
-`ShakeDirector`, `CurseDirector` ir bendri purtymo įvykiai (`general/`). Projektas:
-`docs/PLAN.md` §3.5 ir §3.14. Įgyvendinta (12-03): `bus.ts` (`EventBus`, `Events`, `Hooks`) ir
-`hooks.ts` (`HookBus`); `ShakeDirector`, `CurseDirector` ir `general/` – planas 12-07.
+Tipizuota `mitt` magistralė (`bus.ts`, `EventBus` – eilė, išsiunčiama žingsnio gale), tvarkinga
+atšaukiama `HookBus` (`hooks.ts`), `ShakeDirector` (`shake.ts`) ir bendri purtymo įvykiai
+(`general/`). Projektas: `docs/PLAN.md` §3.5 ir §3.14. Įgyvendinta: `bus.ts` (`EventBus`,
+`Events`, `Hooks`), `hooks.ts` (`HookBus`), `ShakeDirector`. Dar nėra: `CurseDirector`,
+`registerEvent` per `RuleContext` – kol kas įvykių sąrašas perduodamas `ShakeDirector`
+konstruktoriui.
 
 ## Sutartis
 
