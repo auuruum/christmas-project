@@ -75,9 +75,30 @@ export async function playWholeGlobe(page: Page, press: Press, tapPlay: Tap): Pr
   const save = await page.evaluate(() => localStorage.getItem('supurtytos-kaledos.save.v1'));
   expect(JSON.parse(save ?? '{}')).toEqual({ version: 1, completed: ['forest'] });
 
-  // Again: a fresh run, goals from the start.
+  // „Žaisti“ now goes on to globe 2, the frozen lakes.
   await tapPlay(page);
   await page.waitForFunction(() => window.__game?.state === 'Playing');
+  expect(await page.evaluate(() => window.__game?.sim.world.theme)).toBe('lakes');
+  await expect(page.locator('.hud-shards')).toHaveText(/Šukės 0\/3/);
+  await expect(page.locator('.hud-goals li[data-goal="blocks"]')).toBeVisible();
+  // The first block is broken by really sliding into it on the ice.
+  expect(await page.evaluate(() => window.__game?.debug.breakBlock(0))).toBe(true);
+  await expect(page.locator('.hud-goals li[data-goal="blocks"] .hud-goal-count')).toHaveText('1/3');
+  await page.evaluate(() => {
+    window.__game?.debug.solveAll();
+  });
+  await expect(page.locator('.hud-shards')).toHaveText(/Šukės 3\/3/);
+  const memory2 = page.getByRole('dialog', { name: /Prisiminimas II/ });
+  await expect(memory2).toBeVisible({ timeout: 60_000 });
+  await tapPlay(page, memory2.getByRole('button', { name: 'Tęsti' }));
+  await expect.poll(() => state(page)).toBe('Menu');
+  const save2 = await page.evaluate(() => localStorage.getItem('supurtytos-kaledos.save.v1'));
+  expect(JSON.parse(save2 ?? '{}')).toEqual({ version: 1, completed: ['forest', 'lakes'] });
+
+  // Both done: „Žaisti“ starts the forest again, goals from the start.
+  await tapPlay(page);
+  await page.waitForFunction(() => window.__game?.state === 'Playing');
+  expect(await page.evaluate(() => window.__game?.sim.world.theme)).toBe('forest');
   await expect(page.locator('.hud-shards')).toHaveText(/Šukės 0\/3/);
   expect(errors).toEqual([]);
 }

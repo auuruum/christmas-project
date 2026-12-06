@@ -36,6 +36,8 @@ export interface TestApi {
     use(id: string): boolean;
     solve(goalId: string): void;
     solveAll(): void;
+    /** Slides the elf into an ice block of the lakes for real (autoplay.breakBlock). */
+    breakBlock(index: number): boolean;
     /** Starts a shake now; an event id picks the shake event. */
     forceShake(eventId?: string): void;
   };

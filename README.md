@@ -9,7 +9,9 @@ Spiėk iki Kūčių vidurnakčio – ir sužinok, ką Kalėdų Senelis padarė p
 
 Žaidimas kuriamas lietuviškam kalėdiniam žaidimų kūrimo iššūkiui (2026-12-01 – 2027-01-04).
 
-**Būsena:** kuriama.
+**Būsena:** kuriama. Žaidžiami du gaubliai: **Užburtas eglių miškas** ir **Užšalę ežerai**
+(atsirakina įveikus mišką; ant ledo elfas slysta, todėl luitus daužai įsibėgėjęs, o žvaigždės raštą
+brėži čiuoždamas).
 
 ## Paleidimas
 
@@ -35,7 +37,7 @@ tam yra mygtukas „Išbandyti“).
 | WASD / ↑←↓→ | Judėti                                              |
 | Q / E       | Sukti kamerą                                        |
 | Tab         | Grinčo prakeiksmų aprašai (suskleisti / išskleisti) |
-| Esc / ⏸     | Pauzė („Tęsti“, „Grįžti prie eglės“, sėkla)         |
+| Esc / ⏸     | Pauzė („Tęsti“, „Grįžti prie eglės / laužo“, sėkla) |
 
 Telefone: vilk pirštu bet kur ekrane – elfas eina; ⟲ ⟳ mygtukai suka kamerą, ⏸ – pauzė.
 Perjungus kortelę ar programėlę žaidimas pats sustoja.

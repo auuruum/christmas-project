@@ -15,7 +15,10 @@ Grinčas sudaužė žvaigždę, „kad visi sužinotų, kaip tai – pasiklysti�
    Kiekvieną vakarą jis žiūrėdavo į Kelrodę žvaigždę. Jos šviesa į kalną niekada
    neatkeliaudavo. / Pirmosios šukės sušvito ant palangės. Kalėdų Senelis ilgai žiūrėjo pro langą
    ir nieko nesakė.“)_
-2. Ežerai – jis rašo laišką ir paleidžia jį su vėju. _(juodraštis)_
+2. Ežerai – jis rašo laišką ir paleidžia jį su vėju. _(žaidime nuo 12-06: „Vieną žiemą mažasis
+   žaliasis vaikas parašė laišką: „Brangus Kalėdų Seneli, ar galėtum vieną kartą…“ / Pašto ant
+   Ledinio kalno nebuvo, todėl laišką jis atidavė vėjui. Vėjas nunešė jį per užšalusius ežerus. /
+   Antrosios šukės sušvito ant palangės. Kalėdų Senelis atitraukė stalčių – ir vėl jį uždarė.“)_
 3. Tiltai – Senelis laiko tą laišką rankose… ir padeda į stalčių. _(juodraštis)_
 4. Ola – Kūčių naktis, tuščias stalas ant kalno; rogės praskrenda pro šalį. _(juodraštis)_
 

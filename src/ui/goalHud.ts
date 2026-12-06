@@ -201,6 +201,9 @@ const SHAKE_MESSAGES: Record<string, StringKey> = {
   'presents-tumble': 'hud.presentsMoved',
   'bells-swap': 'hud.bellsSwapped',
   'elf-tumble': 'hud.elfTumble',
+  'blocks-slide': 'hud.blocksMoved',
+  'star-melt': 'hud.starMelted',
+  'letter-away': 'hud.letterBlown',
 };
 
 /** Short messages for what just happened; returns the unsubscribe functions. */
@@ -233,6 +236,21 @@ function messages(sim: Simulation, say: (text: string) => void): (() => void)[] 
       if (!e.correct) say(t('hud.bellWrong'));
       else if (e.step === total) say(t('hud.reindeerAwake'));
       else say(t('hud.bellRight', { n: e.step, total }));
+    }),
+    ev.on('block:cracked', () => {
+      say(t('hud.blockCracked'));
+    }),
+    ev.on('block:broken', (e) => {
+      say(t('hud.blockBroken', { n: e.n, total: e.total }));
+    }),
+    ev.on('star:point', (e) => {
+      if (e.lines === 0) say(t('hud.starStart'));
+      else if (e.lines === e.total) say(t('hud.starClosed'));
+      else say(t('hud.starLine', { n: e.lines, total: e.total }));
+    }),
+    ev.on('letter:caught', () => {
+      say(t('hud.letterCaught'));
+      say(`${t('letter.fragment')} ${t('letter.torn')}`);
     }),
     ev.on('shake:start', () => {
       say(t('hud.shake'));

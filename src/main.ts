@@ -7,12 +7,12 @@ import { FixedLoop } from './core/loop';
 import { randomSeed } from './core/rng';
 import type { Models } from './render/kit';
 import { loadSave, storeSave, withCompleted } from './save/save';
-import { MEMORY_FOREST, MemoryScene } from './ui/memoryScene';
-import { solveAll, solveGoal, useAt } from './debug/autoplay';
+import { MEMORY_FOREST, MEMORY_LAKES, MemoryScene } from './ui/memoryScene';
+import { breakBlock, solveAll, solveGoal, useAt } from './debug/autoplay';
 import { debugEnabled, installTestApi } from './debug/testApi';
 import { DISRUPTIONS } from './disruptions';
-import { GLOBES } from './globe/defs';
-import { t } from './i18n';
+import { GLOBES, isUnlocked, nextGlobe } from './globe/defs';
+import { t, type StringKey } from './i18n';
 import { KeyboardInput } from './input/keyboard';
 import { screenToWorld } from './input/iso';
 import { wheelZoomDelta } from './input/pinch';
@@ -67,8 +67,8 @@ const COMPLETE_DELAY = 2.2;
 const SKIP_GRACE = 0.6;
 /** Seconds between room frames while the memory card covers it. */
 const MEMORY_ROOM_FRAME = 0.1;
-/** Only the first globe is playable until globe progression exists (PLAN §11). */
-const PLAYABLE_GLOBES = 1;
+/** The memory shown after each globe, in play order. */
+const MEMORIES = [MEMORY_FOREST, MEMORY_LAKES] as const;
 
 function readSeed(params: URLSearchParams): number {
   const raw = params.get('seed');
@@ -167,12 +167,18 @@ function boot(app: HTMLElement): void {
   let trial: string | null = pinnedTrial;
   /** The trial the current run was made with. */
   let runTrial: string | null = null;
+  let save = loadSave();
+  /** The globe (index into GLOBES) the current run is in. */
+  let runGlobe = nextGlobe(save.completed);
+  const globeName = (index: number): StringKey => GLOBES[index]?.name ?? 'globe.forest';
   /** A fresh simulation for one run of a globe; the previous run's rules are switched off. */
-  const newRun = (previous: Simulation | null): Simulation => {
+  const newRun = (previous: Simulation | null, globe: number): Simulation => {
     previous?.dispose();
     runTrial = trial;
+    runGlobe = globe;
     const next = new Simulation({
       seed: pinnedSeed ?? randomSeed(),
+      globeIndex: globe + 1,
       rules: DISRUPTIONS,
       view,
       ...(trial ? { activeRules: [trial] } : {}),
@@ -184,7 +190,7 @@ function boot(app: HTMLElement): void {
         .filter((d): d is RuleDef => d?.kind === 'disruption'),
     );
     goalHud.attach(next);
-    gameSound.attach(next);
+    gameSound.attach(next, GLOBES[globe]?.id ?? 'forest');
     stepFrom = { x: next.player.x, z: next.player.z };
     next.events.on('shake:start', () => {
       vibration.play('shake');
@@ -216,7 +222,7 @@ function boot(app: HTMLElement): void {
     completeFor = -1;
     viewReady = false;
     if (loadedModels) {
-      view.attach(next, loadedModels, GLOBES[0]?.name ?? 'globe.forest');
+      view.attach(next, loadedModels, globeName(globe));
       viewReady = true;
     }
     return next;
@@ -225,7 +231,7 @@ function boot(app: HTMLElement): void {
   let sim: Simulation;
   let runUsed = false;
   try {
-    sim = newRun(null);
+    sim = newRun(null, runGlobe);
   } catch (err) {
     console.error(err);
     showFatal(app, t('menu.startFailed'));
@@ -234,7 +240,7 @@ function boot(app: HTMLElement): void {
   models
     .then((m) => {
       loadedModels = m;
-      view.attach(sim, m, GLOBES[0]?.name ?? 'globe.forest');
+      view.attach(sim, m, globeName(runGlobe));
       viewReady = true;
       if (states.current === 'TransitionIn') view.precompile();
     })
@@ -242,7 +248,6 @@ function boot(app: HTMLElement): void {
       console.error(err);
       showFatal(app, t('menu.startFailed'));
     });
-  let save = loadSave();
   const progress = (): boolean[] => GLOBES.map((g) => save.completed.includes(g.id));
   const room = new RoomView(renderer, postFx);
   room
@@ -295,13 +300,15 @@ function boot(app: HTMLElement): void {
   const startGlobe = (index: number, trialId: string | null = pinnedTrial): void => {
     if (states.current !== 'Menu' || menu.panelOpen) return;
     trial = trialId;
-    // Every visit after the first starts a new run: a new forest, goals from the start.
-    if (runUsed || runTrial !== trial) sim = newRun(sim);
+    // Catalogue trials are always in the forest.
+    const globe = trialId ? 0 : index;
+    // Every visit after the first starts a new run: a new world, goals from the start.
+    if (runUsed || runTrial !== trial || runGlobe !== globe) sim = newRun(sim, globe);
     runUsed = true;
     menu.hide();
     canvas.style.cursor = '';
     states.go('TransitionIn');
-    room.beginFlyIn(index, reducedMotion);
+    room.beginFlyIn(globe, reducedMotion);
   };
 
   /**
@@ -312,11 +319,11 @@ function boot(app: HTMLElement): void {
     completeFor = -1;
     leavingDone = finished && runTrial === null;
     if (leavingDone) {
-      save = withCompleted(save, 'forest');
+      save = withCompleted(save, GLOBES[runGlobe]?.id ?? 'forest');
       storeSave(save);
     }
     states.go('TransitionOut');
-    room.beginFlyOut(0, reducedMotion);
+    room.beginFlyOut(runGlobe, reducedMotion);
   };
 
   const pause = new PauseMenu(app, {
@@ -342,7 +349,7 @@ function boot(app: HTMLElement): void {
     DISRUPTIONS.filter((d) => d.kind === 'disruption'),
     {
       onPlay: () => {
-        startGlobe(0);
+        startGlobe(nextGlobe(save.completed));
       },
       onTryCurse: (id) => {
         startGlobe(0, id);
@@ -377,7 +384,7 @@ function boot(app: HTMLElement): void {
     switch (pick.kind) {
       case 'globe': {
         const name = t(GLOBES[pick.index]?.name ?? 'globe.forest');
-        if (pick.index >= PLAYABLE_GLOBES) return t('room.globeLocked', { name });
+        if (!isUnlocked(pick.index, save.completed)) return t('room.globeLocked', { name });
         return progress()[pick.index]
           ? t('room.globeDone', { name })
           : t('room.globePlay', { name });
@@ -407,10 +414,11 @@ function boot(app: HTMLElement): void {
 
   canvas.addEventListener('pointermove', (e) => {
     const pick = pickAt(e);
-    const lockedGlobe = pick?.kind === 'globe' && pick.index >= PLAYABLE_GLOBES;
+    const lockedGlobe = pick?.kind === 'globe' && !isUnlocked(pick.index, save.completed);
     room.highlight(lockedGlobe ? null : pick);
     menu.showTooltip(pick ? tooltipFor(pick) : null, e.clientX, e.clientY);
-    const clickable = pick !== null && (pick.kind !== 'globe' || pick.index < PLAYABLE_GLOBES);
+    const clickable =
+      pick !== null && (pick.kind !== 'globe' || isUnlocked(pick.index, save.completed));
     canvas.style.cursor = clickable ? 'pointer' : '';
   });
   canvas.addEventListener('pointerleave', () => {
@@ -427,11 +435,11 @@ function boot(app: HTMLElement): void {
     // Touch screens have no hover, so a tap on something that does nothing explains it instead.
     if (
       (pick.kind === 'toy' && pick.toy === 'clock') ||
-      (pick.kind === 'globe' && pick.index >= PLAYABLE_GLOBES)
+      (pick.kind === 'globe' && !isUnlocked(pick.index, save.completed))
     ) {
       menu.showTooltip(tooltipFor(pick), e.clientX, e.clientY);
     }
-    if (pick.kind === 'globe' && pick.index < PLAYABLE_GLOBES) startGlobe(pick.index);
+    if (pick.kind === 'globe' && isUnlocked(pick.index, save.completed)) startGlobe(pick.index);
     else if (pick.kind === 'map') menu.openCatalog();
     else {
       const cue =
@@ -486,7 +494,7 @@ function boot(app: HTMLElement): void {
     touch.setPlaying(next === 'Playing');
     pause.setButtonVisible(next === 'Playing');
     pausedDrawn = false;
-    if (next === 'Paused') pause.show(sim.seed);
+    if (next === 'Paused') pause.show(sim.seed, sim.world.lakes ? 'pause.fire' : 'pause.tree');
     else pause.hide();
     if (next === 'Playing') {
       // Presses made in the menu or the pause card must not leak into play.
@@ -498,9 +506,9 @@ function boot(app: HTMLElement): void {
       view.beginLanding();
     }
     if (next === 'TransitionOut') roomSound.returnToRoom();
-    if (next === 'Sill') room.celebrate(0, save.completed.length * 3, reducedMotion);
+    if (next === 'Sill') room.celebrate(runGlobe, save.completed.length * 3, reducedMotion);
     if (next === 'Memory') {
-      memory.show(MEMORY_FOREST, () => {
+      memory.show(MEMORIES[runGlobe] ?? MEMORY_FOREST, () => {
         states.go('Menu');
       });
     }
@@ -581,7 +589,7 @@ function boot(app: HTMLElement): void {
         }
         goalHud.update();
         const p = sim.player;
-        gameSound.walk(Math.hypot(p.x - stepFrom.x, p.z - stepFrom.z));
+        gameSound.walk(Math.hypot(p.x - stepFrom.x, p.z - stepFrom.z), sim.onIce(p.x, p.z));
         stepFrom = { x: p.x, z: p.z };
         touch.setAction(sim.focus ? t(sim.focus.verb) : null);
         curtain.set(curtain.value - frameDt / CURTAIN_FADE);
@@ -661,6 +669,7 @@ function boot(app: HTMLElement): void {
         solveAll: () => {
           solveAll(sim);
         },
+        breakBlock: (index) => breakBlock(sim, index),
         forceShake: (eventId) => {
           sim.shake.force(eventId ?? null);
         },
