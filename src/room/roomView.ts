@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CLOCK_START_HOUR, clockHour } from './clock';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createRng } from '../core/rng';
-import { GLOBES } from '../globe/defs';
+import { GLOBES, nextGlobe, type GlobeTheme } from '../globe/defs';
 import { GlobeView } from '../globe/globeView';
 import { t } from '../i18n';
 import type { Kit, Models } from '../render/kit';
@@ -223,7 +223,6 @@ export class RoomView {
       });
       globe.root.position.copy(slot.getWorldPosition(new THREE.Vector3()));
       this.scene.add(globe.root);
-      globe.setPulse(i === 0);
       this.globes.push(globe);
       this.hits.push({ object: globe.glass, pick: { kind: 'globe', index: i } });
     });
@@ -415,11 +414,14 @@ export class RoomView {
     return this.celebration === null;
   }
 
-  /** Marks globes done on the sill and sets the star and the clock (loaded from the save). */
-  setProgress(completed: readonly boolean[]): void {
-    const n = completed.filter(Boolean).length;
+  /** Marks completed globes, pulses the Play target, and updates the star and clock. */
+  setProgress(completed: readonly GlobeTheme[]): void {
+    const n = completed.length;
+    const next = nextGlobe(completed);
     this.globes.forEach((g, i) => {
-      g.setCompleted(completed[i] === true);
+      const def = GLOBES[i];
+      g.setCompleted(def !== undefined && completed.includes(def.id));
+      g.setPulse(i === next);
     });
     this.setClock(clockHour(n));
     this.starGlow = (n * 3) / 12;

@@ -367,6 +367,7 @@ canvas {
   opacity: 0.55;
 }
 
+.hud-goals .hud-goal-hint-compact,
 .hud-goals li[data-status='done'] p,
 .hud-goals li[data-status='solved'] p {
   display: none;
@@ -1052,6 +1053,10 @@ canvas {
   .hud-goal-box h2,
   .hud-goals li p {
     display: none;
+  }
+
+  .hud-goals li[data-status='active'] .hud-goal-hint-compact {
+    display: block;
   }
 
   .hud-shards {

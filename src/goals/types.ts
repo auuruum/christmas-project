@@ -12,6 +12,7 @@ interface GoalBase {
   title: StringKey;
   /** One line of help under the title on the goal list. */
   hint: StringKey;
+  compactHint?: StringKey;
   /** Goals whose shard must be collected first; none = active from the start (tutorial). */
   after: readonly string[];
   /** Cheer for the Grinch meter: per step and when solved. */

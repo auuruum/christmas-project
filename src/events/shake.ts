@@ -6,6 +6,8 @@ import { GENERAL_EVENTS } from './general';
 
 /** Cheer at which the Grinch shakes the globe: about three shakes per globe (PLAN §3.14). */
 export const SHAKE_THRESHOLDS: readonly number[] = [36, 70, 100];
+// Shake after two blocks in the lakes, while there's still a block to slide.
+const LAKES_SHAKE_THRESHOLDS = [16, ...SHAKE_THRESHOLDS.slice(1)];
 /** Seconds the Grinch's hands close in before the kick. */
 export const SHAKE_WARN = 0.8;
 /** Seconds the controls stay locked from the kick. */
@@ -46,6 +48,7 @@ export class ShakeDirector {
   private fired = false;
   private forced: string | null = null;
   private readonly rng: Rng;
+  private readonly thresholds: readonly number[];
   private readonly announced = new Set<string>();
 
   constructor(
@@ -53,6 +56,7 @@ export class ShakeDirector {
     private readonly events: readonly ShakeEventDef[] = GENERAL_EVENTS,
   ) {
     this.rng = sim.rng.fork('shake');
+    this.thresholds = sim.world.theme === 'lakes' ? LAKES_SHAKE_THRESHOLDS : SHAKE_THRESHOLDS;
   }
 
   /** Controls are ignored from the kick for SHAKE_LOCK seconds. */
@@ -63,9 +67,9 @@ export class ShakeDirector {
   /** 0..1 towards the next shake, for the meter; 1 once all shakes are spent. */
   meter(): number {
     const cheer = this.sim.goals?.cheer ?? 0;
-    const next = SHAKE_THRESHOLDS[this.count];
+    const next = this.thresholds[this.count];
     if (next === undefined) return 1;
-    const prev = SHAKE_THRESHOLDS[this.count - 1] ?? 0;
+    const prev = this.thresholds[this.count - 1] ?? 0;
     return Math.max(0, Math.min(1, (cheer - prev) / (next - prev)));
   }
 
@@ -79,7 +83,7 @@ export class ShakeDirector {
   update(): void {
     const goals = this.sim.goals;
     if (this.phase === 'idle') {
-      const next = SHAKE_THRESHOLDS[this.count];
+      const next = this.thresholds[this.count];
       if (goals && !goals.complete && next !== undefined && goals.cheer >= next) this.begin();
     } else if (this.phase === 'warn') {
       this.t += TICK;

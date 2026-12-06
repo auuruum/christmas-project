@@ -83,11 +83,14 @@ export const lt = {
   'goal.blocks.title': 'Įšalusios dovanos',
   'goal.blocks.hint':
     'Ežerėliuose įšalo trys dovanos. Įsibėgėk per ledą ir trenkis į luitą – nuo lėto smūgio jis tik sutrūkinės.',
+  'goal.blocks.hintCompact': 'Įsibėgėk ant ledo ir trenkis į luitą.',
   'goal.star.title': 'Čiuožimo raštas',
   'goal.star.hint':
     'Ant didžiojo ežero šviečia taškas. Nučiuožk prie jo, paskui prie kito švytinčio – pačiūžų pėdsakas nubrėš Kelrodę žvaigždę.',
+  'goal.star.hintCompact': 'Čiuožk nuo vieno švytinčio taško prie kito.',
   'goal.letter.title': 'Laiškas vėjyje',
   'goal.letter.hint': 'Vėjas neša per ledą seną laišką. Pasivyk jį ir užvažiuok ant jo.',
+  'goal.letter.hintCompact': 'Pasivyk laišką ir užvažiuok ant jo.',
   'goal.progress': '{n}/{total}',
   'goal.done': 'Atlikta',
   'goal.takeShard': '✦ Pasiimk šukę',

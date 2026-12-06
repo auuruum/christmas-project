@@ -735,9 +735,9 @@ Bendri įvykiai (v1): `objects-shuffle`, `presents-scatter`, `snow-settle`, `lak
 `terrain-chunk-rearrange` (keičia tik daiktų grupes; reljefas – tik per tinklelio API su patikra).
 
 **Įgyvendinta (12-04, plona versija).** `src/events/shake.ts` – `ShakeDirector` simuliacijoje:
-Grinčo matuoklis = tikslų `cheer`, slenksčiai 36 / 70 / 100 (≈ 3 purtymai gaublyje, pirmas – po
-mokomosios šukės). Eiga: 0,8 s artėja Grinčo rankos (`grinch` 0→1, tamsesnis dangus, kamera
-atitolsta iki viso gaublio) → `GlobeShaker.kick` (`src/sim/shaker.ts`, spyruoklė + 1,1 s
+Grinčo matuoklis = tikslų `cheer`, slenksčiai 36 / 70 / 100; ežeruose pirmas slenkstis – 16, kad po
+antro sudaužyto luito dar būtų ką pastumti. Eiga: 0,8 s artėja Grinčo rankos (`grinch` 0→1,
+tamsesnis dangus, kamera atitolsta iki viso gaublio) → `GlobeShaker.kick` (`src/sim/shaker.ts`, spyruoklė + 1,1 s
 supimas) + 0,6 s valdymo užraktas → po 0,5 s vienas įvykis (`src/events/general/`: dovanos
 nurieda į kitas pasiekiamas vietas, nešama dovana iškrenta, varpai susimaišo, elfas nusirita;
 svoris 0 – negalimas) ir prakeiksmo kortelė (kitas aktyvus trukdis, dar nerodytas) → nurimus

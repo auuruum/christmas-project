@@ -18,18 +18,24 @@ for (const [name, size] of [
     });
     await page.reload();
     await page.waitForFunction(() => window.__game?.roomReady === true);
+    expect(await page.evaluate(() => window.__game?.pulsingGlobes())).toEqual([1]);
     await page.getByRole('button', { name: 'Žaisti' }).tap();
     await page.waitForFunction(() => window.__game?.state === 'Playing');
     expect(await page.evaluate(() => window.__game?.sim.world.theme)).toBe('lakes');
-    const goals = page.locator('.hud-goals li[data-goal="blocks"]');
-    await expect(goals).toBeVisible();
-    const box = await goals.boundingBox();
-    expect((box?.x ?? -1) >= 0 && (box?.y ?? -1) >= 0).toBe(true);
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(size.width + 1);
+    const blocks = page.getByText('Įsibėgėk ant ledo ir trenkis į luitą.', { exact: true });
+    await expect(blocks).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => window.__game?.debug.breakBlock(1))).toBe(true);
     await expect(page.locator('.hud-goals li[data-goal="blocks"] .hud-goal-count')).toHaveText(
       '1/3',
     );
+    await page.evaluate(() => window.__game?.debug.solve('blocks'));
+    await expect(blocks).toBeHidden();
+    await expect(page.getByText('Čiuožk nuo vieno švytinčio taško prie kito.')).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(page.getByText('Pasivyk laišką ir užvažiuok ant jo.')).toBeInViewport({
+      ratio: 1,
+    });
     expect(errors).toEqual([]);
   });
 }
