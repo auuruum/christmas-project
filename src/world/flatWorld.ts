@@ -53,6 +53,7 @@ export function createFlatWorld(seed: number, radius = 11): WorldData {
 
   return {
     seed,
+    theme: 'forest',
     grid,
     levels: new Uint8Array(grid.flags.length),
     spawn,
@@ -64,6 +65,7 @@ export function createFlatWorld(seed: number, radius = 11): WorldData {
     trees: [],
     props: [],
     sites: null,
+    lakes: null,
     fallback: false,
   };
 }

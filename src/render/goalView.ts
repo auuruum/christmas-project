@@ -71,7 +71,7 @@ export class GoalView {
       }
     }
     for (const name of ['Tree_Lights', 'Tree_Star']) {
-      const m = findMaterial(level.tree, name);
+      const m = level.tree ? findMaterial(level.tree, name) : null;
       if (m) {
         m.emissiveIntensity = 0.05;
         this.treeGlow.push(m);

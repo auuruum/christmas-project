@@ -6,6 +6,12 @@ atsarginis išdėstymas (`fallback.ts`). `createFlatWorld` lieka testams (plokš
 
 ## Sutartis
 
+- Kiekvienas gaublys turi savo generatorių (`themes.ts`: `themeForGlobe` → `generateFor`). Miškas –
+  `generate.ts`, ežerai – `lakes.ts` (`generateLakes`, spindulys 13): didysis ežeras su žvaigždės
+  raštu ir laišku, du maži su ledo luitais, pastogė su laužu prie kranto, takai aplink ledu.
+  `WorldData.theme` pasako, kuris; `sites` – miško, `lakes` – ežerų užduočių vietos (kitas – `null`).
+  Tiltų ir olos generatorių dar nėra – jie naudoja miško.
+
 - Etapai tokia tvarka: `heightmap → terraces → biomes → pois → roads → goals → props → rules →
 validate`. Taisyklės įsiterpia etape `rules` (pagal taisyklės id) per `WorldGenHook`.
 - `validate` užlieja nuo pradžios per praeinamas plyteles, atsižvelgdama į kliūtis ir elfo

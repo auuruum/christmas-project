@@ -10,7 +10,7 @@ import { IDLE, InputTransforms, wasPressed, type InputFrame } from '../input/act
 import { RuleManager } from '../rules/manager';
 import type { RuleDef, TickPhase, ViewHost } from '../rules/rule';
 import { Stats } from '../stats/stats';
-import { generateWorld } from '../world/generate';
+import { generateFor, themeForGlobe } from '../world/themes';
 import { TileFlag } from '../world/grid';
 import type { Obstacle, WorldData } from '../world/types';
 import { ZoneSystem } from '../zones/zones';
@@ -97,7 +97,7 @@ export class Simulation {
     this.globeIndex = opts.globeIndex ?? 1;
     this.seed = opts.seed;
     this.rng = createRng(hash32(opts.seed, this.globeIndex));
-    this.world = opts.world ?? generateWorld({ seed: opts.seed });
+    this.world = opts.world ?? generateFor(themeForGlobe(this.globeIndex), opts.seed);
     this.zones = new ZoneSystem(this.world.grid);
     const { x, z } = this.world.spawn;
     this.player = {
