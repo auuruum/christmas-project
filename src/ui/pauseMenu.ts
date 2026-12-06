@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { t, type StringKey } from '../i18n';
 
 export interface PauseHandlers {
   /** The pause button: opening is a game state change, so the game does it. */
@@ -13,6 +13,7 @@ export class PauseMenu {
   readonly button = document.createElement('button');
   private readonly root = document.createElement('div');
   private readonly resume: HTMLButtonElement;
+  private readonly home: HTMLButtonElement;
   private readonly seedLine = document.createElement('p');
   /** Focus before the dialog opened; given back when it closes. */
   private lastFocus: HTMLElement | null = null;
@@ -61,12 +62,13 @@ export class PauseMenu {
     controls.textContent = coarse
       ? `${t('menu.controlsTouch')} · ${t('pause.zoomTouch')}`
       : t('menu.controls');
+    this.home = this.action(t('pause.tree'), () => {
+      handlers.onReturnToTree();
+    });
     card.append(
       title,
       this.resume,
-      this.action(t('pause.tree'), () => {
-        handlers.onReturnToTree();
-      }),
+      this.home,
       this.action(t('pause.quit'), () => {
         handlers.onQuit();
       }),
@@ -85,8 +87,10 @@ export class PauseMenu {
     this.button.hidden = !on;
   }
 
-  show(seed: number): void {
+  /** `home`: the label of the way back to the start (the tree, the campfire). */
+  show(seed: number, home: StringKey = 'pause.tree'): void {
     this.seedLine.textContent = t('pause.seed', { seed });
+    this.home.textContent = t(home);
     const active = document.activeElement;
     this.lastFocus = active instanceof HTMLElement && active !== this.button ? active : null;
     this.root.hidden = false;

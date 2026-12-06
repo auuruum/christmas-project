@@ -34,6 +34,14 @@ Finale žvaigždė vėl įsižiebia, o laikrodis išmuša Kūčių vidurnaktį.
   paskutinė prisiminimo scena, Kalėdų Senelio rogės skrenda link kalno. Laikrodis muša vidurnaktį,
   titruose – visų Grinčo trukdžių sąrašas.
 
+- **Užšalę ežerai (2026-12-06).** Antras gaublys atsirakina įveikus mišką; „Žaisti“ veda į pirmą
+  neįveiktą gaublį, įveiktus galima žaisti iš naujo. Ledas – branduolio mechanika (lėtas
+  įsibėgėjimas, 2–3 m slydimas, platūs posūkiai). Trys užduotys: **Įšalusios dovanos** (luitą
+  sudaužo tik greitas smūgis), **Čiuožimo raštas** (Kelrodė žvaigždė ant ledo), **Laiškas vėjyje**
+  (vėjo nešamas laiškas; ištrauka „Brangus Kalėdų Seneli, ar galėtum vieną kartą…“).
+  Prisiminimas II – mažasis Grinčas atiduoda laišką vėjui. Plonas ledas – būsimo trukdžio idėja.
+  Plačiau – [lore/Vietos/2 Užšalę ežerai](../lore/Vietos/2%20U%C5%BE%C5%A1al%C4%99%20e%C5%BEerai.md).
+
 - **Šukės išvaizda (K24).** Auksiškai balta kristalo šukė (žvaigždės spindulio gabalas), lėtai
   sukasi ir mirga; iš jos į viršų kyla silpnas šviesos stulpas, matomas iš toli (orientyras).
   Paėmus – įskrenda į elfo žibintą.

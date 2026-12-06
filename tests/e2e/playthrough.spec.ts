@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { playWholeGlobe } from './playthrough';
 
-test('desktop: room → globe 1 → 3/3 shards → memory → room, then a fresh run', async ({ page }) => {
+test('desktop: forest → memory I → lakes → memory II → room, then a fresh run', async ({
+  page,
+}) => {
   test.slow();
   await playWholeGlobe(
     page,
