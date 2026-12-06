@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="lt">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>HUD eskizai · Supurtytos Kalėdos</title>
+    <link rel="stylesheet" href="assets/fonts.css" />
+    <link rel="stylesheet" href="hud.css" />
+  </head>
+  <body>
+    <main class="lab">
+      <header class="lab-head">
+        <div>
+          <p>Supurtytos Kalėdos</p>
+          <h1>HUD eskizai</h1>
+        </div>
+        <a class="open-preview" id="open-preview" href="?view=game"
+          >Atverti be rėmo <span aria-hidden="true">↗</span></a
+        >
+      </header>
+      <div class="lab-options">
+        <label
+          >Ekranas<select id="device">
+            <option value="desktop">Kompiuteris</option>
+            <option value="portrait">Telefonas · stačias</option>
+            <option value="landscape">Telefonas · gulsčias</option>
+          </select></label
+        >
+        <label
+          >Gaublys<select id="scene">
+            <option value="forest">Eglių miškas</option>
+            <option value="lakes">Užšalę ežerai</option>
+          </select></label
+        >
+        <label>Būsena<select id="state"></select></label>
+        <label class="before"><input id="before" type="checkbox" /> Dabartinis HUD</label>
+      </div>
+      <section class="well" aria-label="Žaidimo peržiūra">
+        <div class="frame" id="frame">
+          <section class="stage" id="stage" aria-label="HUD prototipas">
+            <img class="world" id="world" alt="" />
+            <div class="game-ui" id="game-ui"></div>
+            <dialog class="detail" id="detail" aria-labelledby="detail-title"></dialog>
+          </section>
+        </div>
+      </section>
+      <footer class="lab-foot">
+        <nav class="switcher" aria-label="HUD variantai">
+          <button id="prev" class="step" type="button" aria-label="Ankstesnis variantas">←</button>
+          <div class="variants" id="variants"></div>
+          <button id="next" class="step" type="button" aria-label="Kitas variantas">→</button>
+        </nav>
+        <p class="variant-note" id="variant-note" aria-live="polite"></p>
+        <p class="lab-note" id="lab-note"></p>
+      </footer>
+    </main>
+    <a id="back" class="back" href="./">← HUD eskizai</a>
+    <script>
+      'use strict';
+
+      // Standalone visual prototype. These snapshots do not import or mutate the game.
+      const variants = [
+        ['a', 'Žibintas', 'Užduotis kairėje, pavojus dešinėje. Visa kita atveriama tik prireikus.'],
+        [
+          'b',
+          'Užrašinė',
+          'Atviras užduočių lapas su atliktais, esamais ir dar laukiančiais žingsniais.',
+        ],
+        [
+          'c',
+          'Kompasas',
+          'Šukės ir purtymo ciferblatas viršuje; esamas uždavinys atskirtas apačioje.',
+        ],
+        ['d', 'Kadro juosta', 'Viena viršutinė juosta: vieta, užduotis, šukės ir purtymo būsena.'],
+        ['e', 'Kelrodė', 'Tekstas tiesiai ant kadro. Šukės sudaro ženklą, o ne užpildytą juostą.'],
+      ];
+      const devices = { desktop: [1280, 720], portrait: [412, 915], landscape: [915, 412] };
+      const copy = {
+        'hud.goals': 'Užduotys',
+        'hud.completed': 'Atlikta',
+        'hud.later': 'Vėliau',
+        'hud.shards': 'Šukės',
+        'hud.shardCount': 'Surinktos šukės: {n} iš 3',
+        'hud.shardPick': 'Pasiimk šukę',
+        'hud.shardAppeared': 'Prieik prie šviečiančios šukės ir pasiimk ją.',
+        'hud.shardCollected': 'Šukė surinkta',
+        'hud.shardCollectedBody': 'Gaublyje surinkta {n} iš 3 šukių.',
+        'hud.grinch': 'Grinčas',
+        'hud.grinchMeter': 'Grinčo purtymo matuoklis',
+        'hud.curses': 'Prakeiksmai',
+        'hud.curseBook': 'Grinčo prakeiksmai',
+        'hud.shake': 'Grinčas purto gaublį!',
+        'hud.reverse': 'Kairė ir dešinė sukeistos · 4 s',
+        'hud.bells': 'Varpų tvarka',
+        'hud.bellSequence': 'Mažas, didelis, vidutinis. Toliau – {next}.',
+        'hud.bell1': 'didelis varpas',
+        'hud.bell2': 'vidutinis varpas',
+        'hud.bellDone': 'Visi varpai suskambo.',
+        'hud.letter': 'Rastas laiškas',
+        'hud.letterBody': '„Brangus Kalėdų Seneli, ar galėtum vieną kartą…“',
+        'hud.lampLit': 'Žibintas uždegtas',
+        'hud.lampLeft': 'Liko uždegti vieną žibintą.',
+        'act.light': 'Uždegti',
+        'act.pickup': 'Paimti šukę',
+        'act.ring': 'Skambinti',
+        'act.none': 'Veiksmas',
+        'act.space': 'Tarpas',
+        'act.pause': 'Pauzė',
+        'act.resume': 'Tęsti',
+        'act.close': 'Uždaryti',
+        'act.left': 'Sukti kamerą į kairę',
+        'act.right': 'Sukti kamerą į dešinę',
+        'act.full': 'Visu ekranu',
+        'globe.forest': 'Užburtas eglių miškas',
+        'globe.lakes': 'Užšalę ežerai',
+        'lights.title': 'Žiburių kelias',
+        'lights.hint': 'Prieik prie žibintų ir uždek juos.',
+        'lights.long':
+          'Uždek keturis aikštės žibintus. Priėjus prie žibinto atsiras veiksmas „Uždegti“.',
+        'presents.title': 'Pasimetusios dovanos',
+        'presents.hint': 'Nešk dovanas prie tos pačios spalvos stogų.',
+        'presents.long':
+          'Rask tris dovanas. Kaspino spalva parodo, į kurį namelį reikia nunešti dovaną.',
+        'bells.title': 'Varpų giesmė',
+        'bells.hint': 'Skambink varpais akmenyje išraižyta tvarka.',
+        'bells.long':
+          'Giraitėje rask akmenį. Perskaityk jo ženklus ir skambink trimis varpais nurodyta tvarka.',
+        'blocks.title': 'Įšalusios dovanos',
+        'blocks.hint': 'Įsibėgėk ant ledo ir trenkis į luitą.',
+        'blocks.long':
+          'Trijuose ledo luituose įšalo dovanos. Įsibėgėk per ledą: nuo lėto smūgio luitas tik sutrūkinės.',
+        'star.title': 'Čiuožimo raštas',
+        'star.hint': 'Čiuožk nuo vieno švytinčio taško prie kito.',
+        'star.long':
+          'Ant didžiojo ežero rask švytintį tašką. Čiuožk nuo vieno taško prie kito, kol nubrėši Kelrodę žvaigždę.',
+        'letter.title': 'Laiškas vėjyje',
+        'letter.hint': 'Pasivyk vėjo nešamą laišką.',
+        'letter.long': 'Vėjas neša seną laišką per ledą. Pasivyk laišką ir užvažiuok ant jo.',
+        'curse.snow': 'Klampios pusnys',
+        'curse.snowBody': 'Pusnyse judi perpus lėčiau.',
+        'curse.coal': 'Anglių lietus',
+        'curse.coalBody': 'Netoli sudužusi anglis 3 sekundėms aptemdo ekraną.',
+        'curse.signs': 'Apversti ženklai',
+        'curse.signsBody': 'Užlipus ant ženklo, kairė ir dešinė susikeičia 5 sekundėms.',
+      };
+      const t = (key, values = {}) => copy[key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
+      const worlds = {
+        forest: {
+          no: 'I',
+          goals: ['lights', 'presents', 'bells'],
+          states: {
+            play: ['Įprastas žaidimas', { goal: 1, n: 1, total: 3, meter: 42, curses: 2 }],
+            interact: [
+              'Prie žibinto',
+              { goal: 0, n: 2, total: 4, meter: 59, curses: 2, verb: 'light', after: 'lit' },
+            ],
+            lit: [
+              'Žibintas uždegtas',
+              { goal: 0, n: 3, total: 4, meter: 68, curses: 2, event: 'lit' },
+            ],
+            bells: [
+              'Varpų seka',
+              { goal: 2, n: 1, total: 3, meter: 75, curses: 2, verb: 'ring', bells: true },
+            ],
+            shake: [
+              'Pirmas purtymas',
+              { goal: 1, n: 1, total: 3, meter: 100, curses: 3, event: 'shake' },
+            ],
+            status: [
+              'Aktyvus trukdis',
+              { goal: 1, n: 2, total: 3, meter: 18, curses: 3, event: 'status' },
+            ],
+            reward: [
+              'Pasiimk šukę',
+              {
+                goal: 1,
+                n: 3,
+                total: 3,
+                meter: 62,
+                curses: 2,
+                verb: 'pickup',
+                after: 'shard',
+                reward: true,
+              },
+            ],
+            shard: [
+              'Šukė surinkta',
+              { goal: 2, n: 0, total: 3, meter: 70, curses: 2, event: 'shard' },
+            ],
+          },
+        },
+        lakes: {
+          no: 'II',
+          goals: ['blocks', 'star', 'letter'],
+          states: {
+            play: ['Įprastas žaidimas', { goal: 0, n: 1, total: 3, meter: 42, curses: 2 }],
+            interact: ['Čiuožimo raštas', { goal: 1, n: 2, total: 5, meter: 59, curses: 2 }],
+            shake: [
+              'Pirmas purtymas',
+              { goal: 1, n: 2, total: 5, meter: 100, curses: 3, event: 'shake' },
+            ],
+            status: [
+              'Aktyvus trukdis',
+              { goal: 1, n: 3, total: 5, meter: 18, curses: 3, event: 'status' },
+            ],
+            letter: [
+              'Rastas laiškas',
+              {
+                goal: 2,
+                n: 1,
+                total: 1,
+                meter: 62,
+                curses: 2,
+                event: 'letter',
+                reward: true,
+                verb: 'pickup',
+                after: 'shard',
+              },
+            ],
+            reward: [
+              'Pasiimk šukę',
+              {
+                goal: 0,
+                n: 3,
+                total: 3,
+                meter: 62,
+                curses: 2,
+                verb: 'pickup',
+                after: 'first',
+                reward: true,
+              },
+            ],
+            first: [
+              'Pirma šukė surinkta',
+              { goal: 1, n: 0, total: 5, meter: 70, curses: 2, event: 'shard' },
+            ],
+            shard: [
+              'Gaublys įveiktas',
+              { goal: 2, n: 1, total: 1, meter: 70, curses: 2, event: 'shard', done: true },
+            ],
+          },
+        },
+      };
+
+      const paths = {
+        lantern:
+          '<path d="M9 5V3h6v2M8 5h8l2 4H6l2-4ZM7 9v10m10-10v10M5 19h14v2H5zM10 15l2-4 2 4-2 2-2-2Z"/>',
+        gift: '<path d="M3 9h18v4H3zM5 13v8h14v-8M12 9v12M8 9C3 8 6 2 9 5l3 4m4 0c5-1 2-7-1-4l-3 4"/>',
+        bell: '<path d="M18.5 17h-13l1.5-2.5V10a5 5 0 0 1 10 0v4.5l1.5 2.5ZM10 20c1 1.4 3 1.4 4 0m-2-15V3"/>',
+        ice: '<path d="m3 13 3-7 11-2 4 7-3 8H7l-4-6Zm3-7 5 5 6-7m-6 7 3 8m-3-8-8 2m8-2 10 0"/>',
+        star: '<path d="M12 2.5c1.3 6.8 2.7 8.2 9.5 9.5-6.8 1.3-8.2 2.7-9.5 9.5-1.3-6.8-2.7-8.2-9.5-9.5 6.8-1.3 8.2-2.7 9.5-9.5Z"/>',
+        letter: '<path d="M3 6h18v12H3zM3 7l9 6 9-6"/>',
+        grinch: '<path d="m3 8 6 2 3 3 3-3 6-2M5 12l4 2m10-2-4 2m-6 4c2.5 1 3.5 1 6 0"/>',
+        curse: '<path d="M13 2 5 13h6l-1 9 9-12h-6l1-8Z"/>',
+        pause: '<path d="M9 5v14m6-14v14" stroke-width="2.5"/>',
+        right: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
+        chevron: '<path d="m9 6 6 6-6 6"/>',
+        check: '<path d="m5 12 4 4L19 6"/>',
+        close: '<path d="m6 6 12 12M18 6 6 18"/>',
+        rotLeft: '<path d="M4 10a8 8 0 1 1 2 8m-3-4 1-5 5 1"/>',
+        rotRight: '<path d="M20 10a8 8 0 1 0-2 8m3-4-1-5-5 1"/>',
+        full: '<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
+        book: '<path d="M5 4h13v16H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm-1 13h14M8 8h6m-6 4h6"/>',
+        lock: '<path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"/>',
+      };
+      const glyph = (name, className = '') =>
+        `<svg class="icon ${className}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
+      const goalGlyph = {
+        lights: 'lantern',
+        presents: 'gift',
+        bells: 'bell',
+        blocks: 'ice',
+        star: 'star',
+        letter: 'letter',
+      };
+      const shard = (filled, i) =>
+        `<svg class="facet facet-${i}${filled ? ' found' : ''}" viewBox="0 0 24 28" aria-hidden="true"><path d="m12 1 8 9-3 9-12 8 1-13z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path class="facet-light" d="m12 1 8 9-9 5-6 12 1-13z"/><path class="facet-dark" d="m20 10-3 9-12 8 6-12z"/></svg>`;
+
+      const id = (name) => document.getElementById(name);
+      const stage = id('stage');
+      const game = id('game-ui');
+      const dialog = id('detail');
+      const params = new URLSearchParams(location.search);
+      const full = params.get('view') === 'game';
+      const deviceForWindow = () =>
+        matchMedia('(max-width: 700px) and (orientation: portrait)').matches
+          ? 'portrait'
+          : matchMedia('(max-height: 530px) and (orientation: landscape)').matches
+            ? 'landscape'
+            : 'desktop';
+      const known = (obj, key, fallback) => (Object.hasOwn(obj, key) ? key : fallback);
+      let variant = Math.max(
+        0,
+        variants.findIndex(([key]) => key === params.get('variant')),
+      );
+      let scene = known(worlds, params.get('scene'), 'forest');
+      let device = known(devices, params.get('device'), deviceForWindow());
+      let state = known(worlds[scene].states, params.get('state'), 'play');
+      let before = params.get('before') === '1';
+      let rotation = 0;
+      let bellProgress = null;
+      let lastFocus = null;
+      let positionFallback = false;
+
+      const values = () => {
+        const world = worlds[scene];
+        const sample = world.states[state][1];
+        const item = world.goals[sample.goal];
+        const collected = sample.done ? 3 : sample.goal;
+        return {
+          ...sample,
+          world,
+          item,
+          collected,
+          n: bellProgress ?? sample.n,
+          title: t(
+            sample.done ? 'hud.shardCollected' : sample.reward ? 'hud.shardPick' : `${item}.title`,
+          ),
+          hint: sample.done
+            ? t('hud.shardCollectedBody', { n: 3 })
+            : t(sample.reward ? 'hud.shardAppeared' : `${item}.hint`),
+        };
+      };
+
+      const button = (action, label, icon, className = '', inner = '', attrs = '') =>
+        `<button type="button" class="${className}" data-action="${action}" aria-label="${label}" ${attrs}>${icon ? glyph(icon) : ''}${inner}</button>`;
+      const hudIcon = (action, key, icon, className = '') =>
+        button(
+          action,
+          t(key),
+          icon,
+          `hud-button ${className}`,
+          '',
+          ['pause', 'goals', 'curses'].includes(action) ? 'aria-haspopup="dialog"' : '',
+        );
+      const readout = (d, extra = '') =>
+        `<div class="shards ${extra}" role="img" aria-label="${t('hud.shardCount', { n: d.collected })}"><span class="shard-set">${[1, 2, 3].map((i) => shard(i <= d.collected, i)).join('')}</span><span class="shard-count">${d.collected}<span class="total">/3</span></span><span class="shard-label">${t('hud.shards')}</span></div>`;
+      const progress = (d) =>
+        `<span class="task-progress" aria-label="${d.done ? t('hud.completed') : `${d.n} iš ${d.total}`}">${d.done ? glyph('check') : `${d.n}<span class="total">/${d.total}</span>`}</span>`;
+      const place = (d) =>
+        `<span class="place"><span class="chapter">${d.world.no}</span><span class="place-name">${t(`globe.${scene}`)}</span></span>`;
+      const curses = (d) =>
+        button(
+          'curses',
+          `${t('hud.curseBook')}: ${d.curses}`,
+          'curse',
+          'hud-button curse-button',
+          `<span class="curse-word">${t('hud.curses')}</span><strong>${d.curses}</strong>`,
+          'aria-haspopup="dialog"',
+        );
+      const pause = () => hudIcon('pause', 'act.pause', 'pause');
+      const fullButton = () =>
+        document.fullscreenEnabled
+          ? hudIcon('fullscreen', 'act.full', 'full', 'fullscreen-control')
+          : '';
+      const meter = (d, dial = false) => {
+        const body = dial
+          ? `<svg class="dial-face" viewBox="0 0 64 48" aria-hidden="true"><path class="dial-track" d="M6 40a26 26 0 0 1 52 0" pathLength="100"/><path class="dial-fill" d="M6 40a26 26 0 0 1 52 0" pathLength="100"/><path class="dial-needle" d="M32 40V21"/><circle cx="32" cy="40" r="3"/></svg>`
+          : `<span class="meter-bar"><span></span></span>`;
+        return `<div class="meter ${dial ? 'dial' : ''}${d.meter >= 75 ? ' is-high' : ''}" role="meter" aria-label="${t('hud.grinchMeter')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${d.meter}" style="--meter:${d.meter};--needle:${d.meter * 1.8 - 90}deg">${dial ? body : glyph('grinch')}<span class="meter-label">${t('hud.grinch')}</span>${dial ? '' : body}</div>`;
+      };
+      const task = (d, className = '') =>
+        `<button type="button" class="task ${className}" data-action="goals" aria-haspopup="dialog"><span class="task-symbol">${glyph(d.reward ? 'star' : d.done ? 'check' : goalGlyph[d.item])}</span><span class="task-text"><strong class="task-title">${d.title}</strong><span class="task-hint">${d.hint}</span></span>${progress(d)}${glyph('chevron', 'task-chevron')}</button>`;
+      const goalList = (d, expanded) =>
+        `<ol class="goal-list">${d.world.goals
+          .map((goal, i) => {
+            const past = i < d.goal || d.done;
+            const active = i === d.goal && !d.done;
+            return `<li class="goal-row${past ? ' past' : ''}${active ? ' current' : ''}"><span class="goal-marker">${glyph(past ? 'check' : active ? goalGlyph[goal] : 'lock')}</span><div><strong>${t(`${goal}.title`)}</strong>${active ? `<p>${expanded ? t(`${goal}.long`) : d.hint}</p>` : ''}</div>${active ? progress(d) : `<span class="goal-state">${t(past ? 'hud.completed' : 'hud.later')}</span>`}</li>`;
+          })
+          .join('')}</ol>`;
+
+      const layouts = [
+        (d) =>
+          `<div class="a-left">${place(d)}<div class="lamp-plate">${readout(d)}${task(d)}</div></div><div class="a-right"><div class="key-row">${curses(d)}${pause()}${fullButton()}</div>${meter(d)}</div>`,
+        (d) =>
+          `<div class="b-left">${readout(d)}${meter(d)}</div><div class="b-right"><div class="key-row">${curses(d)}${pause()}${fullButton()}</div><section class="notebook" aria-label="${t('hud.goals')}"><div class="notebook-head">${place(d)}<button type="button" class="paper-action" data-action="goals" aria-haspopup="dialog">${glyph('book')}<span>${t('hud.goals')}</span>${glyph('chevron')}</button></div>${goalList(d, false)}${task(d, 'paper-compact')}</section></div>`,
+        (d) =>
+          `<div class="c-top"><div class="c-place">${place(d)}</div><div class="instrument">${readout(d)}${meter(d, true)}</div><div class="key-row">${curses(d)}${pause()}${fullButton()}</div></div><div class="c-task">${task(d)}</div>`,
+        (d) =>
+          `<div class="d-shell"><div class="d-rail">${place(d)}${task(d)}<div class="rail-stats">${readout(d)}${meter(d)}</div><div class="key-row">${curses(d)}${pause()}${fullButton()}</div></div></div>`,
+        (d) =>
+          `<div class="e-veil" aria-hidden="true"></div><div class="e-left">${readout(d, 'constellation')}${place(d)}</div><div class="e-right"><div class="key-row">${curses(d)}${pause()}${fullButton()}</div>${meter(d)}</div><div class="e-task">${task(d)}</div>`,
+      ];
+
+      function feedback(d) {
+        if (d.bells) {
+          const order = [0, 2, 1];
+          const summary =
+            d.n === 3 ? t('hud.bellDone') : t('hud.bellSequence', { next: t(`hud.bell${d.n}`) });
+          return `<section class="signal bell-strip" aria-label="${summary}"><strong>${t('hud.bells')}</strong><ol>${order.map((size, i) => `<li class="bell-slot bell-${size}${i < d.n ? ' rung' : ''}${i === d.n ? ' next-bell' : ''}">${glyph('bell')}${i < d.n ? glyph('check', 'bell-tick') : ''}</li>`).join('')}</ol></section>`;
+        }
+        if (d.event === 'shake')
+          return `<section class="signal curse-signal" role="status">${glyph('curse', 'signal-icon')}<div><p class="shake-title">${t('hud.shake')}</p><strong>${t('curse.signs')}</strong><p>${t('curse.signsBody')}</p></div></section>`;
+        if (d.event === 'status')
+          return `<div class="signal status-signal" role="status">${glyph('curse')}<strong>${t('hud.reverse')}</strong></div>`;
+        const event = {
+          lit: ['hud.lampLit', 'hud.lampLeft', 'lantern'],
+          shard: ['hud.shardCollected', 'hud.shardCollectedBody', 'star'],
+          letter: ['hud.letter', 'hud.letterBody', 'letter'],
+        }[d.event];
+        return event
+          ? `<div class="signal toast" role="status">${glyph(event[2], 'signal-icon')}<div><strong>${t(event[0])}</strong><p>${t(event[1], { n: d.collected })}</p></div></div>`
+          : '';
+      }
+
+      function controls(d, format) {
+        const verb = d.verb && !(d.bells && d.n === 3) ? d.verb : null;
+        if (format === 'desktop')
+          return verb
+            ? button(
+                'interact',
+                t(`act.${verb}`),
+                null,
+                'interact desktop-interact',
+                `<kbd>${t('act.space')}</kbd><strong>${t(`act.${verb}`)}</strong>`,
+              )
+            : '';
+        return `<div class="joystick" aria-hidden="true"><span></span></div><div class="touch-actions">${button('interact', t(`act.${verb || 'none'}`), verb === 'ring' ? 'bell' : verb === 'pickup' ? 'star' : 'lantern', 'interact touch-interact', `<strong>${t(`act.${verb || 'none'}`)}</strong>`, verb ? '' : 'disabled')}<div class="camera-buttons">${hudIcon('rotate-left', 'act.left', 'rotLeft')}${hudIcon('rotate-right', 'act.right', 'rotRight')}</div></div>`;
+      }
+
+      function currentQuery(overrides = {}) {
+        return new URLSearchParams({
+          variant: variants[variant][0],
+          device,
+          scene,
+          state,
+          ...(before ? { before: '1' } : {}),
+          ...overrides,
+        });
+      }
+
+      function sizeStage() {
+        const well = stage.closest('.well');
+        const frame = id('frame');
+        const [width, height] = devices[device];
+        if (full) {
+          stage.dataset.format = deviceForWindow();
+          return;
+        }
+        const scale = Math.min(1, well.clientWidth / width, well.clientHeight / height);
+        frame.style.width = `${width * scale}px`;
+        frame.style.height = `${height * scale}px`;
+        stage.style.width = `${width}px`;
+        stage.style.height = `${height}px`;
+        stage.style.transform = `scale(${scale})`;
+      }
+
+      function setWorldImage() {
+        const format = full ? deviceForWindow() : device;
+        const suffix =
+          !before && format !== 'desktop' && rotation ? `-${rotation < 0 ? 'left' : 'right'}` : '';
+        const filename = `${before ? 'original-' : ''}${scene}-${format}${suffix}.jpg`;
+        const world = id('world');
+        if (world.getAttribute('src') !== `assets/${filename}`) world.src = `assets/${filename}`;
+      }
+
+      function render() {
+        const oldAction = game.contains(document.activeElement)
+          ? document.activeElement.dataset.action
+          : null;
+        dialog.close();
+        id('device').value = device;
+        id('scene').value = scene;
+        id('before').checked = before;
+        id('state').innerHTML = Object.entries(worlds[scene].states)
+          .map(([key, [label]]) => `<option value="${key}">${label}</option>`)
+          .join('');
+        id('state').value = state;
+        id('state').disabled = before;
+        for (const [i, mark] of [...id('variants').children].entries())
+          mark.setAttribute('aria-pressed', String(i === variant));
+        id('variant-note').textContent = variants[variant][2];
+        id('lab-note').textContent = before
+          ? 'Dabartinis HUD · užfiksuotas įprasto žaidimo kadras'
+          : `${devices[device].join(' × ')} · Žaidimo kadras ir imituojama HUD būsena`;
+        id('open-preview').href = `?${currentQuery({ view: 'game' })}`;
+        id('back').href = `?${currentQuery()}`;
+        try {
+          history.replaceState(null, '', `?${currentQuery(full ? { view: 'game' } : {})}`);
+        } catch {
+          /* Local file previews can still run without URL updates. */
+        }
+        const format = full ? deviceForWindow() : device;
+        const d = values();
+        stage.dataset.format = format;
+        stage.dataset.variant = variants[variant][0];
+        stage.dataset.event = d.event ?? (d.bells ? 'bells' : 'none');
+        stage.dataset.verb = d.verb ?? '';
+        setWorldImage();
+        game.hidden = before;
+        game.innerHTML = before ? '' : layouts[variant](d) + feedback(d) + controls(d, format);
+        const stack =
+          variant === 3
+            ? '.d-shell'
+            : format === 'portrait'
+              ? ['.a-left', '.b-right'][variant]
+              : null;
+        const signal = game.querySelector('.signal');
+        if (stack && signal) {
+          signal.classList.add('is-stacked');
+          game.querySelector(stack).append(signal);
+        }
+        sizeStage();
+        if (oldAction) {
+          const replacement = game.querySelector(`[data-action="${oldAction}"]:not(:disabled)`);
+          (
+            replacement ??
+            (positionFallback
+              ? (game.querySelector('.task:not(.paper-compact)') ??
+                game.querySelector('.paper-action'))
+              : null)
+          )?.focus({ preventScroll: true });
+        }
+        positionFallback = false;
+      }
+
+      function changeState(next) {
+        state = next;
+        bellProgress = null;
+        render();
+      }
+
+      function changeVariant(next) {
+        if (before) before = false;
+        variant = (next + variants.length) % variants.length;
+        render();
+      }
+
+      function openDetail(type, trigger) {
+        if (dialog.open) {
+          dialog.close();
+          return;
+        }
+        const d = values();
+        const title = t(
+          type === 'goals' ? 'hud.goals' : type === 'curses' ? 'hud.curseBook' : 'act.pause',
+        );
+        const curseIds = ['snow', 'coal', 'signs'];
+        let content = '';
+        if (type === 'goals') {
+          content =
+            (d.reward ? `<p class="detail-lead">${t('hud.shardAppeared')}</p>` : '') +
+            goalList(d, true);
+        } else if (type === 'curses') {
+          content = `<ol class="curse-list">${curseIds
+            .slice(0, d.curses)
+            .map(
+              (id, i) =>
+                `<li><span class="curse-no">#${[1, 3, 4][i]}</span><div><strong>${t(`curse.${id}`)}</strong><p>${t(`curse.${id}Body`)}</p></div></li>`,
+            )
+            .join('')}</ol>`;
+        } else {
+          content = `<p>${t(`globe.${scene}`)}</p><button class="resume" type="button" data-action="close">${t('act.resume')}</button>`;
+        }
+        lastFocus = trigger;
+        dialog.dataset.kind = type;
+        dialog.innerHTML = `<header><h2 id="detail-title">${title}</h2>${button('close', t('act.close'), 'close', 'hud-button')}</header>${content}`;
+        dialog.show();
+        if (type === 'pause') game.inert = true;
+        dialog
+          .querySelector(type === 'pause' ? '.resume' : 'button')
+          .focus({ preventScroll: true });
+      }
+
+      dialog.addEventListener('close', () => {
+        game.inert = false;
+        if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true });
+        lastFocus = null;
+      });
+
+      function interact() {
+        const d = values();
+        if (d.bells && d.n < 3) {
+          bellProgress = d.n + 1;
+          render();
+        } else if (d.after) {
+          positionFallback = true;
+          changeState(d.after);
+        }
+      }
+
+      stage.addEventListener('click', (event) => {
+        const target = event.target.closest('button[data-action]');
+        if (!target) {
+          if (event.target === id('world') && dialog.open) dialog.close();
+          return;
+        }
+        const { action } = target.dataset;
+        if (['goals', 'curses', 'pause'].includes(action)) openDetail(action, target);
+        if (action === 'close') dialog.close();
+        if (action === 'interact') interact();
+        if (action === 'fullscreen') {
+          if (document.fullscreenElement) void document.exitFullscreen();
+          else void stage.requestFullscreen().catch(() => {});
+        }
+        if (action === 'rotate-left' || action === 'rotate-right') {
+          const turn = action === 'rotate-left' ? -1 : 1;
+          rotation = rotation === turn ? 0 : turn;
+          setWorldImage();
+        }
+      });
+      stage.addEventListener('pointerdown', (event) => {
+        const stick = event.target.closest('.joystick');
+        if (!stick) return;
+        const pointer = event.pointerId;
+        const x = event.clientX;
+        const y = event.clientY;
+        const scale = stick.getBoundingClientRect().width / stick.offsetWidth;
+        const move = (e) => {
+          if (e.pointerId !== pointer) return;
+          const dx = (e.clientX - x) / scale;
+          const dy = (e.clientY - y) / scale;
+          const factor = Math.min(1, 24 / Math.hypot(dx, dy));
+          stick.style.setProperty('--dx', `${dx * factor}px`);
+          stick.style.setProperty('--dy', `${dy * factor}px`);
+        };
+        stick.setPointerCapture(pointer);
+        stick.addEventListener('pointermove', move);
+        stick.addEventListener(
+          'lostpointercapture',
+          () => {
+            stick.removeEventListener('pointermove', move);
+            stick.style.removeProperty('--dx');
+            stick.style.removeProperty('--dy');
+          },
+          { once: true },
+        );
+      });
+
+      id('variants').innerHTML = variants
+        .map(
+          ([key, label], i) =>
+            `<button type="button" data-variant="${i}" aria-pressed="false"><span>${key.toUpperCase()}</span>${label}</button>`,
+        )
+        .join('');
+      id('variants').addEventListener('click', (event) => {
+        const control = event.target.closest('[data-variant]');
+        if (control) changeVariant(Number(control.dataset.variant));
+      });
+      id('prev').addEventListener('click', () => changeVariant(variant - 1));
+      id('next').addEventListener('click', () => changeVariant(variant + 1));
+      id('device').addEventListener('change', (event) => {
+        device = event.target.value;
+        render();
+      });
+      id('scene').addEventListener('change', (event) => {
+        scene = event.target.value;
+        rotation = 0;
+        changeState('play');
+      });
+      id('state').addEventListener('change', (event) => changeState(event.target.value));
+      id('before').addEventListener('change', (event) => {
+        before = event.target.checked;
+        render();
+      });
+      window.addEventListener('keydown', (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+        const target = event.target;
+        if (target.closest('select, input, textarea, [contenteditable]')) return;
+        if (event.key === 'Escape' && !before) {
+          if (dialog.open) dialog.close();
+          else openDetail('pause', game.querySelector('[data-action="pause"]'));
+        }
+        if (event.key === 'Tab' && dialog.open && dialog.dataset.kind === 'pause') {
+          const controls = [...dialog.querySelectorAll('button')];
+          const next = controls.indexOf(document.activeElement) + (event.shiftKey ? -1 : 1);
+          event.preventDefault();
+          controls[(next + controls.length) % controls.length].focus({ preventScroll: true });
+        }
+        if (dialog.open) return;
+        if (!full && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+          event.preventDefault();
+          changeVariant(variant + (event.key === 'ArrowLeft' ? -1 : 1));
+        }
+        if (!before && event.code === 'Space' && values().verb && !target.closest('button, a')) {
+          event.preventDefault();
+          interact();
+        }
+      });
+      if (full) document.body.classList.add('full-preview');
+      new ResizeObserver(sizeStage).observe(stage.closest('.well'));
+      window.addEventListener('resize', () => {
+        if (full && stage.dataset.format !== deviceForWindow()) render();
+      });
+      render();
+    </script>
+  </body>
+</html>
