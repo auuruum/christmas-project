@@ -478,25 +478,118 @@ def small_props():
     asset(lp.join("Icicles", ice))
 
 
-def lakes_props():
-    rng = lp.rng_for("lakes")
-    # A chunky, slightly irregular block of clear ice; the game makes it see-through and puts a
-    # present inside.
-    block = lp.ico("Ice_Block", "ice", 0.5, 1, loc=(0, 0, 0.42), scale=(1.0, 1.0, 0.9), rng=rng,
-                   jit=0.05)
+def clip_band_edge(points, edge, sign):
+    clipped = []
+    for (a, v), (b, w) in zip(points, points[1:] + points[:1]):
+        keep_a = (v - edge) * sign >= 0
+        keep_b = (w - edge) * sign >= 0
+        if keep_a:
+            clipped.append((a, v))
+        if keep_a != keep_b:
+            clipped.append((a.lerp(b, (edge - v) / (w - v)), edge))
+    return clipped
+
+
+def ice_fracture(name, ice, slope, width, rng):
+    """Clip a narrow, irregular band to the real faces, sharing its crossings at each edge."""
+    cx, cy, height = slope
+    centre = Vector((0, 0, 0.42))
+    vertices = ice.data.vertices
+    values = [v.co.z - height + v.co.x * cx + v.co.y * cy + rng.uniform(-0.15, 0.15)
+              for v in vertices]
+    bm = bmesh.new()
+    for face in ice.data.polygons:
+        points = [(vertices[i].co, values[i]) for i in face.vertices]
+        if min(v for _, v in points) > width or max(v for _, v in points) < -width:
+            continue
+        band = clip_band_edge(clip_band_edge(points, -width, 1), width, -1)
+
+        def surface_vertex(p):
+            # A hair above the surface to avoid z-fighting, including at the shared edges.
+            return bm.verts.new(p + (p - centre).normalized() * 0.002)
+
+        if len(band) >= 3:
+            bm.faces.new([surface_vertex(p) for p, _ in band])
+        if len(band) == 4 and rng.random() < 0.65:
+            start = sum((p for p, _ in band), Vector()) / len(band)
+            end = start.lerp(max(points, key=lambda pv: abs(pv[1]))[0], 0.58)
+            offset = face.normal.cross(end - start).normalized() * width * 0.44
+            bm.faces.new([surface_vertex(p) for p in (start + offset, start - offset, end)])
+    return lp.new_object(name, bm, "iceCrack")
+
+
+def frozen_presents(rng):
+    ice = lp.ico("Ice_Block", "ice", 0.5, 1, loc=(0, 0, 0.42), scale=(1.0, 1.0, 0.9), rng=rng,
+                 jit=0.05)
     cap = lp.ico("IB_snow", "snow", 0.36, 1, loc=(0.04, 0.02, 0.8), scale=(1.1, 1.0, 0.28),
                  rng=rng, jit=0.03)
-    block = lp.join("Ice_Block", [block, cap])
-    for k, lines in enumerate((
-        [((-0.1, -0.49, 0.62), (0.35, 0, 0.6)), ((0.05, -0.5, 0.42), (-0.5, 0, -0.4))],
-        [((0.22, -0.46, 0.3), (0.2, 0, 1.0)), ((-0.32, -0.38, 0.5), (0.25, 0.7, -0.9)),
-         ((0.38, -0.3, 0.55), (0.1, -0.9, 0.3))],
-    )):
-        parts = [lp.box(f"IC{k}_{j}", "iceDeep", (0.025, 0.02, 0.3), loc=loc, rot=rot)
-                 for j, (loc, rot) in enumerate(lines)]
-        crack = lp.join(f"Ice_Crack_{k + 1}", parts)
+    crack_rng = lp.rng_for("ice-fractures")
+    cracks = [ice_fracture("Ice_Crack_1", ice, (0.53, -0.1, 0.42), 0.012, crack_rng),
+              ice_fracture("Ice_Crack_2", ice, (-0.55, 0.72, 0.47), 0.016, crack_rng)]
+    block = lp.join("Ice_Block", [ice, cap])
+    for crack in cracks:
         lp.parent(crack, block)
-    asset(block)
+    return block
+
+
+def frozen_boat():
+    rng = lp.rng_for("frozen-boat")
+    # The sheer line: a pointed, raised bow, flared sides and a flat transom.
+    sheer = [(0, -1.08, 0.57), (0.25, -0.83, 0.48), (0.45, -0.41, 0.42),
+             (0.49, 0.13, 0.4), (0.43, 0.64, 0.43), (0.33, 0.87, 0.46),
+             (-0.33, 0.87, 0.46), (-0.43, 0.64, 0.43), (-0.49, 0.13, 0.4),
+             (-0.45, -0.41, 0.42), (-0.25, -0.83, 0.48)]
+    bm = bmesh.new()
+    woods = ("woodDark", "wood", "woodLight")
+    # Outside bottom, strakes, gunwale and the sloped inside down to the floorboards.
+    profile = [(0.56, 0.79, 0.025, 0), (0.81, 0.9, 0.15, 0.15),
+               (0.95, 0.98, 0.3, 0.5), (1, 1, 0.4, 1), (0.88, 0.95, 0.4, 1),
+               (0.63, 0.81, 0.1, 0.15)]
+    rings = [[bm.verts.new((x * sx, y * sy, z + (sz - 0.4) * bow)) for x, y, sz in sheer]
+             for sx, sy, z, bow in profile]
+    bm.faces.new(rings[0]).material_index = 0
+    for a, b, material in zip(rings, rings[1:], (0, 1, 1, 0, 2)):
+        for i in range(len(sheer)):
+            j = (i + 1) % len(sheer)
+            bm.faces.new((a[i], a[j], b[j], b[i])).material_index = material
+    bm.faces.new(rings[-1]).material_index = 1
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    hull = lp.new_object("Boat", bm, woods[0])
+    for material in woods[1:]:
+        hull.data.materials.append(lp.mat(material))
+    parts = [hull]
+    for k, (width, y) in enumerate(((0.65, -0.44), (0.82, 0.16), (0.63, 0.66))):
+        parts.append(lp.box(f"BO_thwart{k}", "woodLight", (width, 0.15, 0.052),
+                            loc=(0, y, 0.31)))
+    parts.append(lp.ico("BO_snow", "snow", 0.26, 1, loc=(0, -0.67, 0.25),
+                        scale=(0.9, 1.05, 0.3), rng=rng, jit=0.025))
+    parts.append(lp.ico("BO_stern_snow", "snow", 0.24, 1, loc=(-0.13, 0.73, 0.39),
+                        scale=(1.1, 0.53, 0.25), rng=rng, jit=0.02))
+
+    # An oar rests across the gunwale; its blade and shaft share one axis.
+    grip, neck = Vector((-0.22, -0.18, 0.59)), Vector((0.78, 0.35, 0.27))
+    d = neck - grip
+    yaw = math.atan2(d.x, d.y)
+    pitch = math.atan2(d.z, math.hypot(d.x, d.y))
+    parts.append(lp.box("BO_oar", "woodDark", (0.04, d.length, 0.04),
+                        loc=(grip + neck) * 0.5, rot=(pitch, 0, -yaw)))
+    parts.append(lp.box("BO_blade", "wood", (0.15, 0.28, 0.035),
+                        loc=neck + d.normalized() * 0.11, rot=(pitch, 0, -yaw)))
+    boat = lp.join("Boat", parts)
+    boat.rotation_euler = (math.radians(3), math.radians(8), 0)
+    apply_transform(boat)
+    # Small jagged pressure ridges touch the hull, rather than a slab under the boat.
+    ice = [lp.ico(f"BO_ridge{k}", "ice", rng.uniform(0.12, 0.2), 1,
+                  loc=(x, y, 0.025), scale=(0.8, 1.25, 0.45), rng=rng, jit=0.025)
+           for k, (x, y) in enumerate(((0.34, -0.59), (0.41, -0.42), (0.45, -0.23),
+                                       (-0.37, 0.39), (-0.36, 0.56), (-0.31, 0.75),
+                                       (0.15, 0.79)))]
+    return lp.join("Boat", [boat, *ice])
+
+
+def lakes_props():
+    rng = lp.rng_for("lakes")
+    asset(frozen_presents(rng))
 
     # A lean-to: tall posts in front, the roof sloping down to a low log wall at the back.
     slope = math.atan2(0.9, 1.05)
@@ -552,23 +645,7 @@ def lakes_props():
                         rng=rng, jit=0.03))
     asset(lp.join("Reeds", reeds))
 
-    hull = lp.lathe("Boat", "wood", [(0.0, 0.0), (0.28, 0.02), (0.42, 0.14), (0.46, 0.3)],
-                    sides=8, cap=False)
-    hull.scale = (1.0, 2.3, 1.0)
-    apply_transform(hull)
-    boat = [
-        hull,
-        lp.box("BO_seat", "woodLight", (0.82, 0.16, 0.05), loc=(0, 0.1, 0.24)),
-        lp.cone("BO_oar", "woodDark", 0.025, 0.025, 1.3, sides=5, loc=(0.3, -0.5, 0.3),
-                rot=(math.radians(80), 0, math.radians(15))),
-        lp.ico("BO_snow", "snow", 0.4, 1, loc=(0, -0.35, 0.18), scale=(0.9, 1.4, 0.3), rng=rng,
-               jit=0.03),
-        lp.box("BO_ice", "ice", (1.3, 2.4, 0.04), loc=(0, 0, 0.1)),
-    ]
-    b = lp.join("Boat", boat)
-    b.rotation_euler = (0, math.radians(8), 0)
-    apply_transform(b)
-    asset(b)
+    asset(frozen_boat())
 
     sheet = lp.box("Letter", "paper", (0.36, 0.26, 0.015), loc=(0, 0, 0.01))
     seal = lp.cone("LE_seal", "berry", 0.04, 0.04, 0.012, sides=8, loc=(0, -0.02, 0.018))

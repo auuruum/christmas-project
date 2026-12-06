@@ -44,17 +44,32 @@ test('desktop: after the forest a click on the lakes globe flies into it', async
   expect(errors).toEqual([]);
 });
 
-test('desktop: the ice blocks, the star and the letter are drawn', async ({ page }) => {
+test('desktop: the boat is drawn and a slow hit reveals only the first crack', async ({ page }) => {
   const errors = await openRoom(page, ['forest']);
   await page.getByRole('button', { name: 'Žaisti' }).click();
   await page.waitForFunction(() => window.__game?.state === 'Playing');
   const names = await page.evaluate(() => {
     const scene = window.__game?.gameScene() as { getObjectByName(n: string): unknown } | undefined;
-    return ['Shelter', 'Campfire', 'Ice_Sheet', 'Aurora', 'Ice_Block', 'Letter'].filter(
+    return ['Shelter', 'Campfire', 'Ice_Sheet', 'Aurora', 'Ice_Block', 'Letter', 'Boat'].filter(
       (n) => scene?.getObjectByName(n) !== undefined,
     );
   });
-  expect(names).toEqual(['Shelter', 'Campfire', 'Ice_Sheet', 'Aurora', 'Ice_Block', 'Letter']);
+  expect(names).toEqual([
+    'Shelter',
+    'Campfire',
+    'Ice_Sheet',
+    'Aurora',
+    'Ice_Block',
+    'Letter',
+    'Boat',
+  ]);
+  const cracks = () =>
+    page.evaluate(() => {
+      const scene = window.__game?.gameScene() as
+        { getObjectByName(name: string): { visible: boolean } | undefined } | undefined;
+      return ['Ice_Crack_1', 'Ice_Crack_2'].map((name) => scene?.getObjectByName(name)?.visible);
+    });
+  expect(await cracks()).toEqual([false, false]);
   // A slow bump only cracks a block; the toast says to speed up.
   await page.evaluate(() => {
     const g = window.__game;
@@ -69,5 +84,6 @@ test('desktop: the ice blocks, the star and the letter are drawn', async ({ page
     }
   });
   await expect(page.locator('.hud-toasts')).toContainText('Tuk!');
+  await expect.poll(cracks).toEqual([true, false]);
   expect(errors).toEqual([]);
 });

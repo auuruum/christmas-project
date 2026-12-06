@@ -216,6 +216,8 @@ export class LakesView {
             m.depthWrite = false;
             o.renderOrder = 2;
             o.castShadow = false;
+          } else if (m.name === 'iceCrack') {
+            o.castShadow = false;
           }
         });
         const cracks = ['Ice_Crack_1', 'Ice_Crack_2']
