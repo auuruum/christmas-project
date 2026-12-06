@@ -11,6 +11,8 @@ function lakesOf(w: WorldData): LakeSites {
   return w.lakes;
 }
 
+const L_spots = (w: WorldData, lake: number): number =>
+  lakesOf(w).blockSpots.filter((s) => s.lake === lake).length;
 const tileAt = (w: WorldData, p: Point): number => w.grid.worldToIndex(p.x, p.z);
 const slippery = (w: WorldData, p: Point): boolean => w.grid.has(tileAt(w, p), TileFlag.Slippery);
 
@@ -61,7 +63,8 @@ describe('generateLakes', () => {
       for (const b of blocks) {
         expect(slippery(w, b)).toBe(true);
         expect(lakes[0]?.tiles).not.toContain(tileAt(w, b));
-        expect(w.obstacles).toContainEqual({ x: b.x, z: b.z, r: b.r });
+        expect(w.obstacles).toContain(b);
+        expect(L_spots(w, b.lake)).toBeGreaterThanOrEqual(3);
       }
     }
   });

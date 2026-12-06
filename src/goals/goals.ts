@@ -1,7 +1,7 @@
 import type { Rng } from '../core/rng';
 import type { EventBus } from '../events/bus';
 import type { Interactions } from '../sim/interact';
-import type { GoalSites, WorldData } from '../world/types';
+import type { GoalSites, LakeSites, WorldData } from '../world/types';
 import {
   deliverGoal,
   lightGoal,
@@ -9,6 +9,14 @@ import {
   type DeliverRuntime,
   type SequenceRuntime,
 } from './kinds';
+import {
+  breakGoal,
+  letterGoal,
+  patternGoal,
+  type BreakRuntime,
+  type LetterRuntime,
+  type PatternRuntime,
+} from './lakeKinds';
 import type { GoalContext, GoalDef, GoalRuntime, GoalStatus, ShardSpawn } from './types';
 
 /** Seconds a shard flies before it can be picked up. */
@@ -31,7 +39,8 @@ export interface GoalEntry {
 
 interface GoalHost {
   readonly world: WorldData;
-  readonly sites: GoalSites;
+  readonly sites: GoalSites | null;
+  readonly lakes: LakeSites | null;
   readonly rng: Rng;
   readonly events: EventBus;
   readonly interactions: Interactions;
@@ -83,12 +92,29 @@ export class GoalSystem {
     return e ? (e.runtime as SequenceRuntime) : null;
   }
 
+  blocks(): BreakRuntime | null {
+    return this.runtimeOf('break') as BreakRuntime | null;
+  }
+
+  pattern(): PatternRuntime | null {
+    return this.runtimeOf('pattern') as PatternRuntime | null;
+  }
+
+  letter(): LetterRuntime | null {
+    return this.runtimeOf('letter') as LetterRuntime | null;
+  }
+
+  private runtimeOf(kind: GoalDef['kind']): GoalRuntime | null {
+    return this.entries.find((x) => x.def.kind === kind)?.runtime ?? null;
+  }
+
   isActive(id: string): boolean {
     return this.get(id)?.status === 'active';
   }
 
   /** Shards land, and the elf picks up the ones in reach. */
   update(): void {
+    for (const e of this.entries) if (e.status === 'active') e.runtime.update?.();
     const now = this.host.tick();
     const p = this.host.player;
     for (const s of this.shards) {
@@ -130,6 +156,7 @@ export class GoalSystem {
       def,
       world: host.world,
       sites: host.sites,
+      lakes: host.lakes,
       rng: host.rng.fork(`goal:${def.id}`),
       events: host.events,
       player: host.player,
@@ -179,6 +206,12 @@ export class GoalSystem {
         return deliverGoal(ctx, def);
       case 'sequence':
         return sequenceGoal(ctx);
+      case 'break':
+        return breakGoal(ctx);
+      case 'pattern':
+        return patternGoal(ctx);
+      case 'letter':
+        return letterGoal(ctx);
     }
   }
 }

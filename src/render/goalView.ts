@@ -171,7 +171,7 @@ export class GoalView {
       const st = e.runtime.state;
       if (st.kind === 'light') this.updateLights(st, e.status !== 'active', dt);
       else if (st.kind === 'deliver') this.updatePresents(st);
-      else this.updateBells(st, dt);
+      else if (st.kind === 'sequence') this.updateBells(st, dt);
     }
     for (const house of this.level.houses) {
       const k = (house.userData['shake'] as number | undefined) ?? 0;

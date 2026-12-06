@@ -2,9 +2,9 @@ import type { Rng } from '../core/rng';
 import type { PresentColor, EventBus } from '../events/bus';
 import type { StringKey } from '../i18n';
 import type { Interactable } from '../sim/interact';
-import type { GoalSites, Point, WorldData } from '../world/types';
+import type { GoalSites, LakeSites, Point, WorldData } from '../world/types';
 
-export type GoalKind = 'light' | 'deliver' | 'sequence';
+export type GoalKind = 'light' | 'deliver' | 'sequence' | 'break' | 'pattern' | 'letter';
 
 interface GoalBase {
   id: string;
@@ -34,7 +34,23 @@ export interface SequenceGoalDef extends GoalBase {
   kind: 'sequence';
 }
 
-export type GoalDef = LightGoalDef | DeliverGoalDef | SequenceGoalDef;
+/** Break every ice block by sliding into it fast enough (lakes, the tutorial of the ice). */
+export interface BreakGoalDef extends GoalBase {
+  kind: 'break';
+}
+
+/** Skate the Guiding Star: touch its points in drawing order, the pattern closes on the first. */
+export interface PatternGoalDef extends GoalBase {
+  kind: 'pattern';
+}
+
+/** Catch the letter the wind blows over the ice by running into it. */
+export interface LetterGoalDef extends GoalBase {
+  kind: 'letter';
+}
+
+export type GoalDef =
+  LightGoalDef | DeliverGoalDef | SequenceGoalDef | BreakGoalDef | PatternGoalDef | LetterGoalDef;
 
 export type GoalStatus = 'locked' | 'active' | 'solved' | 'done';
 
@@ -69,7 +85,48 @@ export interface SequenceState {
   awake: boolean;
 }
 
-export type GoalState = LightState | DeliverState | SequenceState;
+export interface BlockState {
+  x: number;
+  z: number;
+  color: PresentColor;
+  /** Weak hits so far (0..2), for the cracks. */
+  cracks: number;
+  broken: boolean;
+}
+
+export interface BreakState {
+  kind: 'break';
+  blocks: BlockState[];
+}
+
+export interface PatternState {
+  kind: 'pattern';
+  centre: Point;
+  points: Point[];
+  /** Point indices in drawing order; the last is the first again (the pattern closes). */
+  order: number[];
+  /** Points of `order` touched so far; lines drawn = touched - 1. */
+  touched: number;
+}
+
+export interface LetterState {
+  kind: 'letter';
+  x: number;
+  z: number;
+  /** Where the wind is carrying it, null when it lies still. */
+  flight: {
+    fromX: number;
+    fromZ: number;
+    toX: number;
+    toZ: number;
+    t: number;
+    time: number;
+  } | null;
+  caught: boolean;
+}
+
+export type GoalState =
+  LightState | DeliverState | SequenceState | BreakState | PatternState | LetterState;
 
 export interface ShardSpawn extends Point {
   /** Where it flies from (star, chimney, reindeer), for the view. */
@@ -82,7 +139,10 @@ export interface ShardSpawn extends Point {
 export interface GoalContext {
   readonly def: GoalDef;
   readonly world: WorldData;
-  readonly sites: GoalSites;
+  /** Forest goal sites (null in the lakes). */
+  readonly sites: GoalSites | null;
+  /** Lakes goal sites (null in the forest). */
+  readonly lakes: LakeSites | null;
   readonly rng: Rng;
   readonly events: EventBus;
   readonly player: { readonly x: number; readonly z: number };
@@ -96,4 +156,6 @@ export interface GoalContext {
 export interface GoalRuntime {
   readonly state: GoalState;
   progress(): { n: number; total: number };
+  /** Runs every tick after the elf moved (goals that react to where he is). */
+  update?(): void;
 }
