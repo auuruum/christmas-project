@@ -16,6 +16,21 @@ describe('save', () => {
     expect(loadSave(storage).completed).toEqual(['forest']);
   });
 
+  it('preserves a newer completion when an older tab saves', () => {
+    let raw: string | null = null;
+    const storage = {
+      getItem: () => raw,
+      setItem: (_key: string, value: string) => {
+        raw = value;
+      },
+    };
+    const stale = loadSave(storage);
+    storeSave(withCompleted(withCompleted(stale, 'forest'), 'lakes'), storage);
+    const saved = storeSave(withCompleted(stale, 'forest'), storage);
+    expect(loadSave(storage).completed).toEqual(['forest', 'lakes']);
+    expect(saved).toEqual(loadSave(storage));
+  });
+
   it('keeps globes in play order and never twice', () => {
     const s = withCompleted(withCompleted(withCompleted(emptySave(), 'cave'), 'forest'), 'forest');
     expect(s.completed).toEqual(['forest', 'cave']);

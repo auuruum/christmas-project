@@ -618,6 +618,8 @@ export interface Field<T extends number | Vector2> {
 }
 ```
 
+Žyma `slow-movement` nurodo zonas, kurių reikia vengti parenkant vietas ledo luitams, kad liktų laisvas įsibėgėjimo kelias.
+
 Vėliau: erdvinis indeksas (2 plytelių celės) ir `zone:enter/exit` įvykiai.
 
 ### 3.12 Fizikos apvalkalas (`src/physics/`)
@@ -946,8 +948,9 @@ Migracijos pagal versiją; nežinomi taisyklių id ignoruojami; sugadintas įra�
 
 **Įgyvendinta (12-04, plona versija):** `src/save/save.ts` saugo tik `{ version: 1, completed:
 GlobeTheme[] }` – įrašoma užbaigus gaublį (prieš `Sill`), nuskaitoma paleidus: įveiktas gaublys
-švyti, prie jo šukė, žvaigždė ir laikrodis atitinka pažangą. Sugadintas ar kitos versijos įrašas →
-tuščias. Kiti laukai – su 2-uoju gaubliu.
+švyti, prie jo šukė, žvaigždė ir laikrodis atitinka pažangą. Prieš įrašant sujungiami atmintyje ir
+saugykloje esantys įveiktų gaublių sąrašai, kad sena kortelė neprarastų kitoje kortelėje išsaugotos
+pažangos. Sugadintas ar kitos versijos įrašas → tuščias.
 
 ### 3.22 Derinimo skydelis (`src/debug/`)
 

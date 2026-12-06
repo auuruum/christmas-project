@@ -17,7 +17,8 @@ const klampiosPusnys: RuleDef = {
   setup(ctx) {
     const drifts = generateDrifts(ctx.world, ctx.rng, ctx.rng.int(4, 6));
     for (const tiles of drifts) {
-      if (tiles.length > 0) ctx.zones.add({ tags: [DRIFT_TAG], shape: { kind: 'tiles', tiles } });
+      if (tiles.length > 0)
+        ctx.zones.add({ tags: [DRIFT_TAG, 'slow-movement'], shape: { kind: 'tiles', tiles } });
     }
 
     // Overlapping drifts don't stack: the target is a single 0.5 whenever any drift is underfoot.

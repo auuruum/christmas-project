@@ -49,8 +49,8 @@ export function solveGoal(sim: Simulation, goalId: string): void {
     st.blocks.forEach((_, i) => breakBlock(sim, i));
   } else if (st.kind === 'pattern') {
     while (st.touched < st.order.length) {
-      const before = st.touched;
       waitForShake(sim);
+      const before = st.touched;
       const p = st.points[st.order[st.touched] ?? 0];
       if (!p) break;
       // Step off first: a point counts only when the elf arrives on it.

@@ -124,6 +124,21 @@ describe('slippery ice', () => {
     expect(slide(4)).toBeGreaterThan(slide(-8) * 1.8);
   });
 
+  it.each([1.59, 1.6])('reports the impact at contact after a %s m start', (distance) => {
+    const world = icyWorld();
+    world.obstacles.push({ x: 3, z: 0, r: 0.45 });
+    const sim = new Simulation({ seed: 1, world });
+    const bumps: { tick: number; speed: number }[] = [];
+    sim.events.on('player:bump', ({ speed }) => bumps.push({ tick: sim.clock.tick, speed }));
+    sim.teleport(3 - distance, 0);
+    sim.advance(33, RIGHT);
+    expect(bumps).toHaveLength(0);
+    sim.advance(30, RIGHT);
+    expect(bumps).toHaveLength(1);
+    expect(bumps[0]?.tick).toBe(34);
+    expect(bumps[0]?.speed).toBeCloseTo(2.833333, 6);
+  });
+
   it('reports a bump once, with the speed towards the obstacle', () => {
     const world = icyWorld();
     world.obstacles.push({ x: 3, z: 0, r: 0.5 });

@@ -105,12 +105,11 @@ interface Draft {
  * on the shore where the elf starts, paths between them and hills along the glass. Never throws:
  * failed seeds retry with seed + 1, then the hand-made layout is used.
  */
-export function generateLakes(opts: { seed: number; radius?: number }): WorldData {
-  const radius = opts.radius ?? LAKES_RADIUS;
+export function generateLakes(opts: { seed: number }): WorldData {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const seed = (opts.seed + attempt) >>> 0;
     try {
-      const draft = build(seed, radius, null);
+      const draft = build(seed, null);
       if (validateLakes(draft) || (clearDecor(draft) && validateLakes(draft))) {
         return finish(draft, opts.seed, false);
       }
@@ -118,12 +117,12 @@ export function generateLakes(opts: { seed: number; radius?: number }): WorldDat
       if (!(err instanceof GenError)) console.error('Lakes generation failed', err);
     }
   }
-  return fixedLakes(opts.seed, radius);
+  return fixedLakes(opts.seed);
 }
 
 /** The hand-made lakes: fixed places, no noise; `lakes.test.ts` checks it always validates. */
-export function fixedLakes(seed: number, radius = LAKES_RADIUS): WorldData {
-  const draft = build(0x1ace, radius, FALLBACK_LAKES);
+export function fixedLakes(seed: number): WorldData {
+  const draft = build(0x1ace, FALLBACK_LAKES);
   if (!validateLakes(draft)) clearDecor(draft);
   return finish(draft, seed, true);
 }
@@ -131,17 +130,13 @@ export function fixedLakes(seed: number, radius = LAKES_RADIUS): WorldData {
 function finish(d: Draft, seed: number, fallback: boolean): WorldData {
   // A shake may only slide a block where it can still be hit with a run-up.
   const blocks = new Set<Obstacle>(d.lakes.blocks);
-  const passable = passableMask(
+  const open = blockRunUpFloor(
     d.grid,
     d.obstacles.filter((o) => !blocks.has(o)),
+    d.spawn,
   );
-  const reach = reachable(d.grid, passable, d.spawn);
-  const open = (p: Point): boolean => {
-    const i = d.grid.worldToIndex(p.x, p.z);
-    return i >= 0 && reach[i] === 1 && Math.hypot(p.x, p.z) < d.grid.radius - 0.5 - ELF;
-  };
   d.lakes.blockSpots = d.lakes.blockSpots.filter(
-    (s) => runUpFrom({ ...s, r: LAKES.blockRadius, color: 'red' }, open) !== null,
+    (s) => runUpFrom({ ...s, r: LAKES.blockRadius }, open) !== null,
   );
   return {
     seed,
@@ -200,7 +195,8 @@ function shape(rng: Rng, c: Point, r: number, wobble: number, fixed: boolean): L
   };
 }
 
-function build(seed: number, radius: number, fixed: FixedLakes | null): Draft {
+function build(seed: number, fixed: FixedLakes | null): Draft {
+  const radius = LAKES_RADIUS;
   const rng = createRng(seed).fork('lakes');
   const grid = new TileGrid(radius);
   const levels = new Uint8Array(grid.flags.length);
@@ -676,23 +672,40 @@ export function validateLakes(d: Pick<Draft, 'grid' | 'obstacles' | 'spawn' | 'l
   if (!reach[grid.worldToIndex(d.spawn.x, d.spawn.z)]) return false;
   if (!lakes.star.points.every((p) => canReach(grid, reach, p, 0.6))) return false;
   if (!lakes.letterTiles.every((i) => reach[i] === 1)) return false;
-  const open = (p: Point): boolean => {
-    const i = grid.worldToIndex(p.x, p.z);
-    return i >= 0 && reach[i] === 1 && Math.hypot(p.x, p.z) < grid.radius - 0.5 - ELF;
-  };
-  return lakes.blocks.every((b) => runUpFrom(b, open) !== null);
+  return lakes.blocks.every((b) => runUpFrom(b, (p) => onRunUpFloor(grid, reach, p)) !== null);
 }
 
-/**
- * A straight run-up at a block: the direction (radians) from which `LAKES.runUp` metres in front of
- * it are open, or null. Used by validation and by the autoplay that tests the goal.
- */
-export function runUpFrom(b: IceBlock, open: (p: Point) => boolean): number | null {
+function onRunUpFloor(grid: TileGrid, reach: Uint8Array, p: Point): boolean {
+  return reach[grid.worldToIndex(p.x, p.z)] === 1 && Math.hypot(p.x, p.z) < grid.radius - 0.5 - ELF;
+}
+
+/** Reachable floor for a run-up, with the moving block excluded from `obstacles`. */
+export function blockRunUpFloor(
+  grid: TileGrid,
+  obstacles: readonly Obstacle[],
+  spawn: Point,
+): (p: Point) => boolean {
+  const reach = reachable(grid, passableMask(grid, obstacles), spawn);
+  return (p) => onRunUpFloor(grid, reach, p);
+}
+
+/** Finds a straight run-up direction. `clear` checks live hazards all the way to contact. */
+export function runUpFrom(
+  b: Point & { r: number },
+  open: (p: Point) => boolean,
+  clear?: (p: Point) => boolean,
+): number | null {
+  const contact = b.r + ELF;
   for (let k = 0; k < 16; k++) {
     const a = (k / 16) * Math.PI * 2;
     let ok = true;
-    for (let s = b.r + ELF + 0.15; s <= b.r + ELF + LAKES.runUp + 1e-9 && ok; s += 0.25) {
-      ok = open(polar(b, a, s));
+    for (let s = 0.15; s <= LAKES.runUp && ok; s += 0.25) {
+      ok = open(polar(b, a, contact + s));
+    }
+    if (clear) {
+      for (let i = 0; i <= 20 && ok; i++) {
+        ok = clear(polar(b, a, contact + (LAKES.runUp * i) / 20));
+      }
     }
     if (ok) return a;
   }

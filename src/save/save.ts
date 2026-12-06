@@ -40,15 +40,18 @@ export function loadSave(storage: Pick<Storage, 'getItem'> | null = safeStorage(
   }
 }
 
+/** Completions only accumulate: keep any progress written by another tab. */
 export function storeSave(
   save: SaveData,
-  storage: Pick<Storage, 'setItem'> | null = safeStorage(),
-): void {
+  storage: Pick<Storage, 'getItem' | 'setItem'> | null = safeStorage(),
+): SaveData {
+  const merged = loadSave(storage).completed.reduce(withCompleted, save);
   try {
-    storage?.setItem(SAVE_KEY, JSON.stringify(save));
+    storage?.setItem(SAVE_KEY, JSON.stringify(merged));
   } catch {
     // Private mode or full storage: the progress still holds for this page.
   }
+  return merged;
 }
 
 function safeStorage(): Storage | null {

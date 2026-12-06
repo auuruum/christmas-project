@@ -190,6 +190,7 @@ export class LakesView {
     blending: THREE.AdditiveBlending,
   });
   private readonly aurora: THREE.ShaderMaterial[] = [];
+  private readonly flameBaseY: number;
   private time = 0;
 
   constructor(
@@ -198,6 +199,7 @@ export class LakesView {
     private readonly flame: THREE.Object3D | null,
     level: THREE.Object3D,
   ) {
+    this.flameBaseY = flame?.scale.y ?? 1;
     level.getObjectByName('Aurora')?.traverse((o) => {
       if (isMesh(o) && o.material instanceof THREE.ShaderMaterial) this.aurora.push(o.material);
     });
@@ -287,7 +289,7 @@ export class LakesView {
     for (const m of this.aurora) (m.uniforms['uTime'] as { value: number }).value = this.time;
     if (this.flame) {
       const f = 1 + Math.sin(this.time * 17) * 0.08 + Math.sin(this.time * 7.3) * 0.06;
-      this.flame.scale.set(1, f, 1);
+      this.flame.scale.y = this.flameBaseY * f;
       this.flame.rotation.y = this.time * 1.5;
     }
     const goals = this.sim.goals;

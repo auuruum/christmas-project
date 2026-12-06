@@ -1,3 +1,4 @@
+import { blockRunUpFloor, runUpFrom } from '../world/lakes';
 import type { LakeSites, Obstacle, Point } from '../world/types';
 import type { BreakState, GoalContext, GoalRuntime, LetterState, PatternState } from './types';
 
@@ -35,7 +36,7 @@ export function lakeSites(ctx: GoalContext): LakeSites {
 export interface BreakRuntime extends GoalRuntime {
   readonly state: BreakState;
   /** Shake event: the blocks not yet broken slide to other spots in their lakes. */
-  slide(pick: (spots: readonly Point[]) => Point): void;
+  slide(pick: (spots: readonly Point[]) => Point, slowsAt: (p: Point) => boolean): void;
 }
 
 /**
@@ -76,10 +77,17 @@ export function breakGoal(ctx: GoalContext): BreakRuntime {
   return {
     state,
     progress: () => ({ n: broken(), total: state.blocks.length }),
-    slide: (pick) => {
+    slide: (pick, slowsAt) => {
       state.blocks.forEach((b, k) => {
         const o = sites.blocks[k];
         if (b.broken || !o) return;
+        const { grid, obstacles, spawn } = ctx.world;
+        const open = blockRunUpFloor(
+          grid,
+          obstacles.filter((other) => other !== o),
+          spawn,
+        );
+        const clear = (p: Point): boolean => !slowsAt(p);
         const p = ctx.player;
         const free = sites.blockSpots.filter(
           (s) =>
@@ -88,7 +96,8 @@ export function breakGoal(ctx: GoalContext): BreakRuntime {
             Math.hypot(s.x - p.x, s.z - p.z) > o.r + 0.6 &&
             state.blocks.every(
               (q, j) => j === k || q.broken || Math.hypot(s.x - q.x, s.z - q.z) > o.r * 2 + 0.6,
-            ),
+            ) &&
+            runUpFrom({ ...s, r: o.r }, open, clear) !== null,
         );
         if (free.length === 0) return;
         const to = pick(free);
@@ -123,14 +132,18 @@ export function patternGoal(ctx: GoalContext): PatternRuntime {
   const lines = (): number => Math.max(0, state.touched - 1);
   /** The elf must step onto the next point, not just stand where it appears. */
   let wasOn = true;
+  const onNextPoint = (): boolean => {
+    const next = state.points[state.order[state.touched] ?? -1];
+    return (
+      next !== undefined && Math.hypot(ctx.player.x - next.x, ctx.player.z - next.z) <= POINT_REACH
+    );
+  };
   return {
     state,
     progress: () => ({ n: lines(), total }),
     update: () => {
       if (state.touched >= state.order.length) return;
-      const next = state.points[state.order[state.touched] ?? 0];
-      if (!next) return;
-      const on = Math.hypot(ctx.player.x - next.x, ctx.player.z - next.z) <= POINT_REACH;
+      const on = onNextPoint();
       const stepped = on && !wasOn;
       wasOn = on;
       if (!stepped) return;
@@ -147,6 +160,7 @@ export function patternGoal(ctx: GoalContext): PatternRuntime {
     melt: () => {
       if (state.touched < 2 || state.touched >= state.order.length) return;
       state.touched--;
+      wasOn = onNextPoint();
       ctx.events.emit('star:melted', { lines: lines(), total });
       ctx.progress(lines(), total);
     },
