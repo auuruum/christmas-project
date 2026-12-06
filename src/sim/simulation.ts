@@ -12,7 +12,7 @@ import type { RuleDef, TickPhase, ViewHost } from '../rules/rule';
 import { Stats } from '../stats/stats';
 import { generateWorld } from '../world/generate';
 import { TileFlag } from '../world/grid';
-import type { WorldData } from '../world/types';
+import type { Obstacle, WorldData } from '../world/types';
 import { ZoneSystem } from '../zones/zones';
 import { MutableClock } from './clock';
 import { Interactions, type Interactable } from './interact';
@@ -24,7 +24,11 @@ export const PLAYER_RADIUS = 0.35;
 export const EDGE_MARGIN = 0.5;
 /** Knockback velocity kept per tick; a push of v m/s carries the elf about v × 0.11 m. */
 export const KNOCKBACK_DAMPING = 0.85;
+/** On slippery ice a push dies out slower: a tumble carries the elf about twice as far. */
+export const ICE_KNOCKBACK_DAMPING = 0.93;
 const KNOCKBACK_STOP = 0.05;
+/** Within this gap of an obstacle the elf counts as touching it. */
+const TOUCH_GAP = 0.02;
 const COLLISION_PASSES = 4;
 
 export { IDLE, type InputFrame };
@@ -40,6 +44,9 @@ export interface PlayerState {
   /** Knockback velocity (m/s), independent of walking speed; decays every tick. */
   pushX: number;
   pushZ: number;
+  /** Own velocity (m/s) from the last tick; on slippery ice it carries over to the next. */
+  vx: number;
+  vz: number;
 }
 
 export interface SimOptions {
@@ -73,6 +80,8 @@ export class Simulation {
   input: InputFrame = IDLE;
   readonly hooks = new HookBus();
   private stunTicks = 0;
+  /** Obstacles the elf touched last tick, so a bump is reported once, not every tick. */
+  private touching = new Set<Obstacle>();
   private readonly playerZones = new Map<string, readonly string[]>();
   readonly interactions = new Interactions();
   readonly goals: GoalSystem | null;
@@ -91,7 +100,18 @@ export class Simulation {
     this.world = opts.world ?? generateWorld({ seed: opts.seed });
     this.zones = new ZoneSystem(this.world.grid);
     const { x, z } = this.world.spawn;
-    this.player = { x, z, prevX: x, prevZ: z, facing: 0, speed: 0, pushX: 0, pushZ: 0 };
+    this.player = {
+      x,
+      z,
+      prevX: x,
+      prevZ: z,
+      facing: 0,
+      speed: 0,
+      pushX: 0,
+      pushZ: 0,
+      vx: 0,
+      vz: 0,
+    };
     const sites = this.world.sites;
     this.goals = sites
       ? new GoalSystem(
@@ -162,7 +182,15 @@ export class Simulation {
     p.z = p.prevZ = z;
     p.speed = 0;
     p.pushX = p.pushZ = 0;
+    p.vx = p.vz = 0;
+    this.touching.clear();
     this.stunTicks = 0;
+  }
+
+  /** Whether the elf slides at (x, z): slippery ice tiles or a zone tagged 'ice'. */
+  onIce(x: number, z: number): boolean {
+    const i = this.world.grid.worldToIndex(x, z);
+    return (i >= 0 && this.world.grid.has(i, TileFlag.Slippery)) || this.zones.any(x, z, 'ice');
   }
 
   /** The elf ignores the controls for `seconds` (he is lying in the snow). */
@@ -199,7 +227,8 @@ export class Simulation {
     const p = this.player;
     p.prevX = p.x;
     p.prevZ = p.z;
-    this.applyKnockback();
+    const ice = this.onIce(p.x, p.z);
+    this.applyKnockback(ice);
     let dx = input.moveX;
     let dz = input.moveZ;
     const len = Math.hypot(dx, dz);
@@ -207,26 +236,86 @@ export class Simulation {
       dx /= len;
       dz /= len;
     }
-    if (len === 0) {
+    const speed = this.stats.get('player.moveSpeed', PLAYER_ID);
+    let vx: number;
+    let vz: number;
+    if (ice) {
+      // Slippery ice: the controls only steer a velocity that carries over between ticks.
+      vx = p.vx;
+      vz = p.vz;
+      if (len > 0) {
+        const ex = dx * speed - vx;
+        const ez = dz * speed - vz;
+        const e = Math.hypot(ex, ez);
+        const step = this.stats.get('ice.accel', PLAYER_ID) * DT;
+        const k = e > step ? step / e : 1;
+        vx += ex * k;
+        vz += ez * k;
+      } else {
+        const v = Math.hypot(vx, vz);
+        const left = Math.max(0, v - this.stats.get('ice.friction', PLAYER_ID) * DT);
+        vx = v > 0 ? (vx * left) / v : 0;
+        vz = v > 0 ? (vz * left) / v : 0;
+      }
+      // Never faster than walking: a drift (trukdis #1) still holds the elf to its speed.
+      const v = Math.hypot(vx, vz);
+      if (v > speed) {
+        vx *= speed / v;
+        vz *= speed / v;
+      }
+    } else {
+      vx = dx * speed;
+      vz = dz * speed;
+    }
+    if (len > 0) p.facing = Math.atan2(dx, dz);
+    if (vx === 0 && vz === 0) {
+      p.vx = p.vz = 0;
+      this.trackTouches(0, 0);
       p.speed = Math.hypot(p.x - p.prevX, p.z - p.prevZ) / DT;
       return;
     }
-    const speed = this.stats.get('player.moveSpeed', PLAYER_ID);
-    p.x += dx * speed * DT;
-    p.z += dz * speed * DT;
-    p.facing = Math.atan2(dx, dz);
+    const fromX = p.x;
+    const fromZ = p.z;
+    p.x += vx * DT;
+    p.z += vz * DT;
     this.resolveCollisions();
+    this.trackTouches(vx, vz);
+    // What the walls left of the move is the velocity the next tick slides on.
+    p.vx = (p.x - fromX) / DT;
+    p.vz = (p.z - fromZ) / DT;
     p.speed = Math.hypot(p.x - p.prevX, p.z - p.prevZ) / DT;
   }
 
-  private applyKnockback(): void {
+  /**
+   * Emits 'player:bump' when the elf runs into an obstacle he was not touching the tick before,
+   * with the speed he had towards it (an ice block breaks only when hit fast).
+   */
+  private trackTouches(vx: number, vz: number): void {
+    const p = this.player;
+    const now = new Set<Obstacle>();
+    for (const o of this.world.obstacles) {
+      const dx = o.x - p.x;
+      const dz = o.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > o.r + PLAYER_RADIUS + TOUCH_GAP || d < 1e-6) continue;
+      now.add(o);
+      const towards = (vx * dx + vz * dz) / d;
+      if (!this.touching.has(o) && towards > 0) {
+        this.events.emit('player:bump', { x: o.x, z: o.z, speed: towards });
+      }
+    }
+    this.touching = now;
+  }
+
+  private applyKnockback(ice: boolean): void {
     const p = this.player;
     if (p.pushX === 0 && p.pushZ === 0) return;
     p.x += p.pushX * DT;
     p.z += p.pushZ * DT;
     this.resolveCollisions();
-    p.pushX *= KNOCKBACK_DAMPING;
-    p.pushZ *= KNOCKBACK_DAMPING;
+    const damping = ice ? ICE_KNOCKBACK_DAMPING : KNOCKBACK_DAMPING;
+    p.pushX *= damping;
+    p.pushZ *= damping;
     if (Math.hypot(p.pushX, p.pushZ) < KNOCKBACK_STOP) p.pushX = p.pushZ = 0;
   }
 
