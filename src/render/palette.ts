@@ -30,6 +30,7 @@ export const PALETTE = {
   stoneLight: 0x7a8396,
   ice: 0xbcd8ee,
   iceDeep: 0x7fa9cc,
+  iceCrack: 0x496b8f,
   paper: 0xf1e6c8,
   ink: 0x3a4a78,
   flame: 0xff8a3c,

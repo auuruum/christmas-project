@@ -44,6 +44,9 @@ tik CC0 / CC-BY arba savi / DI sugeneruoti ištekliai (įrankis ir užklausa nur
 | `audio/wind.mp3`         | Savas vėjo gūsis, `art/audio/globe2.py`                                                            | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
 | `audio/letter.mp3`       | Savas pagauto laiško garsas, `art/audio/globe2.py`                                                 | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
 
+Ežerų modeliai (`art/blender/kit.py`): įtrūkimai seka ledo luito paviršių, o valtis turi smailų
+priekį, irklą ir prie korpuso prišalusias atplaišas vietoj stačiakampio ledo pagrindo.
+
 1-ojo gaublio garsus atkuria `python3 art/audio/globe1.py` (su FFmpeg). Užklausa: rami miško
 melodija su rogių varpeliais, šukės skambesys, sprendimo akordas, žingsnis sniege, Grinčo
 purtymas su ūžiančiu stiklu, trys skirtingo dydžio varpai, klaidos dzingtelėjimas, žibinto,
