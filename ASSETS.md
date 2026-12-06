@@ -31,11 +31,28 @@ tik CC0 / CC-BY arba savi / DI sugeneruoti ištekliai (įrankis ir užklausa nur
 | `audio/pickup.mp3`       | Savas dovanos paėmimas, `art/audio/globe1.py`                                                      | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
 | `audio/deliver.mp3`      | Savas dovanos įteikimas, `art/audio/globe1.py`                                                     | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
 | `audio/reject.mp3`       | Savas „ne tas namelis“ garsas, `art/audio/globe1.py`                                               | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
+| `audio/lakes-theme.mp3`  | Sava ežerų melodija čelestai (ciklas), `art/audio/globe2.py`                                       | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
+| `audio/ice-slide.mp3`    | Savas čiuožimo per ledą šnaresys, `art/audio/globe2.py`                                            | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
+| `audio/ice-crack.mp3`    | Savas duslus smūgis į ledo luitą, `art/audio/globe2.py`                                            | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
+| `audio/ice-break.mp3`    | Savas sudūžtančio ledo luito garsas, `art/audio/globe2.py`                                         | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
+| `audio/star-0.mp3`       | Sava rašto linijos nata (1), `art/audio/globe2.py`                                                 | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
+| `audio/star-1.mp3`       | Sava rašto linijos nata (2), `art/audio/globe2.py`                                                 | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
+| `audio/star-2.mp3`       | Sava rašto linijos nata (3), `art/audio/globe2.py`                                                 | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
+| `audio/star-3.mp3`       | Sava rašto linijos nata (4), `art/audio/globe2.py`                                                 | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
+| `audio/star-4.mp3`       | Sava rašto linijos nata (5), `art/audio/globe2.py`                                                 | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
+| `audio/star-melt.mp3`    | Savas ištirpusios linijos garsas, `art/audio/globe2.py`                                            | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
+| `audio/wind.mp3`         | Savas vėjo gūsis, `art/audio/globe2.py`                                                            | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
+| `audio/letter.mp3`       | Savas pagauto laiško garsas, `art/audio/globe2.py`                                                 | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
 
 1-ojo gaublio garsus atkuria `python3 art/audio/globe1.py` (su FFmpeg). Užklausa: rami miško
 melodija su rogių varpeliais, šukės skambesys, sprendimo akordas, žingsnis sniege, Grinčo
 purtymas su ūžiančiu stiklu, trys skirtingo dydžio varpai, klaidos dzingtelėjimas, žibinto,
 dovanos paėmimo, įteikimo ir atmetimo garsai.
+
+2-ojo gaublio garsus atkuria `python3 art/audio/globe2.py` (su FFmpeg). Užklausa: lėta, šalta
+čelestos melodija E-moll su tolimais ledo skambesiais, čiuožimo šnaresys, duslus „tuk“ į ledą,
+sudūžtantis luitas, penkios kylančios rašto natos, ištirpusios linijos garsas, vėjo gūsis ir pagauto
+laiško skambesys.
 
 Sintezuotus meniu garsus atkuria `python3 art/audio/room.py` (su FFmpeg). Užklausa: jauki muzikinė
 dėžutė, įsiliepsnojančių malkų spragtelėjimai, byrančios žarijos, laikrodžio tiksėjimas ir
