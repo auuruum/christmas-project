@@ -18,6 +18,8 @@ const PROP_ASSET: Record<PropKind, string> = {
   sled: 'Sled',
   hay: 'Hay',
   boulder: 'Rock_A',
+  reeds: 'Reeds',
+  boat: 'Boat',
 };
 const HOUSES = ['House_A', 'House_B', 'House_C'] as const;
 /** Tree_Big is modelled 1.55 m wide at the bottom; the tree obstacle is 1.25 m. */
@@ -29,7 +31,7 @@ const BELL_SCALES = [0.7, 0.9, 1.15] as const;
 /** Objects of the level the goals light up, ring or recolour later. */
 export interface LevelHandles {
   lamps: THREE.Group[];
-  tree: THREE.Group;
+  tree: THREE.Group | null;
   houses: THREE.Group[];
   bells: THREE.Group[];
   stone: THREE.Group | null;
@@ -73,10 +75,13 @@ export function buildLevel(
   }
   for (const [kind, list] of props) root.add(instanced(kit, PROP_ASSET[kind], list));
 
-  const tree = kit.compact('Tree_Big', ['Tree_Lights', 'Tree_Star']);
-  tree.position.set(world.tree.x, 0, world.tree.z);
-  tree.scale.setScalar(TREE_SCALE);
-  root.add(tree);
+  let tree: THREE.Group | null = null;
+  if (world.tree) {
+    tree = kit.compact('Tree_Big', ['Tree_Lights', 'Tree_Star']);
+    tree.position.set(world.tree.x, 0, world.tree.z);
+    tree.scale.setScalar(TREE_SCALE);
+    root.add(tree);
+  }
 
   const houses = world.houses.map((h) => {
     const name = HOUSES[h.variant] ?? 'House_A';

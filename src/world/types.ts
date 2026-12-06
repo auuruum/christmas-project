@@ -1,3 +1,4 @@
+import type { PresentColor } from '../events/bus';
 import type { TileGrid } from './grid';
 
 export interface Obstacle {
@@ -37,7 +38,8 @@ export interface TreeSpawn extends Point {
   rotY: number;
 }
 
-export type PropKind = 'fence' | 'stump' | 'logs' | 'snowman' | 'sled' | 'hay' | 'boulder';
+export type PropKind =
+  'fence' | 'stump' | 'logs' | 'snowman' | 'sled' | 'hay' | 'boulder' | 'reeds' | 'boat';
 
 export interface PropSpawn extends Point {
   kind: PropKind;
@@ -68,13 +70,48 @@ export interface GoalSites {
   pond: (Point & { r: number }) | null;
 }
 
+/** A frozen lake of the second globe; its tiles are slippery ice. */
+export interface Lake extends Point {
+  /** Mean radius, metres (the shore wobbles around it). */
+  r: number;
+  /** Tile indices of its ice. */
+  tiles: number[];
+}
+
+/** An ice block with a present frozen inside; a hard enough hit breaks it. */
+export interface IceBlock extends Point {
+  r: number;
+  color: PresentColor;
+}
+
+/** Goal sites of the lakes globe (docs/ISTORIJA.md, Užšalę ežerai). */
+export interface LakeSites {
+  /** The big lake first, then the two small ones. */
+  lakes: Lake[];
+  /** Three ice blocks, in the small lakes. */
+  blocks: IceBlock[];
+  /** The Guiding Star pattern on the big lake: its centre, radius and five points. */
+  star: Point & { r: number; points: Point[] };
+  /** Ice tiles of the big lake the wind may blow the letter to (clear of the shore). */
+  letterTiles: number[];
+  letter: Point;
+  /** The lean-to on the shore where the elf starts, and its campfire. */
+  shelter: Facing;
+  fire: Point;
+}
+
+export type WorldTheme = 'forest' | 'lakes';
+
 export interface WorldData {
   seed: number;
+  /** Which globe's generator made it. */
+  theme: WorldTheme;
   grid: TileGrid;
   /** Terrace level per tile index (0 = the walkable floor; higher levels are wooded plateaus). */
   levels: Uint8Array;
   spawn: Point;
-  tree: Point;
+  /** The big Christmas tree on the plaza (forest only). */
+  tree: Point | null;
   houses: House[];
   rocks: Rock[];
   obstacles: Obstacle[];
@@ -84,6 +121,8 @@ export interface WorldData {
   props: PropSpawn[];
   /** Goal sites; null in the plain flat world used by older tests. */
   sites: GoalSites | null;
+  /** Goal sites of the lakes globe; null elsewhere. */
+  lakes: LakeSites | null;
   /** True when every seed failed validation and the hand-made layout is used. */
   fallback: boolean;
 }

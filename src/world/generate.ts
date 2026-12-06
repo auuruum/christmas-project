@@ -68,7 +68,7 @@ export interface FixedLayout {
   houseAngles: [number, number, number];
 }
 
-class GenError extends Error {}
+export class GenError extends Error {}
 
 /** Collision radius of the solid props (their model's footprint). */
 const PROP_RADIUS = { hay: 0.4, logs: 0.4, sled: 0.35 } as const;
@@ -127,6 +127,7 @@ function clearDecor(d: WorldDraft): boolean {
 function finish(d: WorldDraft, seed: number, fallback: boolean): WorldData {
   return {
     seed,
+    theme: 'forest',
     grid: d.grid,
     levels: d.levels,
     spawn: d.spawn,
@@ -138,6 +139,7 @@ function finish(d: WorldDraft, seed: number, fallback: boolean): WorldData {
     trees: d.trees,
     props: d.props,
     sites: d.sites,
+    lakes: null,
     fallback,
   };
 }
@@ -346,13 +348,13 @@ function buildDraft(
   return draft;
 }
 
-function polarFacing(a: number, d: number): Facing {
+export function polarFacing(a: number, d: number): Facing {
   const x = Math.cos(a) * d;
   const z = Math.sin(a) * d;
   return { x, z, rotY: facingCentre(x, z) };
 }
 
-function angleGap(a: number, b: number): number {
+export function angleGap(a: number, b: number): number {
   const d = Math.abs(((a - b) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
   return Math.min(d, Math.PI * 2 - d);
 }
@@ -390,7 +392,7 @@ function pickPond(
 }
 
 /** Lowers tiles until neighbouring terraces differ by at most one level. */
-function relax(grid: TileGrid, levels: Uint8Array): void {
+export function relax(grid: TileGrid, levels: Uint8Array): void {
   let changed = true;
   while (changed) {
     changed = false;
@@ -416,8 +418,14 @@ const NEIGHBOURS = [
   [0, -1],
 ] as const;
 
-/** Dijkstra over tiles: the floor costs 1, cutting through a plateau 8 per level. */
-function cheapestPath(grid: TileGrid, levels: Uint8Array, from: Point, to: Point): number[] {
+/** Dijkstra over tiles: the floor costs 1, cutting through a plateau 8 per level (+ extraCost). */
+export function cheapestPath(
+  grid: TileGrid,
+  levels: Uint8Array,
+  from: Point,
+  to: Point,
+  extraCost: (idx: number) => number = () => 0,
+): number[] {
   const start = grid.worldToIndex(from.x, from.z);
   const goal = grid.worldToIndex(to.x, to.z);
   if (start < 0 || goal < 0) throw new GenError('road end outside the globe');
@@ -441,7 +449,7 @@ function cheapestPath(grid: TileGrid, levels: Uint8Array, from: Point, to: Point
     for (const [dx, dz] of NEIGHBOURS) {
       if (!grid.inGlobe(p.x + dx, p.z + dz)) continue;
       const j = grid.idx(p.x + dx, p.z + dz);
-      const cost = 1 + (levels[j] ?? 0) * 8;
+      const cost = 1 + (levels[j] ?? 0) * 8 + extraCost(j);
       if (best + cost < (dist[j] ?? Infinity)) {
         dist[j] = best + cost;
         prev[j] = cur;
@@ -541,7 +549,7 @@ function placeForest(d: WorldDraft, rng: Rng, clearings: readonly Point[]): void
   }
 }
 
-function nearRoad(grid: TileGrid, x: number, z: number, gap: number): boolean {
+export function nearRoad(grid: TileGrid, x: number, z: number, gap: number): boolean {
   const t = grid.worldToTile(x, z);
   if (!t) return false;
   for (let dz = -2; dz <= 2; dz++) {
@@ -740,16 +748,16 @@ export function validate(
   return must.every(([p, r]) => canReach(grid, reach, p, r));
 }
 
-function dist(a: Point, b: Point): number {
+export function dist(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.z - b.z);
 }
 
-function smoothstep(a: number, b: number, x: number): number {
+export function smoothstep(a: number, b: number, x: number): number {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 }
 
-function clamp(v: number, lo: number, hi: number): number {
+export function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
@@ -762,6 +770,11 @@ export function worldHash(w: WorldData): number {
   for (const t of w.trees) parts.push(t.x, t.z, t.variant, t.scale);
   for (const p of w.props) parts.push(p.x, p.z, p.rotY);
   if (w.sites) for (const p of w.sites.presentSpots) parts.push(p.x, p.z);
+  if (w.lakes) {
+    for (const b of w.lakes.blocks) parts.push(b.x, b.z);
+    for (const p of w.lakes.star.points) parts.push(p.x, p.z);
+    parts.push(w.lakes.letter.x, w.lakes.letter.z, w.lakes.shelter.rotY);
+  }
   for (const h of w.houses) parts.push(h.x, h.z, h.rotY, h.variant);
   return hash32(...parts);
 }
