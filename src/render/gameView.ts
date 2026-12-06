@@ -276,7 +276,7 @@ export class GameView implements ViewHost {
     this.updateProjection();
     this.placeCamera();
     this.updateShadowFrame();
-    this.globe?.setGlare(this.zoomOut);
+    this.globe?.setGlare(this.zoomOut, sim?.shake.phase === 'shaking' ? grinch : 0, frameDt);
     const shaker = sim?.shake.shaker;
     this.globe?.update(
       frameDt,

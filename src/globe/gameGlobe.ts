@@ -56,9 +56,10 @@ interface Flake {
   phase: number;
 }
 
-/** Zoom-out (0 = on the elf, 1 = whole globe) over which the dome's far shell fades in. */
-const GLASS_INNER_FROM = 0.2;
-const GLASS_INNER_TO = 0.3;
+/** Fade the far shell in as the camera reaches the shake's wide framing. */
+const GLASS_INNER_FROM = 0.8;
+const GLASS_INNER_TO = 0.9;
+const GLASS_SHAKE_FADE_IN = 0.25;
 
 /**
  * The in-game snow globe around the level (PLAN §3.13): glass dome, the wooden pedestal with the
@@ -78,6 +79,7 @@ export class GameGlobe {
   private readonly hands: THREE.Group[] = [];
   private readonly fingers: THREE.Group[][] = [];
   private handIn = 0;
+  private shakeGlareTime: number | null = null;
   private swirl = 0;
   private time = 0;
   private reducedMotion = false;
@@ -183,12 +185,16 @@ export class GameGlobe {
     this.writeFlakes();
   }
 
-  /** 0 = camera on the elf (faint glare), 1 = the whole globe in view. */
-  setGlare(k: number): void {
-    this.glass.uSpec.value = 0.12 + 0.88 * k;
-    // Close up the far shell is faint and mostly behind the ground, yet it would be blended over
-    // the whole screen a second time: it only shows once the camera pulls back.
-    const fade = THREE.MathUtils.smoothstep(k, GLASS_INNER_FROM, GLASS_INNER_TO);
+  /** Zoom is 0 on the elf and 1 for the whole globe; shakePresence is 0 outside an active shake. */
+  setGlare(zoom: number, shakePresence: number, dt: number): void {
+    this.glass.uSpec.value = 0.12 + 0.88 * zoom;
+    this.shakeGlareTime =
+      shakePresence <= 0 ? null : this.shakeGlareTime === null ? 0 : this.shakeGlareTime + dt;
+    // The camera is already wide on the kick frame; ease the shell in independently of zoom.
+    const fade =
+      THREE.MathUtils.smoothstep(zoom, GLASS_INNER_FROM, GLASS_INNER_TO) *
+      THREE.MathUtils.smoothstep(this.shakeGlareTime ?? 0, 0, GLASS_SHAKE_FADE_IN) *
+      THREE.MathUtils.smoothstep(shakePresence, 0.05, 0.35);
     this.glassInner.visible = fade > 0;
     (this.glassInner.material.uniforms as unknown as GlassUniforms).uFade.value = fade;
   }

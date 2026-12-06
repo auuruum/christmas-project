@@ -27,7 +27,7 @@ export class FixedLoop {
 
   constructor(
     private readonly tick: () => void,
-    private readonly frame: (alpha: number, frameDt: number) => void,
+    private readonly frame: (alpha: number, frameDt: number, rawFrameDt: number) => void,
   ) {}
 
   start(): void {
@@ -38,12 +38,12 @@ export class FixedLoop {
       if (!this.running) return;
       // Scheduled first: an exception in a tick or frame must not stop the game for good.
       this.handle = requestAnimationFrame(loop);
-      const frameDt = clampFrameDt((now - this.last) / 1000);
+      const rawFrameDt = (now - this.last) / 1000;
       this.last = now;
-      const { steps, acc } = consumeFrame(this.acc, frameDt);
+      const { steps, acc } = consumeFrame(this.acc, rawFrameDt);
       this.acc = acc;
       for (let i = 0; i < steps; i++) this.tick();
-      this.frame(this.acc / DT, frameDt);
+      this.frame(this.acc / DT, clampFrameDt(rawFrameDt), rawFrameDt);
     };
     this.handle = requestAnimationFrame(loop);
   }
