@@ -12,6 +12,9 @@ Every asset is a top-level object at the origin, standing on z = 0 with its fron
   Sign_Stone (+ Sign_Face: UV quad with the bell order), Reindeer (+ Reindeer_Head),
   Rock_A, Rock_B, Stump, Logs, Snowman, Sled, Hay, Drift, Icicles,
   Grinch_Hand (+ Finger_1..4, Thumb: origins at the knuckles, so the game can curl them)
+Globe 2, the frozen lakes:
+  Ice_Block (+ Ice_Crack_1, Ice_Crack_2: shown after weak hits; the present inside is the game's)
+  Shelter (lean-to, open side to -y), Campfire (+ Campfire_Flame), Reeds, Boat, Letter
 """
 
 import math
@@ -475,6 +478,105 @@ def small_props():
     asset(lp.join("Icicles", ice))
 
 
+def lakes_props():
+    rng = lp.rng_for("lakes")
+    # A chunky, slightly irregular block of clear ice; the game makes it see-through and puts a
+    # present inside.
+    block = lp.ico("Ice_Block", "ice", 0.5, 1, loc=(0, 0, 0.42), scale=(1.0, 1.0, 0.9), rng=rng,
+                   jit=0.05)
+    cap = lp.ico("IB_snow", "snow", 0.36, 1, loc=(0.04, 0.02, 0.8), scale=(1.1, 1.0, 0.28),
+                 rng=rng, jit=0.03)
+    block = lp.join("Ice_Block", [block, cap])
+    for k, lines in enumerate((
+        [((-0.1, -0.49, 0.62), (0.35, 0, 0.6)), ((0.05, -0.5, 0.42), (-0.5, 0, -0.4))],
+        [((0.22, -0.46, 0.3), (0.2, 0, 1.0)), ((-0.32, -0.38, 0.5), (0.25, 0.7, -0.9)),
+         ((0.38, -0.3, 0.55), (0.1, -0.9, 0.3))],
+    )):
+        parts = [lp.box(f"IC{k}_{j}", "iceDeep", (0.025, 0.02, 0.3), loc=loc, rot=rot)
+                 for j, (loc, rot) in enumerate(lines)]
+        crack = lp.join(f"Ice_Crack_{k + 1}", parts)
+        lp.parent(crack, block)
+    asset(block)
+
+    # A lean-to: tall posts in front, the roof sloping down to a low log wall at the back.
+    slope = math.atan2(0.9, 1.05)
+    parts = []
+    for x in (-0.78, 0.78):
+        parts.append(lp.cone(f"SH_post{x}", "woodDark", 0.07, 0.06, 1.32, sides=6,
+                             loc=(x, -0.48, 0)))
+    for k in range(3):
+        parts.append(lp.cone(f"SH_wall{k}", "wood", 0.08, 0.08, 1.7, sides=6,
+                             loc=(-0.85, 0.52, 0.08 + k * 0.15), rot=(0, math.pi / 2, 0)))
+    parts.append(lp.box("SH_roof", "wood", (1.8, 1.42, 0.06), loc=(0, 0.02, 0.86),
+                        rot=(-slope, 0, 0)))
+    parts.append(lp.box("SH_roofsnow", "snow", (1.86, 1.36, 0.07), loc=(0, 0.06, 0.92),
+                        rot=(-slope, 0, 0)))
+    parts.append(lp.box("SH_bench", "woodLight", (1.1, 0.3, 0.08), loc=(0, 0.18, 0.3)))
+    parts.append(lp.ico("SH_drift", "snow", 0.45, 1, loc=(0.98, 0.25, 0), scale=(0.8, 1.4, 0.5),
+                        rng=rng, jit=0.04))
+    asset(lp.join("Shelter", parts))
+
+    stones = []
+    for k in range(7):
+        a = k / 7 * math.tau
+        stones.append(lp.ico(f"CF_st{k}", "stone", 0.1, 1, loc=(math.cos(a) * 0.32,
+                                                              math.sin(a) * 0.32, 0.04),
+                             scale=(1.2, 1, 0.7), rng=rng, jit=0.02))
+    for k in range(4):
+        a = k / 4 * math.tau + 0.4
+        stones.append(lp.cone(f"CF_wood{k}", "woodDark", 0.045, 0.03, 0.5, sides=5,
+                              loc=(math.cos(a) * 0.2, math.sin(a) * 0.2, 0.02),
+                              rot=(math.sin(a) * 1.1, -math.cos(a) * 1.1, 0)))
+    fire = lp.join("Campfire", stones)
+    flame = lp.join("Campfire_Flame", [
+        lp.cone("CF_f1", "flame_glow", 0.17, 0.0, 0.5, sides=5, loc=(0, 0, 0.05)),
+        lp.cone("CF_f2", "warm_glow", 0.1, 0.0, 0.34, sides=5, loc=(0.06, 0.03, 0.05),
+                rot=(0, 0.2, 0.4)),
+        lp.cone("CF_f3", "flame_glow", 0.09, 0.0, 0.3, sides=5, loc=(-0.07, -0.02, 0.05),
+                rot=(0.2, -0.2, 0)),
+    ])
+    lp.parent(flame, fire)
+    asset(fire)
+
+    reeds = []
+    for k in range(9):
+        x, y = rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3)
+        h = rng.uniform(0.6, 1.05)
+        tilt = (rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), 0)
+        reeds.append(lp.cone(f"RE_{k}", "reed", 0.02, 0.008, h, sides=4, loc=(x, y, 0),
+                             rot=tilt))
+        if k % 3 == 0:
+            reeds.append(lp.cone(f"RE_h{k}", "woodDark", 0.035, 0.03, 0.16, sides=5,
+                                 loc=(x + tilt[1] * h, y - tilt[0] * h, h * 0.86), rot=tilt))
+    reeds.append(lp.ico("RE_snow", "snow", 0.35, 1, loc=(0, 0, 0), scale=(1.1, 1.0, 0.3),
+                        rng=rng, jit=0.03))
+    asset(lp.join("Reeds", reeds))
+
+    hull = lp.lathe("Boat", "wood", [(0.0, 0.0), (0.28, 0.02), (0.42, 0.14), (0.46, 0.3)],
+                    sides=8, cap=False)
+    hull.scale = (1.0, 2.3, 1.0)
+    apply_transform(hull)
+    boat = [
+        hull,
+        lp.box("BO_seat", "woodLight", (0.82, 0.16, 0.05), loc=(0, 0.1, 0.24)),
+        lp.cone("BO_oar", "woodDark", 0.025, 0.025, 1.3, sides=5, loc=(0.3, -0.5, 0.3),
+                rot=(math.radians(80), 0, math.radians(15))),
+        lp.ico("BO_snow", "snow", 0.4, 1, loc=(0, -0.35, 0.18), scale=(0.9, 1.4, 0.3), rng=rng,
+               jit=0.03),
+        lp.box("BO_ice", "ice", (1.3, 2.4, 0.04), loc=(0, 0, 0.1)),
+    ]
+    b = lp.join("Boat", boat)
+    b.rotation_euler = (0, math.radians(8), 0)
+    apply_transform(b)
+    asset(b)
+
+    sheet = lp.box("Letter", "paper", (0.36, 0.26, 0.015), loc=(0, 0, 0.01))
+    seal = lp.cone("LE_seal", "berry", 0.04, 0.04, 0.012, sides=8, loc=(0, -0.02, 0.018))
+    lines = [lp.box(f"LE_l{k}", "ink", (0.26 - k * 0.05, 0.012, 0.004),
+                    loc=(-0.02, 0.07 - k * 0.04, 0.019)) for k in range(3)]
+    asset(lp.join("Letter", [sheet, seal, *lines]))
+
+
 def grinch_hand():
     rng = lp.rng_for("grinch")
     palm = lp.ico("Grinch_Hand", "grinch", 0.55, 1, loc=(0, 0, 0), scale=(1.0, 0.45, 1.1),
@@ -520,6 +622,7 @@ def build():
     reindeer()
     rocks()
     small_props()
+    lakes_props()
     grinch_hand()
     for ob in bpy.data.objects:
         if ob.type == "MESH" and ob.parent is None and ob not in TOP:
