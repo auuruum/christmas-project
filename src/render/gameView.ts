@@ -8,6 +8,7 @@ import { PLAYER_ID, type Simulation } from '../sim/simulation';
 import type { Hud } from '../ui/hud';
 import type { ElfClip, ElfRig, Models } from './kit';
 import { GoalView } from './goalView';
+import { LakesView } from './lakesView';
 import { buildLevel, type LevelHandles } from './levelView';
 import { PALETTE } from './palette';
 import type { PostFx } from './postFx';
@@ -73,6 +74,7 @@ export class GameView implements ViewHost {
   private landed = true;
   private aspect = 1;
   private goals: GoalView | null = null;
+  private lakes: LakesView | null = null;
   private readonly offs: (() => void)[] = [];
   private readonly puff = new SnowPuff();
   /** What attach() put into worldRoot; rule objects there belong to their rules. */
@@ -144,6 +146,10 @@ export class GameView implements ViewHost {
     if (this.level) {
       this.goals = new GoalView(sim, models.kit, this.level, this.elf.root);
       this.own(this.goals.root);
+      if (sim.world.lakes) {
+        this.lakes = new LakesView(sim, models.kit, this.level.flame, this.worldRoot);
+        this.own(this.lakes.root);
+      }
     }
     this.offs.push(
       sim.events.on('interact:done', () => {
@@ -171,6 +177,8 @@ export class GameView implements ViewHost {
     for (const off of this.offs.splice(0)) off();
     this.goals?.dispose();
     this.goals = null;
+    this.lakes?.dispose();
+    this.lakes = null;
     // Only the view's own objects: the next run's rules have already added theirs (they are made
     // with the simulation, before attach), and old rules removed theirs when switched off.
     for (const o of this.owned.splice(0)) {
@@ -287,6 +295,7 @@ export class GameView implements ViewHost {
       this.azimuth,
     );
     this.goals?.update(frameDt);
+    this.lakes?.update(frameDt);
     this.puff.update(frameDt);
     for (const fn of this.frameFns) fn(alpha);
     this.updateDim();

@@ -7,6 +7,7 @@ import { BELL_GROVE, place } from '../world/templates';
 import type { PropKind, WorldData } from '../world/types';
 import { markShared } from './dispose';
 import type { Kit } from './kit';
+import { buildLakes } from './lakesView';
 import { PALETTE } from './palette';
 
 const FIRS = ['Fir_A', 'Fir_B', 'Fir_C'] as const;
@@ -36,6 +37,8 @@ export interface LevelHandles {
   bells: THREE.Group[];
   stone: THREE.Group | null;
   reindeer: THREE.Group | null;
+  /** The campfire's flame by the lakes' shelter. */
+  flame: THREE.Object3D | null;
 }
 
 /**
@@ -99,7 +102,15 @@ export function buildLevel(
     root.add(rock);
   }
 
-  const handles: LevelHandles = { lamps: [], tree, houses, bells: [], stone: null, reindeer: null };
+  const handles: LevelHandles = {
+    lamps: [],
+    tree,
+    houses,
+    bells: [],
+    stone: null,
+    reindeer: null,
+    flame: buildLakes(world, kit, root),
+  };
   const sites = world.sites;
   if (sites) {
     for (const l of sites.lamps) {
