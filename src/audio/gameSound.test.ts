@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { solveGoal } from '../debug/autoplay';
+import { breakBlock, solveGoal } from '../debug/autoplay';
 import { Simulation } from '../sim/simulation';
 import { generateWorld } from '../world/generate';
-import { GameSound, STEP_LENGTH } from './gameSound';
+import { GameSound, GLIDE_LENGTH, STEP_LENGTH } from './gameSound';
 
 const plays = vi.hoisted(() => new Map<string, ReturnType<typeof vi.fn>>());
 const stops = vi.hoisted(() => new Map<string, ReturnType<typeof vi.fn>>());
@@ -77,5 +77,28 @@ describe('GameSound', () => {
     expect(count('step') - before).toBe(5);
     sound.walk(6);
     expect(count('step') - before).toBe(5);
+  });
+
+  it('plays the lakes theme and the ice cues in globe 2', () => {
+    const sound = new GameSound('/');
+    const sim = new Simulation({ seed: 4, globeIndex: 2, activeRules: [] });
+    sound.setPlaying(true);
+    const theme = count('lakes-theme');
+    sound.attach(sim, 'lakes');
+    expect(count('lakes-theme')).toBe(theme + 1);
+    const breaks = count('ice-break');
+    expect(breakBlock(sim, 0)).toBe(true);
+    sim.tick({ moveX: 0, moveZ: 0 });
+    expect(count('ice-break')).toBe(breaks + 1);
+  });
+
+  it('swishes once per glide on ice instead of stepping', () => {
+    const sound = new GameSound('/');
+    sound.setPlaying(true);
+    const steps = count('step');
+    const swishes = count('ice-slide');
+    for (let i = 0; i < 8; i++) sound.walk(GLIDE_LENGTH / 2, true);
+    expect(count('ice-slide') - swishes).toBe(4);
+    expect(count('step')).toBe(steps);
   });
 });

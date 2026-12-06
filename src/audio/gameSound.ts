@@ -1,9 +1,17 @@
 import { Howl } from 'howler';
+import type { GlobeTheme } from '../globe/defs';
 import type { Simulation } from '../sim/simulation';
 
 const THEME = 0.32;
 /** Metres the elf walks between two footsteps. */
 export const STEP_LENGTH = 0.75;
+/** Metres the elf slides on ice between two swishes of his boots. */
+export const GLIDE_LENGTH = 1.8;
+/** Globes with their own theme; the others play the forest's for now. */
+const THEMES: Partial<Record<GlobeTheme, string>> = {
+  forest: 'forest-theme',
+  lakes: 'lakes-theme',
+};
 
 type Cue =
   | 'shard'
@@ -17,7 +25,18 @@ type Cue =
   | 'lamp'
   | 'pickup'
   | 'deliver'
-  | 'reject';
+  | 'reject'
+  | 'ice-slide'
+  | 'ice-crack'
+  | 'ice-break'
+  | 'star-0'
+  | 'star-1'
+  | 'star-2'
+  | 'star-3'
+  | 'star-4'
+  | 'star-melt'
+  | 'wind'
+  | 'letter';
 
 const GAINS: Record<Cue, number> = {
   shard: 0.7,
@@ -32,14 +51,27 @@ const GAINS: Record<Cue, number> = {
   pickup: 0.5,
   deliver: 0.6,
   reject: 0.5,
+  'ice-slide': 0.3,
+  'ice-crack': 0.6,
+  'ice-break': 0.7,
+  'star-0': 0.5,
+  'star-1': 0.5,
+  'star-2': 0.5,
+  'star-3': 0.5,
+  'star-4': 0.55,
+  'star-melt': 0.5,
+  wind: 0.45,
+  letter: 0.6,
 };
+const STAR_CUES = ['star-0', 'star-1', 'star-2', 'star-3', 'star-4'] as const;
 
 /**
- * Sounds inside a globe (art/audio/globe1.py): the forest theme, footsteps and the goals' and
- * shakes' cues. The master volume and mute come from Howler (the menu's volume slider).
+ * Sounds inside a globe (art/audio/globe1.py, globe2.py): the globe's theme, footsteps (swishes
+ * on ice) and the goals' and shakes' cues. The master volume and mute come from Howler (the menu's volume slider).
  */
 export class GameSound {
-  private readonly theme: Howl;
+  private readonly themes = new Map<string, Howl>();
+  private theme: Howl;
   private readonly cues = {} as Record<Cue, Howl>;
   private offs: (() => void)[] = [];
   private playing = false;
@@ -50,18 +82,53 @@ export class GameSound {
   constructor(baseUrl: string) {
     const sound = (name: string, volume: number, loop = false): Howl =>
       new Howl({ src: [`${baseUrl}audio/${name}.mp3`], volume, loop, preload: true });
-    this.theme = sound('forest-theme', THEME, true);
+    for (const name of new Set(Object.values(THEMES))) {
+      const howl = sound(name, THEME, true);
+      howl.on('load', () => {
+        this.syncTheme();
+      });
+      this.themes.set(name, howl);
+    }
+    this.theme = this.themeFor('forest');
     for (const cue of Object.keys(GAINS) as Cue[]) this.cues[cue] = sound(cue, GAINS[cue]);
-    this.theme.on('load', () => {
-      this.syncTheme();
-    });
+  }
+
+  private themeFor(globe: GlobeTheme): Howl {
+    const howl =
+      this.themes.get(THEMES[globe] ?? 'forest-theme') ?? this.themes.get('forest-theme');
+    if (!howl) throw new Error('no forest theme');
+    return howl;
   }
 
   /** Listens to a run's events; the previous run's listeners are dropped. */
-  attach(sim: Simulation): void {
+  attach(sim: Simulation, globe: GlobeTheme = 'forest'): void {
     for (const off of this.offs) off();
+    const theme = this.themeFor(globe);
+    if (theme !== this.theme) {
+      this.theme.stop();
+      this.theme = theme;
+      this.syncTheme();
+    }
     const ev = sim.events;
     this.offs = [
+      ev.on('block:cracked', () => {
+        this.play('ice-crack');
+      }),
+      ev.on('block:broken', () => {
+        this.play('ice-break');
+      }),
+      ev.on('star:point', (e) => {
+        if (e.lines > 0) this.play(STAR_CUES[Math.min(e.lines, STAR_CUES.length) - 1] ?? 'star-0');
+      }),
+      ev.on('star:melted', () => {
+        this.play('star-melt');
+      }),
+      ev.on('letter:blown', () => {
+        this.play('wind');
+      }),
+      ev.on('letter:caught', () => {
+        this.play('letter');
+      }),
       ev.on('lamp:lit', () => {
         this.play('lamp');
       }),
@@ -114,13 +181,18 @@ export class GameSound {
     if (!on) for (const s of Object.values(this.cues)) s.stop();
   }
 
-  /** Called every frame with the distance the elf moved; plays a footstep every stride. */
-  walk(distance: number): void {
+  /**
+   * Called every frame with the distance the elf moved; plays a footstep every stride, or on ice
+   * a swish every glide.
+   */
+  walk(distance: number, onIce = false): void {
     if (distance <= 0 || distance > 1) return;
     this.walked += distance;
-    if (this.walked < STEP_LENGTH) return;
-    this.walked -= STEP_LENGTH;
-    this.play('step', 0.9 + ((this.walked * 977) % 0.25));
+    const stride = onIce ? GLIDE_LENGTH : STEP_LENGTH;
+    if (this.walked < stride) return;
+    this.walked -= stride;
+    const rate = 0.9 + ((this.walked * 977) % 0.25);
+    this.play(onIce ? 'ice-slide' : 'step', rate);
   }
 
   private syncTheme(): void {
