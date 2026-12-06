@@ -39,6 +39,8 @@ Finale žvaigždė vėl įsižiebia, o laikrodis išmuša Kūčių vidurnaktį.
   įsibėgėjimas, 2–3 m slydimas, platūs posūkiai). Trys užduotys: **Įšalusios dovanos** (luitą
   sudaužo tik greitas smūgis), **Čiuožimo raštas** (Kelrodė žvaigždė ant ledo), **Laiškas vėjyje**
   (vėjo nešamas laiškas; ištrauka „Brangus Kalėdų Seneli, ar galėtum vieną kartą…“).
+  Kiekvienas purtymas sukelia tik vieną tuo metu galimą įvykį: pasislenka luitai, ištirpsta linija,
+  nupučiamas laiškas arba nusirita elfas.
   Prisiminimas II – mažasis Grinčas atiduoda laišką vėjui. Plonas ledas – būsimo trukdžio idėja.
   Plačiau – [lore/Vietos/2 Užšalę ežerai](../lore/Vietos/2%20U%C5%BE%C5%A1al%C4%99%20e%C5%BEerai.md).
 

@@ -129,23 +129,48 @@ describe('globe 2 goals', () => {
     expect(s.goals?.get('star')?.status).toBe('done');
   });
 
-  it('a shake melts the last line of the star', () => {
-    const s = sim();
+  function halfwayThroughStar(s: Simulation) {
     solveGoal(s, 'blocks');
-    const p = s.goals?.pattern();
-    if (!p) throw new Error('no pattern');
-    for (let k = 0; k < 3; k++) {
-      const q = p.state.points[p.state.order[p.state.touched] ?? 0];
-      s.teleport((q?.x ?? 0) + 1.2, q?.z ?? 0);
+    const pattern = s.goals?.pattern();
+    if (!pattern) throw new Error('no pattern');
+    const { state } = pattern;
+    for (const index of state.order.slice(0, 3)) {
+      const point = state.points[index];
+      if (!point) throw new Error('missing star point');
+      s.teleport(point.x + 1.2, point.z);
       s.tick(IDLE);
-      s.teleport(q?.x ?? 0, q?.z ?? 0);
+      s.teleport(point.x, point.z);
       s.tick(IDLE);
     }
-    expect(p.state.touched).toBe(3);
-    const melt = GENERAL_EVENTS.find((e) => e.id === 'star-melt');
-    expect(melt?.weight(s)).toBeGreaterThan(0);
-    melt?.apply(s, createRng(1), { x: 1, z: 0 });
-    expect(p.state.touched).toBe(2);
+    expect(state.touched).toBe(3);
+    return state;
+  }
+
+  it('a melted line stays gone until the elf leaves its point and returns', () => {
+    const s = sim();
+    const state = halfwayThroughStar(s);
+    const { x, z } = s.player;
+    s.tick(IDLE);
+    s.shake.force('star-melt');
+    waitForShake(s);
+    expect(state.touched).toBe(2);
+
+    s.teleport(x + 1.2, z);
+    s.tick(IDLE);
+    s.teleport(x, z);
+    s.tick(IDLE);
+    expect(state.touched).toBe(3);
+  });
+
+  it('autoplay finishes the star even if the shake melts a line while it waits', () => {
+    const s = sim();
+    const state = halfwayThroughStar(s);
+    s.respawn('manual');
+    s.shake.force('star-melt');
+    solveGoal(s, 'star');
+    expect(s.shake.lastEvent).toBe('star-melt');
+    expect(state.touched).toBe(state.order.length);
+    expect(s.goals?.get('star')?.status).toBe('done');
   });
 
   it('the wind carries the letter 3–5 m every few seconds', () => {

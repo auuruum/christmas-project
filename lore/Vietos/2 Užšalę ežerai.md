@@ -30,8 +30,12 @@ Kiekviena sėkla – kitoks išdėstymas, bet tos pačios vietos:
 
 ## Purtymas čia
 
-Nesudaužyti luitai nuslysta kitur (įtrūkimai lieka), paskutinė rašto linija ištirpsta, laišką
-nupučia į kitą ežero galą, o nusiritęs elfas ant ledo nuslysta toliau.
+Per vieną purtymą įvyksta tik vienas iš tuo metu galimų įvykių:
+
+- Jei dar liko nesudaužytų luitų, jie gali nuslysti į kitas vietas (įtrūkimai lieka).
+- Jei pradėtas, bet nebaigtas žvaigždės raštas jau turi bent vieną liniją, paskutinė gali ištirpti.
+- Jei laiško užduotis aktyvi, o laiškas dar nesugautas, vėjas gali jį nupūsti į kitą ežero galą.
+- Elfas gali nusiristi; ant ledo jis nuslysta toliau.
 
 ## Idėja ateičiai
 

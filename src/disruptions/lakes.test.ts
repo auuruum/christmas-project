@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { solveAll } from '../debug/autoplay';
+import { breakBlock, collectShards, solveAll, waitForShake } from '../debug/autoplay';
 import { Simulation } from '../sim/simulation';
 import { TileFlag } from '../world/grid';
 import { DISRUPTIONS } from '.';
@@ -30,6 +30,30 @@ describe('curses in the frozen lakes', () => {
       const onRoad = tiles.filter((i) => sim.world.grid.has(i, TileFlag.Road)).length;
       expect(onRoad, `seed ${seed}`).toBeGreaterThan(0);
     }
+  });
+
+  it('leaves the last block breakable when its only slide destination is under a drift', () => {
+    const sim = new Simulation({ seed: 0, globeIndex: 2, rules: DISRUPTIONS });
+    const lakes = sim.world.lakes;
+    const target = lakes?.blockSpots.find((p) => p.lake === 2 && p.x === -8 && p.z === 2);
+    const block = lakes?.blocks[2];
+    if (!lakes || !target || !block) throw new Error('missing slide fixture');
+    const before = { x: block.x, z: block.z };
+    lakes.blockSpots = [target];
+    sim.zones.add({
+      tags: ['drift', 'slow-movement'],
+      shape: { kind: 'circle', x: target.x, z: target.z, r: 1.35 },
+      source: 'test',
+    });
+
+    expect(breakBlock(sim, 0)).toBe(true);
+    expect(breakBlock(sim, 1)).toBe(true);
+    waitForShake(sim);
+    expect(sim.shake.lastEvent).toBe('blocks-slide');
+    expect(block).toMatchObject(before);
+    expect(breakBlock(sim, 2)).toBe(true);
+    collectShards(sim);
+    expect(sim.goals?.entries.map((e) => e.status)).toEqual(['done', 'active', 'active']);
   });
 
   it('the lakes can be finished with every curse of the globe active', () => {

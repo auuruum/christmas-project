@@ -130,8 +130,16 @@ describe('generateLakes', () => {
     }
   }, 60_000);
 
+  it('uses the fixed globe size even if an old caller supplies a smaller radius', () => {
+    const options = { seed: 0, radius: 5 };
+    const w = generateLakes(options);
+    expect(w.grid.radius).toBe(LAKES_RADIUS);
+    expect(validateLakes({ ...w, lakes: lakesOf(w) })).toBe(true);
+  });
+
   it('the hand-made layout is valid', () => {
     const w = fixedLakes(99);
+    expect(w.grid.radius).toBe(LAKES_RADIUS);
     expect(w.fallback).toBe(true);
     expect(w.seed).toBe(99);
     expect(validateLakes({ ...w, lakes: lakesOf(w) })).toBe(true);

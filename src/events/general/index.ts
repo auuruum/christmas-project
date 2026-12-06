@@ -64,7 +64,10 @@ const blocksSlide: ShakeEventDef = {
     return b && sim.goals?.isActive('blocks') && b.state.blocks.some((x) => !x.broken) ? 3 : 0;
   },
   apply: (sim, rng) => {
-    sim.goals?.blocks()?.slide((spots) => rng.pick(spots));
+    sim.goals?.blocks()?.slide(
+      (spots) => rng.pick(spots),
+      (p) => sim.zones.any(p.x, p.z, 'slow-movement'),
+    );
   },
 };
 

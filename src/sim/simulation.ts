@@ -28,8 +28,9 @@ export const KNOCKBACK_DAMPING = 0.85;
 /** On slippery ice a push dies out slower: a tumble carries the elf about twice as far. */
 export const ICE_KNOCKBACK_DAMPING = 0.93;
 const KNOCKBACK_STOP = 0.05;
-/** Within this gap of an obstacle the elf counts as touching it. */
+/** A small separation ends an existing contact, but does not start one. */
 const TOUCH_GAP = 0.02;
+const CONTACT_EPSILON = 1e-6;
 const COLLISION_PASSES = 4;
 
 export { IDLE, type InputFrame };
@@ -300,10 +301,12 @@ export class Simulation {
       const dx = o.x - p.x;
       const dz = o.z - p.z;
       const d = Math.hypot(dx, dz);
-      if (d > o.r + PLAYER_RADIUS + TOUCH_GAP || d < 1e-6) continue;
+      const touching = this.touching.has(o);
+      const gap = touching ? TOUCH_GAP : CONTACT_EPSILON;
+      if (d > o.r + PLAYER_RADIUS + gap || d < CONTACT_EPSILON) continue;
       now.add(o);
       const towards = (vx * dx + vz * dz) / d;
-      if (!this.touching.has(o) && towards > 0) {
+      if (!touching && towards > 0) {
         this.events.emit('player:bump', { x: o.x, z: o.z, speed: towards });
       }
     }
