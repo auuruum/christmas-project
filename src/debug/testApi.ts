@@ -12,6 +12,8 @@ export interface TestApi {
   readonly flyProgress: number | null;
   /** Page coordinates of a sill globe, for clicking it in tests. */
   globeScreenPos(index: number): { x: number; y: number } | null;
+  /** Indices of the globes on the sill with a pulsing glow. */
+  pulsingGlobes(): number[];
   /** Menu room camera position. */
   roomCamera(): { x: number; y: number; z: number };
   /** Menu room toy state, null until the room has loaded. */

@@ -116,6 +116,10 @@ export class GlobeView {
     this.pulse = on;
   }
 
+  get isPulsing(): boolean {
+    return this.pulse;
+  }
+
   /** The globe has been played through: a warm steady glow and its shard on the sill. */
   setCompleted(on: boolean): void {
     this.completed = on;

@@ -248,12 +248,11 @@ function boot(app: HTMLElement): void {
       console.error(err);
       showFatal(app, t('menu.startFailed'));
     });
-  const progress = (): boolean[] => GLOBES.map((g) => save.completed.includes(g.id));
   const room = new RoomView(renderer, postFx);
   room
     .load(`${import.meta.env.BASE_URL}models/room.glb`, models)
     .then(() => {
-      room.setProgress(progress());
+      room.setProgress(save.completed);
     })
     .catch((err: unknown) => {
       // The menu still works without the room model; only the backdrop is missing.
@@ -383,9 +382,10 @@ function boot(app: HTMLElement): void {
   const tooltipFor = (pick: RoomPick): string | null => {
     switch (pick.kind) {
       case 'globe': {
-        const name = t(GLOBES[pick.index]?.name ?? 'globe.forest');
+        const globe = GLOBES[pick.index];
+        const name = t(globe?.name ?? 'globe.forest');
         if (!isUnlocked(pick.index, save.completed)) return t('room.globeLocked', { name });
-        return progress()[pick.index]
+        return globe && save.completed.includes(globe.id)
           ? t('room.globeDone', { name })
           : t('room.globePlay', { name });
       }
@@ -513,7 +513,7 @@ function boot(app: HTMLElement): void {
       });
     }
     if (next === 'Menu') {
-      room.setProgress(progress());
+      room.setProgress(save.completed);
       menu.show();
     }
   });
@@ -647,6 +647,7 @@ function boot(app: HTMLElement): void {
       get roomReady() {
         return room.loaded;
       },
+      pulsingGlobes: () => room.globes.flatMap((globe, i) => (globe.isPulsing ? [i] : [])),
       roomCamera: () => room.cameraPosition(),
       roomToys: () => room.toyState(),
       toyScreenPos: (toy) => {

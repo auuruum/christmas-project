@@ -89,6 +89,11 @@ export class GoalHud {
       const hint = el('p');
       hint.textContent = t(e.def.hint);
       li.append(name, count, hint);
+      if (e.def.compactHint) {
+        const compactHint = el('p', 'hud-goal-hint-compact');
+        compactHint.textContent = t(e.def.compactHint);
+        li.append(compactHint);
+      }
       this.list.append(li);
       this.rows.set(e.def.id, { li, count });
     }

@@ -75,7 +75,8 @@ export async function playWholeGlobe(page: Page, press: Press, tapPlay: Tap): Pr
   const save = await page.evaluate(() => localStorage.getItem('supurtytos-kaledos.save.v1'));
   expect(JSON.parse(save ?? '{}')).toEqual({ version: 1, completed: ['forest'] });
 
-  // „Žaisti“ now goes on to globe 2, the frozen lakes.
+  // The only globe that pulses is the one „Žaisti“ will open.
+  expect(await page.evaluate(() => window.__game?.pulsingGlobes())).toEqual([1]);
   await tapPlay(page);
   await page.waitForFunction(() => window.__game?.state === 'Playing');
   expect(await page.evaluate(() => window.__game?.sim.world.theme)).toBe('lakes');
@@ -95,7 +96,8 @@ export async function playWholeGlobe(page: Page, press: Press, tapPlay: Tap): Pr
   const save2 = await page.evaluate(() => localStorage.getItem('supurtytos-kaledos.save.v1'));
   expect(JSON.parse(save2 ?? '{}')).toEqual({ version: 1, completed: ['forest', 'lakes'] });
 
-  // Both done: „Žaisti“ starts the forest again, goals from the start.
+  // Both done: the forest pulses and „Žaisti“ starts it again.
+  expect(await page.evaluate(() => window.__game?.pulsingGlobes())).toEqual([0]);
   await tapPlay(page);
   await page.waitForFunction(() => window.__game?.state === 'Playing');
   expect(await page.evaluate(() => window.__game?.sim.world.theme)).toBe('forest');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breakBlock, collectShards, solveAll, solveGoal } from '../debug/autoplay';
+import { breakBlock, collectShards, solveAll, solveGoal, waitForShake } from '../debug/autoplay';
 import { GENERAL_EVENTS } from '../events/general';
 import { createRng } from '../core/rng';
 import { Simulation } from '../sim/simulation';
@@ -87,6 +87,18 @@ describe('globe 2 goals', () => {
 
   it('breaks at 70 % of the walking speed', () => {
     expect(BREAK_SPEED).toBeCloseTo(0.7 * 4, 9);
+  });
+
+  it('a natural shake can move the last unbroken block before the shard is released', () => {
+    const s = sim(0);
+    const moved = events(s, 'block:moved');
+    expect(breakBlock(s, 0)).toBe(true);
+    expect(s.shake.count).toBe(0);
+    expect(breakBlock(s, 1)).toBe(true);
+    waitForShake(s);
+    expect(moved).toEqual([expect.objectContaining({ index: 2 })]);
+    expect(s.goals?.get('blocks')?.status).toBe('active');
+    expect(breakBlock(s, 2)).toBe(true);
   });
 
   it('three broken blocks release the shard at the last one', () => {
