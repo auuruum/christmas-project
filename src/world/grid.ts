@@ -5,6 +5,8 @@ export const TileFlag = {
   Blocked: 8,
   /** Frozen pond: walkable, drawn as ice. */
   Ice: 16,
+  /** Slippery ice (the lakes): the elf keeps sliding here (src/sim/simulation.ts). */
+  Slippery: 32,
 } as const;
 export type TileFlag = (typeof TileFlag)[keyof typeof TileFlag];
 

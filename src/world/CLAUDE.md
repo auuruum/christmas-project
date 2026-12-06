@@ -17,6 +17,9 @@ validate`. Taisyklės įsiterpia etape `rules` (pagal taisyklės id) per `WorldG
 - `WorldData.rocks` – uolos (`x`, `z`, `r`, `h` – iškyšos aukštis), kurias taisyklės gali
   „apkalti“ (trukdis #2). Kiekviena uola yra ir `obstacles` narys. Jų visada ≥ 2; aplink kiekvieną
   `r + 1,9` m laisvos grindys (varveklio smūgis turi kur nublokšti elfą). Savo `fork('rocks')`.
+- `TileFlag.Ice` – tik piešiama kaip ledas (miško tvenkinys). `TileFlag.Slippery` – slidus ledas
+  (ežerai): elfas įsibėgėja ir slysta pagal `ice.accel` / `ice.friction`; tą patį daro zona su
+  žyma `ice`.
 - Vaikščiojamos tik lygio 0 plytelės (`Walkable`); `levels > 0` – užblokuotos kalvos (`Blocked`).
   Simuliacija plyteles be `Walkable` laiko kietais kvadratais.
 - `WorldData.sites` – tikslų vietos (žibintai, dovanos ir jų atsarginės vietos, varpai, akmuo,
