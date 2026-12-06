@@ -82,14 +82,18 @@ export interface Lake extends Point {
 export interface IceBlock extends Point {
   r: number;
   color: PresentColor;
+  /** Index of its lake in `LakeSites.lakes`. */
+  lake: number;
 }
 
 /** Goal sites of the lakes globe (docs/ISTORIJA.md, Užšalę ežerai). */
 export interface LakeSites {
   /** The big lake first, then the two small ones. */
   lakes: Lake[];
-  /** Three ice blocks, in the small lakes. */
+  /** Three ice blocks, in the small lakes; each is also in `WorldData.obstacles`. */
   blocks: IceBlock[];
+  /** Where a shake may slide a block to: deep enough in its lake, with a run-up. */
+  blockSpots: (Point & { lake: number })[];
   /** The Guiding Star pattern on the big lake: its centre, radius and five points. */
   star: Point & { r: number; points: Point[] };
   /** Ice tiles of the big lake the wind may blow the letter to (clear of the shore). */

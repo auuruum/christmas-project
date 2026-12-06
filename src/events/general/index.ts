@@ -56,6 +56,43 @@ const bellsSwap: ShakeEventDef = {
   },
 };
 
+/** The ice blocks not yet broken slide to other spots on their lakes (cracks stay). */
+const blocksSlide: ShakeEventDef = {
+  id: 'blocks-slide',
+  weight: (sim) => {
+    const b = sim.goals?.blocks();
+    return b && sim.goals?.isActive('blocks') && b.state.blocks.some((x) => !x.broken) ? 3 : 0;
+  },
+  apply: (sim, rng) => {
+    sim.goals?.blocks()?.slide((spots) => rng.pick(spots));
+  },
+};
+
+/** The last line of the star pattern melts: one point back. */
+const starMelt: ShakeEventDef = {
+  id: 'star-melt',
+  weight: (sim) => {
+    const p = sim.goals?.pattern();
+    if (!p || !sim.goals?.isActive('star')) return 0;
+    return p.state.touched >= 2 && p.state.touched < p.state.order.length ? 3 : 0;
+  },
+  apply: (sim) => {
+    sim.goals?.pattern()?.melt();
+  },
+};
+
+/** A strong gust blows the letter to the far end of the lake. */
+const letterAway: ShakeEventDef = {
+  id: 'letter-away',
+  weight: (sim) => {
+    const l = sim.goals?.letter();
+    return l && sim.goals?.isActive('letter') && !l.state.caught ? 3 : 0;
+  },
+  apply: (sim) => {
+    sim.goals?.letter()?.blowAway();
+  },
+};
+
 /** The elf is knocked off his feet: he slides along the tilt and lies stunned for a moment. */
 const elfTumble: ShakeEventDef = {
   id: 'elf-tumble',
@@ -72,5 +109,8 @@ export const GENERAL_EVENTS: readonly ShakeEventDef[] = [
   presentsTumble,
   dropPresent,
   bellsSwap,
+  blocksSlide,
+  starMelt,
+  letterAway,
   elfTumble,
 ];

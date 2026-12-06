@@ -3,6 +3,7 @@ import type { PresentColor } from '../events/bus';
 /** Roof colour of each house model (art/blender/kit.py: House_A berry, B blue, C green). */
 export const HOUSE_COLOR: readonly PresentColor[] = ['red', 'blue', 'green'];
 import { BELL_GROVE, place } from '../world/templates';
+import type { GoalSites } from '../world/types';
 import type {
   DeliverGoalDef,
   DeliverState,
@@ -18,8 +19,14 @@ export const REACH = 1.35;
 const STAR_Y = 3.9;
 const CHIMNEY_Y = 2.6;
 
+/** The forest's goal sites; a forest goal in a world without them is a programming error. */
+export function forestSites(ctx: GoalContext): GoalSites {
+  if (!ctx.sites) throw new Error(`Goal ${ctx.def.id} needs the forest's goal sites`);
+  return ctx.sites;
+}
+
 export function lightGoal(ctx: GoalContext): GoalRuntime {
-  const lamps = ctx.sites.lamps;
+  const lamps = forestSites(ctx).lamps;
   const state: LightState = { kind: 'light', lit: lamps.map(() => false) };
   const count = (): number => state.lit.filter(Boolean).length;
   lamps.forEach((l, i) => {
@@ -56,7 +63,7 @@ export interface DeliverRuntime extends GoalRuntime {
 }
 
 export function deliverGoal(ctx: GoalContext, def: DeliverGoalDef): DeliverRuntime {
-  const sites = ctx.sites;
+  const sites = forestSites(ctx);
   const houses = ctx.world.houses;
   const colors = [...def.colors];
   // A house wants the present of its roof's colour; its bow wears the same colour.
@@ -156,7 +163,8 @@ export interface SequenceRuntime extends GoalRuntime {
 }
 
 export function sequenceGoal(ctx: GoalContext): SequenceRuntime {
-  const posts = ctx.sites.bells;
+  const sites = forestSites(ctx);
+  const posts = sites.bells;
   const sizes = posts.map((_, i) => i);
   // A carved order that is never simply small → large, and bells hung in yet another order.
   let order = ctx.rng.shuffle([...sizes]);
@@ -183,14 +191,14 @@ export function sequenceGoal(ctx: GoalContext): SequenceRuntime {
         ctx.progress(state.step, state.order.length);
         if (state.step === state.order.length) {
           state.awake = true;
-          const pen = ctx.sites.pen;
+          const pen = sites.pen;
           const gate = place(pen, { x: 0, z: pen.radius + 1.1 });
           ctx.solve({ x: gate.x, z: gate.z, fromX: pen.x, fromY: 1.6, fromZ: pen.z });
         }
       },
     });
   });
-  const stone = place(ctx.sites.bellStone, { x: 0, z: 1.1 });
+  const stone = place(sites.bellStone, { x: 0, z: 1.1 });
   ctx.interact({
     id: 'stone',
     x: stone.x,

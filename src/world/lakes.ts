@@ -129,6 +129,20 @@ export function fixedLakes(seed: number, radius = LAKES_RADIUS): WorldData {
 }
 
 function finish(d: Draft, seed: number, fallback: boolean): WorldData {
+  // A shake may only slide a block where it can still be hit with a run-up.
+  const blocks = new Set<Obstacle>(d.lakes.blocks);
+  const passable = passableMask(
+    d.grid,
+    d.obstacles.filter((o) => !blocks.has(o)),
+  );
+  const reach = reachable(d.grid, passable, d.spawn);
+  const open = (p: Point): boolean => {
+    const i = d.grid.worldToIndex(p.x, p.z);
+    return i >= 0 && reach[i] === 1 && Math.hypot(p.x, p.z) < d.grid.radius - 0.5 - ELF;
+  };
+  d.lakes.blockSpots = d.lakes.blockSpots.filter(
+    (s) => runUpFrom({ ...s, r: LAKES.blockRadius, color: 'red' }, open) !== null,
+  );
   return {
     seed,
     theme: 'lakes',
@@ -363,9 +377,20 @@ function build(seed: number, radius: number, fixed: FixedLakes | null): Draft {
   const axis = fixed ? 0 : goal.range(0, Math.PI);
   for (const s of [-1, 1]) {
     const p = polar(nearLake, axis, (s * LAKES.blockSpacing) / 2);
-    blocks.push({ ...p, r: LAKES.blockRadius, color: colors[blocks.length] ?? 'red' });
+    blocks.push({ ...p, r: LAKES.blockRadius, color: colors[blocks.length] ?? 'red', lake: 1 });
   }
-  blocks.push({ x: farLake.x, z: farLake.z, r: LAKES.blockRadius, color: colors[2] ?? 'green' });
+  blocks.push({
+    x: farLake.x,
+    z: farLake.z,
+    r: LAKES.blockRadius,
+    color: colors[2] ?? 'green',
+    lake: 2,
+  });
+  const blockSpots = [1, 2].flatMap((k) =>
+    (lakes[k] as Lake).tiles
+      .map((i) => ({ ...centre(i), lake: k }))
+      .filter((c) => iceDepth(c) >= LAKES.blockRadius + 0.2),
+  );
   for (const b of blocks) {
     if (iceDepth(b) < b.r + 0.2) throw new GenError('block too close to the shore');
   }
@@ -379,7 +404,7 @@ function build(seed: number, radius: number, fixed: FixedLakes | null): Draft {
   const limit = radius - 0.5 - ELF;
   const letterTiles = (lakes[0] as Lake).tiles.filter((i) => {
     const c = centre(i);
-    return iceDepth(c) >= 0.9 && Math.hypot(c.x, c.z) < limit;
+    return iceDepth(c) >= 0.6 && Math.hypot(c.x, c.z) < limit;
   });
   if (letterTiles.length < 12) throw new GenError('big lake too small for the letter');
   // The letter starts on the far side of the lake from the spawn.
@@ -395,7 +420,8 @@ function build(seed: number, radius: number, fixed: FixedLakes | null): Draft {
   const fire = polar(spawn, away + Math.PI / 2, LAKES.fireSide);
 
   const obstacles: Obstacle[] = [];
-  for (const b of blocks) obstacles.push({ x: b.x, z: b.z, r: b.r });
+  // The block itself is the obstacle: the goal moves and removes it.
+  for (const b of blocks) obstacles.push(b);
   for (const s of [-1, 1]) {
     const c = Math.cos(shelter.rotY);
     const sn = Math.sin(shelter.rotY);
@@ -428,6 +454,7 @@ function build(seed: number, radius: number, fixed: FixedLakes | null): Draft {
     lakes: {
       lakes,
       blocks,
+      blockSpots,
       star: { x: big.x, z: big.z, r: LAKES.starRadius, points: starPoints },
       letterTiles,
       letter,

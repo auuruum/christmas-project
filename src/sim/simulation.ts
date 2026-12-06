@@ -4,6 +4,7 @@ import { EventBus, type RespawnReason } from '../events/bus';
 import { HookBus } from '../events/hooks';
 import { ShakeDirector } from '../events/shake';
 import { GLOBE1_GOALS } from '../goals/globe1';
+import { GLOBE2_GOALS } from '../goals/globe2';
 import { GoalSystem } from '../goals/goals';
 import type { GoalDef } from '../goals/types';
 import { IDLE, InputTransforms, wasPressed, type InputFrame } from '../input/actions';
@@ -112,21 +113,23 @@ export class Simulation {
       vx: 0,
       vz: 0,
     };
-    const sites = this.world.sites;
-    this.goals = sites
-      ? new GoalSystem(
-          {
-            world: this.world,
-            sites,
-            rng: this.rng.fork('goals'),
-            events: this.events,
-            interactions: this.interactions,
-            player: this.player,
-            tick: () => this.clock.tick,
-          },
-          opts.goals ?? GLOBE1_GOALS,
-        )
-      : null;
+    const { sites, lakes } = this.world;
+    this.goals =
+      sites || lakes
+        ? new GoalSystem(
+            {
+              world: this.world,
+              sites,
+              lakes,
+              rng: this.rng.fork('goals'),
+              events: this.events,
+              interactions: this.interactions,
+              player: this.player,
+              tick: () => this.clock.tick,
+            },
+            opts.goals ?? (lakes ? GLOBE2_GOALS : GLOBE1_GOALS),
+          )
+        : null;
     this.shake = new ShakeDirector(this);
     this.rules = new RuleManager(this, opts.rules ?? [], opts.view);
     for (const id of opts.activeRules ?? this.rules.unlockedFor(this.globeIndex)) {

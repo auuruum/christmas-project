@@ -80,6 +80,14 @@ export const lt = {
   'goal.bells.title': 'Varpų giesmė',
   'goal.bells.hint':
     'Giraitėje kabo trys varpai. Paskambink jais ta tvarka, kuri išraižyta akmenyje.',
+  'goal.blocks.title': 'Įšalusios dovanos',
+  'goal.blocks.hint':
+    'Ežerėliuose įšalo trys dovanos. Įsibėgėk per ledą ir trenkis į luitą – nuo lėto smūgio jis tik sutrūkinės.',
+  'goal.star.title': 'Čiuožimo raštas',
+  'goal.star.hint':
+    'Ant didžiojo ežero šviečia taškas. Nučiuožk prie jo, paskui prie kito švytinčio – pačiūžų pėdsakas nubrėš Kelrodę žvaigždę.',
+  'goal.letter.title': 'Laiškas vėjyje',
+  'goal.letter.hint': 'Vėjas neša per ledą seną laišką. Pasivyk jį ir užvažiuok ant jo.',
   'goal.progress': '{n}/{total}',
   'goal.done': 'Atlikta',
   'goal.takeShard': '✦ Pasiimk šukę',
@@ -105,10 +113,24 @@ export const lt = {
   'hud.shake': 'Grinčas purto gaublį!',
   'hud.curseCard': 'Grinčo prakeiksmas',
   'hud.elfTumble': 'Šiaudinukas nusirito!',
+  'hud.onIce': 'Slidu! Ledas neša toliau, nei nori.',
+  'hud.blockCracked': 'Tuk! Per lėtai – įsibėgėk smarkiau.',
+  'hud.blockBroken': 'Trakšt! Dovana išlaisvinta ({n}/{total})',
+  'hud.blocksMoved': 'Ledo luitai nuslydo kitur!',
+  'hud.starStart': 'Raštas prasidėjo – čiuožk prie kito švytinčio taško.',
+  'hud.starLine': 'Linija nubrėžta ({n}/{total})',
+  'hud.starClosed': 'Kelrodė žvaigždė sužibo ant ledo!',
+  'hud.starMelted': 'Paskutinė rašto linija ištirpo!',
+  'hud.letterBlown': 'Grinčo vėjas nunešė laišką į kitą ežero galą!',
+  'hud.letterCaught': 'Pagavai laišką!',
+  'letter.title': 'Senas laiškas',
+  'letter.fragment': '„Brangus Kalėdų Seneli, ar galėtum vieną kartą…“',
+  'letter.torn': 'Toliau laiškas nuplėštas.',
   'pause.open': 'Pauzė',
   'pause.title': 'Pauzė',
   'pause.resume': 'Tęsti',
   'pause.tree': 'Grįžti prie eglės',
+  'pause.fire': 'Grįžti prie laužo',
   'pause.quit': 'Į meniu',
   'memory.continue': 'Tęsti',
   'memory.forest.title': 'Prisiminimas I · Prieš 50 metų',
@@ -118,6 +140,13 @@ export const lt = {
     'Kiekvieną vakarą jis žiūrėdavo į Kelrodę žvaigždę. Jos šviesa į kalną niekada neatkeliaudavo.',
   'memory.forest.line3':
     'Pirmosios šukės sušvito ant palangės. Kalėdų Senelis ilgai žiūrėjo pro langą ir nieko nesakė.',
+  'memory.lakes.title': 'Prisiminimas II · Prieš 50 metų',
+  'memory.lakes.line1':
+    'Vieną žiemą mažasis žaliasis vaikas parašė laišką: „Brangus Kalėdų Seneli, ar galėtum vieną kartą…“',
+  'memory.lakes.line2':
+    'Pašto ant Ledinio kalno nebuvo, todėl laišką jis atidavė vėjui. Vėjas nunešė jį per užšalusius ežerus.',
+  'memory.lakes.line3':
+    'Antrosios šukės sušvito ant palangės. Kalėdų Senelis atitraukė stalčių – ir vėl jį uždarė.',
   'room.globeDone': '{name} – įveiktas! Paspausk, kad žaistum dar kartą.',
   'present.red': 'raudoną',
   'present.blue': 'mėlyną',

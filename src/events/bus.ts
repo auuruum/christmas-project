@@ -39,6 +39,15 @@ export type Events = {
   'bell:rung': { post: number; size: number; correct: boolean; step: number };
   'bells:swapped': { a: number; b: number };
   'stone:read': { order: readonly number[] };
+  /** A slow hit: the ice block only cracks. */
+  'block:cracked': { index: number; speed: number };
+  'block:broken': { index: number; color: PresentColor; n: number; total: number };
+  'block:moved': { index: number; x: number; z: number };
+  /** The elf touched the next point of the star; `lines` drawn so far of `total`. */
+  'star:point': { touched: number; lines: number; total: number };
+  'star:melted': { lines: number; total: number };
+  'letter:blown': { x: number; z: number };
+  'letter:caught': { x: number; z: number };
   cheer: { amount: number; total: number };
   'globe:complete': Record<string, never>;
   'shake:start': { strength: number; dirX: number; dirZ: number };
