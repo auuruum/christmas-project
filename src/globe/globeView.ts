@@ -65,7 +65,7 @@ export class GlobeView {
     ground.position.y = r * 0.03;
     inner.add(ground);
     buildDiorama(inner, theme, r, kit);
-    // The menu shows four of these: one draw call per diorama instead of one per kit part.
+    // Batch the diorama by surface and shadow settings instead of drawing each kit part.
     kit.bake(inner);
 
     const dome = createGlassDome(r, theme === 'cave' ? 0x9fc28a : 0xdbe8f7, 40);

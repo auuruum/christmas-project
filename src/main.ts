@@ -569,16 +569,16 @@ function boot(app: HTMLElement): void {
         camAzimuth: view.azimuth,
       });
     },
-    (alpha, frameDt) => {
+    (alpha, frameDt, rawFrameDt) => {
       renderer.info.reset();
       if (states.current === 'Playing') {
         view.zoomBy(touch.drainZoom());
-        view.render(alpha, frameDt);
         // Software rasterisers already run at half resolution (and CI must stay deterministic).
-        if (!software && governor.frame(frameDt) !== null) {
+        if (!software && governor.frame(rawFrameDt) !== null) {
           applyPixelRatio();
           resize();
         }
+        view.render(alpha, frameDt);
         goalHud.update();
         const p = sim.player;
         gameSound.walk(Math.hypot(p.x - stepFrom.x, p.z - stepFrom.z));

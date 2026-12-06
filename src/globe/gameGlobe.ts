@@ -56,9 +56,9 @@ interface Flake {
   phase: number;
 }
 
-/** Zoom-out (0 = on the elf, 1 = whole globe) over which the dome's far shell fades in. */
-const GLASS_INNER_FROM = 0.2;
-const GLASS_INNER_TO = 0.3;
+/** Fade the far shell in as the camera reaches the shake's wide framing. */
+const GLASS_INNER_FROM = 0.8;
+const GLASS_INNER_TO = 0.9;
 
 /**
  * The in-game snow globe around the level (PLAN §3.13): glass dome, the wooden pedestal with the
@@ -184,11 +184,10 @@ export class GameGlobe {
   }
 
   /** 0 = camera on the elf (faint glare), 1 = the whole globe in view. */
-  setGlare(k: number): void {
+  setGlare(k: number, shaking: boolean): void {
     this.glass.uSpec.value = 0.12 + 0.88 * k;
-    // Close up the far shell is faint and mostly behind the ground, yet it would be blended over
-    // the whole screen a second time: it only shows once the camera pulls back.
-    const fade = THREE.MathUtils.smoothstep(k, GLASS_INNER_FROM, GLASS_INNER_TO);
+    // Skip the second transparent pass outside the wide shot of a shake.
+    const fade = shaking ? THREE.MathUtils.smoothstep(k, GLASS_INNER_FROM, GLASS_INNER_TO) : 0;
     this.glassInner.visible = fade > 0;
     (this.glassInner.material.uniforms as unknown as GlassUniforms).uFade.value = fade;
   }

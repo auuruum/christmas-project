@@ -144,31 +144,47 @@ export class Kit {
 
   /**
    * Merges every plain opaque mesh under `root` (placed kit clones and primitives alike) into one
-   * vertex-coloured mesh per shadow setting: a static scene in a draw call or two. Glowing,
-   * metallic, glossy, transparent, textured or multi-material meshes stay as they are.
+   * vertex-coloured mesh per surface and shadow setting. Glowing, transparent, textured or
+   * multi-material meshes stay as they are.
    */
   bake(root: THREE.Object3D): void {
     root.updateWorldMatrix(true, true);
     const rootInverse = root.matrixWorld.clone().invert();
     const shared = this.vertexColorMaterial;
-    // One body per shadow setting, so flat primitives keep casting and receiving none.
-    const groups = new Map<string, { cast: boolean; receive: boolean; meshes: THREE.Mesh[] }>();
+    const groups = new Map<
+      string,
+      {
+        cast: boolean;
+        receive: boolean;
+        roughness: number;
+        metalness: number;
+        meshes: THREE.Mesh[];
+      }
+    >();
     root.traverse((o) => {
       if (!isMesh(o) || o instanceof THREE.InstancedMesh || Array.isArray(o.material)) return;
       const mat = o.material;
-      if (!(mat instanceof THREE.MeshStandardMaterial)) return;
-      // Already vertex-coloured (compact props): rebaking would whiten it and free the shared material.
-      if (mat === shared || mat.vertexColors) return;
-      if (mat.transparent || mat.map || mat.name.endsWith(GLOW)) return;
-      // Metal (pedestal trim) and glossy ice would turn matte in the shared material.
-      if (mat.emissive.getHex() !== 0 || mat.metalness > 0) return;
-      if (Math.abs(mat.roughness - shared.roughness) > 0.05) return;
-      const key = `${o.castShadow}/${o.receiveShadow}`;
+      if (!(mat instanceof THREE.MeshStandardMaterial) || !mat.flatShading) return;
+      if (mat.vertexColors || mat.transparent || mat.map || mat.side !== shared.side) return;
+      if (mat.name.endsWith(GLOW) || mat.emissive.getHex() !== 0) return;
+      // glTF and procedural meshes represent the kit's default roughness at different precision.
+      const roughness =
+        Math.abs(mat.roughness - shared.roughness) < 1e-6 ? shared.roughness : mat.roughness;
+      const { metalness } = mat;
+      const key = `${o.castShadow}/${o.receiveShadow}/${roughness}/${metalness}`;
       const group = groups.get(key);
       if (group) group.meshes.push(o);
-      else groups.set(key, { cast: o.castShadow, receive: o.receiveShadow, meshes: [o] });
+      else {
+        groups.set(key, {
+          cast: o.castShadow,
+          receive: o.receiveShadow,
+          roughness,
+          metalness,
+          meshes: [o],
+        });
+      }
     });
-    for (const { cast, receive, meshes } of groups.values()) {
+    for (const { cast, receive, roughness, metalness, meshes } of groups.values()) {
       if (meshes.length < 2) continue;
       const parts = meshes.map((o) =>
         toColoredGeometry(o, rootInverse, (o.material as THREE.MeshStandardMaterial).color),
@@ -177,7 +193,10 @@ export class Kit {
         o.removeFromParent();
         (o.material as THREE.Material).dispose();
       }
-      const body = new THREE.Mesh(mergeOrEmpty(parts), shared);
+      const material =
+        roughness === shared.roughness && metalness === shared.metalness ? shared : shared.clone();
+      if (material !== shared) material.setValues({ roughness, metalness });
+      const body = new THREE.Mesh(mergeOrEmpty(parts), material);
       body.name = `${root.name}_baked`;
       body.castShadow = cast;
       body.receiveShadow = receive;
