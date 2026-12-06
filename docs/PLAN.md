@@ -173,6 +173,7 @@ Du sluoksniai, atskirti aplankų taisyklėmis:
 - Vienintelė vieta, skaitanti realų laiką (`requestAnimationFrame` laiko žymė, `performance.now()`).
 - Fiksuotas žingsnis `DT = 1/60`, kaupiklis, daugiausia 5 žingsniai per kadrą (likutis išmetamas),
   atvaizdavimo interpoliacija `alpha = acc / DT`.
+- Atvaizdavimui kadro trukmė apribota iki 0,25 s; raiškos valdiklis naudoja neapribotą trukmę.
 - Simuliacijos laikas = `tick * DT`; visi žaidimo laikmačiai naudoja `SimClock`.
 
 ```ts
@@ -186,7 +187,10 @@ export interface SimClock {
 export function consumeFrame(acc: number, frameDt: number): { steps: number; acc: number };
 
 export class FixedLoop {
-  constructor(tick: () => void, frame: (alpha: number, frameDt: number) => void);
+  constructor(
+    tick: () => void,
+    frame: (alpha: number, frameDt: number, rawFrameDt: number) => void,
+  );
   start(): void;
   stop(): void;
 }

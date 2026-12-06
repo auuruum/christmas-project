@@ -3,8 +3,8 @@ import { test, type Page } from '@playwright/test';
 /** PLAN §9: at most 150 draw calls and 300k triangles per frame inside the globe. */
 const MAX_CALLS = 150;
 const MAX_TRIANGLES = 300_000;
-/** The menu room with its four sill globes (baked per shadow setting, glossy ice apart; unbaked it was ~167). */
-const MENU_MAX_CALLS = 130;
+/** The menu room with four sill globes, batched by surface and shadow settings. */
+const MENU_MAX_CALLS = 125;
 
 async function peak(page: Page, ms: number): Promise<{ calls: number; triangles: number }> {
   return page.evaluate(async (ms) => {
