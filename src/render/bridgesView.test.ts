@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { globeShape } from '../globe/gameGlobe';
-import { solveGoal } from '../debug/autoplay';
+import { solveGoal, useAt } from '../debug/autoplay';
 import { IDLE, Simulation } from '../sim/simulation';
 import { generateBridges } from '../world/bridges';
 import { BridgesView } from './bridgesView';
@@ -58,6 +58,50 @@ describe('the bridges level inside its snow globe', () => {
       disposeTree(view.root);
       expect(worst, `seed ${seed}`).toEqual({ out: 0, below: 0, name: '' });
     }
+  });
+
+  it('flickers the campfire and only animates beacons that have been lit', () => {
+    const sim = new Simulation({ seed: 13, globeIndex: 3, rules: [] });
+    const view = new BridgesView(sim, kit);
+    const camp = view.root.getObjectByName('Campfire_Flame_hinge');
+    const beacons = view.root.children.flatMap((o) => o.getObjectByName('Beacon_Fire_hinge') ?? []);
+    expect(beacons).toHaveLength(3);
+    expect(beacons.every((b) => !b.visible)).toBe(true);
+    view.update(0.1, false);
+    expect(camp?.scale.y).not.toBe(1);
+    solveGoal(sim, 'bridge');
+    expect(useAt(sim, 'beacons/beacon:0')).toBe(true);
+    view.update(0.1, true);
+    expect(beacons.map((b) => b.visible)).toEqual([true, false, false]);
+    const rotation = beacons[0]?.rotation.y;
+    view.update(0.1, true);
+    expect(beacons[0]?.rotation.y).not.toBe(rotation);
+    disposeTree(view.root);
+  });
+
+  it('blends an occluding cliff without stippling and restores opaque snow when clear', () => {
+    const sim = new Simulation({ seed: 13, globeIndex: 3 });
+    const view = new BridgesView(sim, kit);
+    const cliff = view.root.getObjectByName('Ice_Cliff');
+    if (!(cliff instanceof THREE.Mesh)) throw new Error('No cliff');
+    const bounds = (cliff.geometry as THREE.BufferGeometry).boundingBox;
+    if (!bounds) throw new Error('No cliff bounds');
+    const material = cliff.material as THREE.MeshStandardMaterial;
+    const z = (bounds.min.z + bounds.max.z) / 2;
+    const elf = new THREE.Object3D();
+    elf.position.set(bounds.min.x - 0.6, -1.65, z);
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.set(bounds.max.x + 3, -1, z);
+    view.update(0.1, true, camera, elf);
+    expect(material.opacity).toBeLessThan(1);
+    expect(material.transparent).toBe(true);
+    expect(material.alphaHash).toBe(false);
+    camera.position.set(elf.position.x, 10, z);
+    view.update(0.1, true, camera, elf);
+    expect(material.opacity).toBe(1);
+    expect(material.transparent).toBe(false);
+    expect(material.depthWrite).toBe(true);
+    disposeTree(view.root);
   });
 
   it('the taken letter hops up into the elf, then is gone', () => {

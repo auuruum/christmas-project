@@ -5,7 +5,7 @@ import type { Simulation } from '../sim/simulation';
 import { TileFlag } from '../world/grid';
 import { heightAt } from '../world/height';
 import type { BridgeSites, WorldData } from '../world/types';
-import type { Kit } from './kit';
+import { hingeAtBase, type Kit } from './kit';
 import { PALETTE } from './palette';
 
 const SIDES = [
@@ -83,7 +83,7 @@ function terrain(world: WorldData, { tiles, rim = false }: TerrainOptions) {
   g.computeBoundingBox();
   const mesh = new THREE.Mesh(
     g,
-    new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, alphaHash: !rim }),
+    new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true }),
   );
   mesh.receiveShadow = true;
   return mesh;
@@ -96,15 +96,32 @@ const LETTER_PICKUP_TIME = 0.6;
 const DECKS = ['Bridge_Plank', 'Bridge_Ice', 'Bridge_Ice_Crack', 'Bridge_Broken'] as const;
 type Deck = (typeof DECKS)[number];
 
+function flame(model: THREE.Group, name: string, phase: number) {
+  const node = model.getObjectByName(name);
+  if (!node) return;
+  const base = hingeAtBase(node);
+  return (time: number, lit = true): number => {
+    base.visible = lit;
+    if (!lit) return 1;
+    const t = time + phase;
+    const flicker = 1 + 0.12 * Math.sin(t * 11) + 0.07 * Math.sin(t * 19);
+    base.scale.set(1 + 0.08 * Math.sin(t * 7), flicker, 1 + 0.06 * Math.cos(t * 9));
+    base.rotation.set(0.12 * Math.sin(t * 6), t * 1.3, 0.1 * Math.cos(t * 8));
+    return flicker;
+  };
+}
+
+type Flame = ReturnType<typeof flame>;
+
 export class BridgesView {
   readonly root = new THREE.Group();
   private readonly pillars: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
   private readonly sites: BridgeSites;
   private readonly decks = new Map<Deck, THREE.InstancedMesh>();
   private readonly planks: THREE.Group[];
-  private readonly fire: THREE.Object3D | undefined;
-  private readonly fireScaleY: number;
-  private readonly fires: (THREE.Object3D | undefined)[];
+  private readonly fire: Flame;
+  private readonly warmth: THREE.PointLight;
+  private readonly fires: Flame[];
   private readonly beams: THREE.Mesh[];
   private readonly letter: THREE.Group;
   private readonly mist: THREE.Mesh;
@@ -112,8 +129,8 @@ export class BridgesView {
   private readonly matrix = new THREE.Matrix4();
   private readonly cameraAt = new THREE.Vector3();
   private readonly head = new THREE.Vector3();
-  private readonly ray = new THREE.Ray();
-  private readonly hit = new THREE.Vector3();
+  private readonly ray = new THREE.Raycaster();
+  private readonly intersections: THREE.Intersection[] = [];
   private time = 0;
   /** View time the letter was taken (-1: still on its pillar). */
   private letterTakenAt = -1;
@@ -166,12 +183,11 @@ export class BridgesView {
     const fire = kit.compact('Campfire', ['Campfire_Flame']);
     const camp = this.sites.fire;
     fire.position.set(camp.x, 0, camp.z);
-    this.fire = fire.getObjectByName('Campfire_Flame');
-    this.fireScaleY = this.fire?.scale.y ?? 1;
+    this.fire = flame(fire, 'Campfire_Flame', 0);
     this.root.add(fire);
-    const warmth = new THREE.PointLight(PALETTE.warm, 7, 5);
-    warmth.position.set(camp.x, 0.8, camp.z);
-    this.root.add(warmth);
+    this.warmth = new THREE.PointLight(PALETTE.warm, 7, 5);
+    this.warmth.position.set(camp.x, 0.8, camp.z);
+    this.root.add(this.warmth);
     const decor = new Map<string, THREE.Matrix4[]>();
     const place = (name: string, x: number, y: number, z: number, yaw: number, scale = 1): void => {
       const list = decor.get(name) ?? [];
@@ -236,11 +252,13 @@ export class BridgesView {
     }
     this.planks = this.sites.planks.map(() => kit.compact('Plank'));
     this.root.add(...this.planks);
-    this.fires = this.sites.beacons.map((b) => {
+    this.fires = this.sites.beacons.map((b, k) => {
       const obj = kit.compact('Beacon', ['Beacon_Fire']);
       obj.position.set(b.x, heightAt(world, b.x, b.z), b.z);
+      const glow = flame(obj, 'Beacon_Fire', (k + 1) * 1.7);
+      glow?.(0, false);
       this.root.add(obj);
-      return obj.getObjectByName('Beacon_Fire');
+      return glow;
     });
     const meetY = Math.max(...this.sites.beacons.map((b) => heightAt(world, b.x, b.z))) + 3.5;
     const beamMat = new THREE.MeshBasicMaterial({
@@ -318,7 +336,7 @@ export class BridgesView {
     this.updateDeck();
     this.wisps.visible = !cheap;
     this.wisps.position.y = -((this.time * 0.3) % 1.7);
-    if (this.fire) this.fire.scale.y = this.fireScaleY * (1 + Math.sin(this.time * 11) * 0.1);
+    this.warmth.intensity = 7 * (this.fire?.(this.time) ?? 1);
     const repair = this.sim.goals?.repair()?.state;
     this.planks.forEach((obj, k) => {
       const p = repair?.planks[k];
@@ -338,7 +356,7 @@ export class BridgesView {
     const beacons = this.sim.goals?.beacons()?.state.beacons;
     const allLit = beacons?.every((b) => b.lit) ?? false;
     this.fires.forEach((fire, k) => {
-      if (fire) fire.visible = beacons?.[k]?.lit ?? false;
+      fire?.(this.time, beacons?.[k]?.lit ?? false);
       const beam = this.beams[k];
       if (beam) beam.visible = allLit;
     });
@@ -385,23 +403,32 @@ export class BridgesView {
   }
 
   private fade(camera: THREE.Camera, elf: THREE.Object3D, dt: number, cheap: boolean): void {
-    this.cameraAt.copy(camera.position);
-    this.root.worldToLocal(this.cameraAt);
+    camera.getWorldPosition(this.cameraAt);
     this.head.copy(elf.position);
     this.head.y += 0.65;
-    this.ray.origin.copy(this.head);
-    this.ray.direction.copy(this.cameraAt).sub(this.head).normalize();
+    this.root.localToWorld(this.head);
+    this.ray.ray.origin.copy(this.cameraAt);
+    const direction = this.ray.ray.direction.subVectors(this.head, this.cameraAt);
+    this.ray.far = direction.length();
+    direction.normalize();
+    this.root.worldToLocal(this.head);
     for (const p of this.pillars) {
-      const box = p.geometry.boundingBox;
-      const inFront =
-        !this.sim.fall &&
-        box &&
-        !box.containsPoint(this.head) &&
-        this.ray.intersectBox(box, this.hit);
-      const opacity = inFront ? 0.27 : 1;
-      p.material.opacity = cheap
-        ? opacity
-        : THREE.MathUtils.damp(p.material.opacity, opacity, 14, dt);
+      this.intersections.length = 0;
+      if (!this.sim.fall && !p.geometry.boundingBox?.containsPoint(this.head)) {
+        p.updateWorldMatrix(false, false);
+        p.raycast(this.ray, this.intersections);
+      }
+      const target = this.intersections.length > 0 ? 0.27 : 1;
+      const material = p.material;
+      const opacity = cheap ? target : THREE.MathUtils.damp(material.opacity, target, 14, dt);
+      // Alpha hashing reads like static on snow and cliff walls. Blend only the occluders.
+      const faded = opacity < 0.995;
+      material.opacity = faded ? opacity : 1;
+      if (material.transparent !== faded) {
+        material.transparent = faded;
+        material.depthWrite = !faded;
+        material.needsUpdate = true;
+      }
     }
   }
 }
