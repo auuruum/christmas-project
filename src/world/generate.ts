@@ -800,7 +800,12 @@ export function worldHash(w: WorldData): number {
       parts.push(p.x, p.z);
     }
   }
-  if (w.heights) w.heights.corners.forEach((c) => parts.push(c));
+  if (w.heights) {
+    w.heights.corners.forEach((c) => parts.push(c));
+    w.heights.drops.forEach((d, i) => {
+      if (d) parts.push(i, d);
+    });
+  }
   for (const h of w.houses) parts.push(h.x, h.z, h.rotY, h.variant);
   return hash32(...parts);
 }

@@ -4,8 +4,9 @@ import type { WorldData } from './types';
 /**
  * Walkable height of a world whose terraces the elf can stand on (globe 3, docs/PLAN.md §3.8).
  * The simulation stays 2D (x, z): a tile is a flat top or a ramp, and the elf may only cross a
- * tile edge where both sides are at the same height there. A 1 m cliff is a wall from both sides;
- * a chasm tile is a hole the elf falls into.
+ * tile edge where both sides are at the same height there. A 1 m cliff is a wall from below; from
+ * above the elf may hop down where the generator marked a drop (`drops`): only where the ground
+ * below leads back up again. A chasm tile is a hole the elf falls into.
  */
 export interface HeightMap {
   /** Metres per terrace level. */
@@ -21,12 +22,28 @@ export interface HeightMap {
    * z (its ±x sides are closed). The elf can walk off the open ends only.
    */
   rails: Uint8Array;
+  /**
+   * Sides of each tile the elf may hop down from onto the terrace one level below: a bit per side,
+   * DROP_LEFT (−x), DROP_RIGHT (+x), DROP_BACK (−z), DROP_FRONT (+z). One way: never back up.
+   */
+  drops: Uint8Array;
   /** Depth of the abyss floor below the lowest terrace, metres (positive). */
   abyss: number;
 }
 
 export const RAIL_X = 1;
 export const RAIL_Z = 2;
+export const DROP_LEFT = 1;
+export const DROP_RIGHT = 2;
+export const DROP_BACK = 4;
+export const DROP_FRONT = 8;
+
+/** The drop bit of the side (dx, dz) of a tile. */
+export function dropSide(dx: number, dz: number): number {
+  if (dx === -1) return DROP_LEFT;
+  if (dx === 1) return DROP_RIGHT;
+  return dz === -1 ? DROP_BACK : DROP_FRONT;
+}
 /** Corner heights closer than this count as one edge. */
 const SAME = 0.05;
 
@@ -69,10 +86,11 @@ export function edgeOpen(world: WorldData, a: number, dx: number, dz: number): b
   if (grid.has(a, TileFlag.Chasm)) return true;
   const [a0, a1, b0, b1] = edgeCorners(dx, dz);
   const c = h.corners;
-  return (
+  const level =
     Math.abs((c[a * 4 + a0] ?? 0) - (c[b * 4 + b0] ?? 0)) < SAME &&
-    Math.abs((c[a * 4 + a1] ?? 0) - (c[b * 4 + b1] ?? 0)) < SAME
-  );
+    Math.abs((c[a * 4 + a1] ?? 0) - (c[b * 4 + b1] ?? 0)) < SAME;
+  // A marked ledge: down only (the tile below has no such bit towards this one).
+  return level || ((h.drops[a] ?? 0) & dropSide(dx, dz)) !== 0;
 }
 
 /**
@@ -147,6 +165,7 @@ export function emptyHeightMap(tiles: number, step: number, abyss: number): Heig
     step,
     corners: new Float32Array(tiles * 4),
     rails: new Uint8Array(tiles),
+    drops: new Uint8Array(tiles),
     abyss,
   };
 }

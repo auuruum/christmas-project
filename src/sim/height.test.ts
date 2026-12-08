@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DISRUPTIONS } from '../disruptions';
 import { generateWorld, worldHash } from '../world/generate';
 import { TileFlag, TileGrid } from '../world/grid';
-import { emptyHeightMap, heightAt, RAIL_X, setFlat, setRamp } from '../world/height';
+import { DROP_BACK, emptyHeightMap, heightAt, RAIL_X, setFlat, setRamp } from '../world/height';
 import { generateLakes } from '../world/lakes';
 import type { WorldData } from '../world/types';
 import { FALL_TIME, Simulation } from './simulation';
@@ -88,6 +88,25 @@ describe('walkable height (globe 3 core)', () => {
     const sim = new Simulation({ seed: 1, world: heightWorld() });
     const start = at(4, 9);
     sim.teleport(start.x, start.z);
+    walk(sim, 0, 1, 60);
+    expect(sim.player.z).toBeCloseTo(at(4, 9).z + 0.5 - 0.35, 6);
+    expect(sim.player.y).toBe(0);
+  });
+
+  it('hops down a marked ledge but cannot climb back up it', () => {
+    const world = heightWorld();
+    const block = world.grid.idx(4, 10);
+    if (!world.heights) throw new Error('no heights');
+    world.heights.drops[block] = DROP_BACK;
+    const sim = new Simulation({ seed: 1, world });
+    const top = at(4, 10);
+    sim.teleport(top.x, top.z);
+    expect(sim.player.y).toBe(1);
+    walk(sim, 0, -1, 30);
+    expect(sim.fall).toBeNull();
+    expect(sim.player.y).toBe(0);
+    expect(sim.player.z).toBeLessThan(at(4, 9).z + 0.5);
+    // Back towards the ledge: a wall again from below.
     walk(sim, 0, 1, 60);
     expect(sim.player.z).toBeCloseTo(at(4, 9).z + 0.5 - 0.35, 6);
     expect(sim.player.y).toBe(0);

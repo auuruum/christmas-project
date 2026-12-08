@@ -10,7 +10,7 @@ import {
 } from './bridges';
 import { worldHash } from './generate';
 import { TileFlag } from './grid';
-import { edgeOpen, heightAt, RAIL_X, RAIL_Z } from './height';
+import { dropSide, edgeOpen, heightAt, RAIL_X, RAIL_Z } from './height';
 import { themeForGlobe } from './themes';
 import type { BridgeSites, Point, WorldData } from './types';
 
@@ -218,5 +218,41 @@ describe('generateBridges', () => {
         expect(reach[tileAt(w, s.letter)], `seed ${seed}`).toBe(1);
       }
     }
+  });
+
+  it('ledges the elf may hop down are shortcuts only: reach is the same with and without them', () => {
+    let hops = 0;
+    for (const seed of SEEDS.slice(0, 150)) {
+      const w = generateBridges({ seed });
+      const h = w.heights;
+      if (!h) throw new Error('no heights');
+      hops += h.drops.reduce((n, d) => n + (d ? 1 : 0), 0);
+      const withDrops = [bridgesReach(w, false), bridgesReach(w, true)];
+      const saved = h.drops.slice();
+      h.drops.fill(0);
+      const without = [bridgesReach(w, false), bridgesReach(w, true)];
+      h.drops.set(saved);
+      expect(withDrops, `seed ${seed}`).toEqual(without);
+      // Every hop: exactly one level down, flat on both sides, and never back up the same edge.
+      h.drops.forEach((bits, a) => {
+        const p = w.grid.pos(a);
+        for (const [dx, dz] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ] as const) {
+          if (!(bits & dropSide(dx, dz))) continue;
+          const b = w.grid.idx(p.x + dx, p.z + dz);
+          const ca = w.grid.tileCenter(p.x, p.z);
+          const cb = w.grid.tileCenter(p.x + dx, p.z + dz);
+          expect(heightAt(w, ca.x, ca.z) - heightAt(w, cb.x, cb.z)).toBeCloseTo(BRIDGES.step);
+          expect(edgeOpen(w, a, dx, dz)).toBe(true);
+          expect(edgeOpen(w, b, -dx, -dz)).toBe(false);
+        }
+      });
+    }
+    // Most worlds have some: a pillar's top tier over its lower one.
+    expect(hops).toBeGreaterThan(150);
   });
 });
