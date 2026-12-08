@@ -90,6 +90,7 @@ export class GameGlobe {
     name: StringKey,
     snowCount: number,
     readonly background: THREE.Texture = roomBackdrop(),
+    abyss = 0,
   ) {
     this.shape = globeShape(gridRadius);
     const { domeRadius, domeY, collarY, collarRadius } = this.shape;
@@ -107,11 +108,12 @@ export class GameGlobe {
       const a = from + (to - from) * (k / 12);
       bowl.push(new THREE.Vector2(inset * Math.cos(a), domeY - inset * Math.sin(a)));
     }
-    bowl.push(new THREE.Vector2(0, -0.02));
+    // A solid cap at floor height would cover the abyss.
+    if (abyss === 0) bowl.push(new THREE.Vector2(0, -0.02));
     const skirt = new THREE.Mesh(
       new THREE.LatheGeometry(bowl, 72),
       new THREE.MeshStandardMaterial({
-        color: PALETTE.snowAlt,
+        color: abyss > 0 ? PALETTE.rockCold : PALETTE.snowAlt,
         roughness: 0.95,
         flatShading: true,
         side: THREE.DoubleSide,

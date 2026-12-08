@@ -1,0 +1,376 @@
+import * as THREE from 'three';
+import { createRng, hash32 } from '../core/rng';
+import type { Simulation } from '../sim/simulation';
+import { TileFlag } from '../world/grid';
+import { heightAt } from '../world/height';
+import type { BridgeSites, WorldData } from '../world/types';
+import type { Kit } from './kit';
+import { PALETTE } from './palette';
+
+const SIDES = [
+  { dx: -1, dz: 0, a: 2, b: 0, opposite: [3, 1] },
+  { dx: 1, dz: 0, a: 1, b: 3, opposite: [0, 2] },
+  { dx: 0, dz: -1, a: 0, b: 1, opposite: [2, 3] },
+  { dx: 0, dz: 1, a: 3, b: 2, opposite: [1, 0] },
+] as const;
+
+interface TerrainOptions {
+  tiles: readonly number[];
+  rim?: boolean;
+}
+
+/** Each pillar is one mesh: flat snow above, fractured ice and rock tapering into the mist. */
+function terrain(world: WorldData, { tiles, rim = false }: TerrainOptions) {
+  const { grid, heights } = world;
+  if (!heights) throw new Error('Cliffs need walkable heights');
+  const pos: number[] = [];
+  const col: number[] = [];
+  const top = new THREE.Color();
+  const rock = new THREE.Color();
+  const dark = new THREE.Color(PALETTE.abyss);
+  const toe = -heights.abyss;
+  const corner = (i: number, k: number): number => heights.corners[i * 4 + k] ?? 0;
+  type Vertex = readonly [number, number, number];
+  const put = (v: Vertex, c: THREE.Color): void => {
+    pos.push(...v);
+    col.push(c.r, c.g, c.b);
+  };
+  for (const i of tiles) {
+    const t = grid.pos(i);
+    const c = grid.tileCenter(t.x, t.z);
+    const q: Vertex[] = Array.from({ length: 4 }, (_, k): Vertex => {
+      const x = c.x + (k & 1 ? 0.5 : -0.5);
+      const z = c.z + (k & 2 ? 0.5 : -0.5);
+      // A distant rampart of jagged ice climbs towards the glass; the elf never reaches it.
+      const y = rim ? Math.min(1.3, (Math.hypot(x, z) - 13.6) * 1.65) : corner(i, k);
+      return [x, y, z];
+    });
+    const noise = hash32(world.seed, i);
+    top.set(rim ? PALETTE.iceDeep : noise % 3 === 0 ? PALETTE.snowAlt : PALETTE.snow);
+    if (!rim && heights.corners[i * 4] !== heights.corners[i * 4 + 3]) top.set(PALETTE.iceBridge);
+    for (const k of [0, 2, 3, 0, 3, 1]) put(q[k] as Vertex, top);
+    for (const s of SIDES) {
+      const x = t.x + s.dx;
+      const z = t.z + s.dz;
+      const j = grid.inGlobe(x, z) ? grid.idx(x, z) : -1;
+      const a = q[s.a] as Vertex;
+      const b = q[s.b] as Vertex;
+      const neighbour = rim ? grid.has(j, TileFlag.Blocked) : grid.has(j, TileFlag.Walkable);
+      const sameRock = neighbour && (heights.rails[j] ?? 0) === 0;
+      if (rim && sameRock) continue;
+      const loA = sameRock ? Math.min(a[1], corner(j, s.opposite[0])) : toe;
+      const loB = sameRock ? Math.min(b[1], corner(j, s.opposite[1])) : toe;
+      if (loA === a[1] && loB === b[1]) continue;
+      const mid = (v: Vertex, low: number): Vertex => [v[0], low + (v[1] - low) * 0.45, v[2]];
+      const am = mid(a, loA);
+      const bm = mid(b, loB);
+      const al: Vertex = [a[0], loA, a[2]];
+      const bl: Vertex = [b[0], loB, b[2]];
+      rock.set(noise % 4 === 0 ? PALETTE.rockViolet : PALETTE.rockColdLight);
+      for (const v of [a, b, am, b, bm, am]) put(v, rock);
+      rock.set(PALETTE.rockCold).lerp(dark, 0.35);
+      for (const v of [am, bm, al, bm, bl, al]) put(v, v === al || v === bl ? dark : rock);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  g.computeBoundingBox();
+  const mesh = new THREE.Mesh(
+    g,
+    new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, alphaHash: !rim }),
+  );
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+const DECKS = ['Bridge_Plank', 'Bridge_Ice', 'Bridge_Ice_Crack', 'Bridge_Broken'] as const;
+type Deck = (typeof DECKS)[number];
+
+export class BridgesView {
+  readonly root = new THREE.Group();
+  private readonly pillars: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
+  private readonly sites: BridgeSites;
+  private readonly decks = new Map<Deck, THREE.InstancedMesh>();
+  private readonly planks: THREE.Group[];
+  private readonly fire: THREE.Object3D | undefined;
+  private readonly fires: (THREE.Object3D | undefined)[];
+  private readonly beams: THREE.Mesh[];
+  private readonly letter: THREE.Group;
+  private readonly mist: THREE.Mesh;
+  private readonly wisps: THREE.Points;
+  private readonly matrix = new THREE.Matrix4();
+  private readonly cameraAt = new THREE.Vector3();
+  private readonly head = new THREE.Vector3();
+  private readonly ray = new THREE.Ray();
+  private readonly hit = new THREE.Vector3();
+  private time = 0;
+
+  constructor(
+    private readonly sim: Simulation,
+    kit: Kit,
+  ) {
+    const { world } = sim;
+    if (!world.bridges || !world.heights) throw new Error('Missing bridges layout');
+    const { grid } = world;
+    this.sites = world.bridges;
+    this.root.name = 'Bridges';
+    for (const p of this.sites.pillars) {
+      const tiles: number[] = [];
+      for (let z = p.z0; z <= p.z1; z++) {
+        for (let x = p.x0; x <= p.x1; x++) tiles.push(grid.idx(x, z));
+      }
+      const mesh = terrain(world, { tiles });
+      mesh.name = 'Ice_Cliff';
+      this.pillars.push(mesh);
+      this.root.add(mesh);
+    }
+    this.root.add(
+      terrain(world, { tiles: grid.indices((i) => grid.has(i, TileFlag.Blocked)), rim: true }),
+    );
+
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(grid.radius - 1, 48).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: PALETTE.abyss }),
+    );
+    floor.name = 'Abyss';
+    floor.position.y = -world.heights.abyss;
+    this.root.add(floor);
+    this.mist = abyssMist(grid.radius - 1.8);
+    this.mist.position.y = floor.position.y + 2.5;
+    this.root.add(this.mist);
+    this.wisps = abyssSnow(world.seed, grid.radius - 2, floor.position.y);
+    this.root.add(this.wisps);
+
+    const fire = kit.compact('Campfire', ['Campfire_Flame']);
+    const camp = this.sites.fire;
+    fire.position.set(camp.x, 0, camp.z);
+    this.fire = fire.getObjectByName('Campfire_Flame');
+    this.root.add(fire);
+    const warmth = new THREE.PointLight(PALETTE.warm, 7, 5);
+    warmth.position.set(camp.x, 0.8, camp.z);
+    this.root.add(warmth);
+    const decor = new THREE.Group();
+    for (const p of world.props) {
+      if (p.kind !== 'logs') continue;
+      const logs = kit.compact('Logs');
+      logs.position.set(p.x, 0, p.z);
+      logs.rotation.y = p.rotY;
+      logs.scale.setScalar(p.scale);
+      decor.add(logs);
+    }
+    const rng = createRng(world.seed).fork('cliff-decoration');
+    for (const p of this.sites.pillars) {
+      const rock = kit.compact(rng.chance(0.5) ? 'Ice_Spire' : 'Cliff_Rock');
+      rock.position.set(p.x0 - grid.radius - 0.32, p.level - 1.2, p.z0 - grid.radius - 0.27);
+      rock.rotation.y = rng.range(0, Math.PI * 2);
+      rock.scale.setScalar(rng.range(1.25, 2));
+      decor.add(rock);
+    }
+    const limit = this.sites.bridges.reduce((n, b) => n + b.tiles.length, 2);
+    for (const name of DECKS) {
+      const m = new THREE.InstancedMesh(kit.instanced(name).body, kit.vertexColorMaterial, limit);
+      m.name = name;
+      m.frustumCulled = false;
+      this.decks.set(name, m);
+      this.root.add(m);
+    }
+    for (const b of this.sites.bridges) {
+      const angle = Math.atan2(b.dirX, b.dirZ);
+      for (const i of [b.tiles[0], b.tiles.at(-1)]) {
+        if (i === undefined) continue;
+        const t = grid.pos(i);
+        const c = grid.tileCenter(t.x, t.z);
+        const end = i === b.tiles[0] ? -0.49 : 0.49;
+        for (const side of [-0.46, 0.46]) {
+          const post = kit.compact('Bridge_Post');
+          post.position.set(
+            c.x + b.dirX * end + b.dirZ * side,
+            b.level,
+            c.z + b.dirZ * end - b.dirX * side,
+          );
+          post.rotation.y = angle;
+          decor.add(post);
+        }
+      }
+    }
+    kit.bake(decor);
+    this.root.add(decor);
+    this.planks = this.sites.planks.map(() => kit.compact('Ice_Plank'));
+    this.root.add(...this.planks);
+    this.fires = this.sites.beacons.map((b) => {
+      const obj = kit.compact('Beacon', ['Beacon_Fire']);
+      obj.position.set(b.x, heightAt(world, b.x, b.z), b.z);
+      this.root.add(obj);
+      return obj.getObjectByName('Beacon_Fire');
+    });
+    const meetY = Math.max(...this.sites.beacons.map((b) => heightAt(world, b.x, b.z))) + 3.5;
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: PALETTE.warm,
+      transparent: true,
+      opacity: 0.26,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.beams = this.sites.beacons.map((b) => {
+      const a = new THREE.Vector3(b.x, heightAt(world, b.x, b.z) + 1.15, b.z);
+      const to = new THREE.Vector3(this.sites.beamShard.x, meetY, this.sites.beamShard.z);
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.3, a.distanceTo(to), 8),
+        beamMat,
+      );
+      beam.position.copy(a).lerp(to, 0.5);
+      beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(a).normalize());
+      beam.name = 'Signal_Beam';
+      this.root.add(beam);
+      return beam;
+    });
+    this.letter = kit.compact('Letter');
+    this.letter.scale.setScalar(2.2);
+    this.root.add(this.letter);
+    this.update(0, false);
+  }
+
+  private updateDeck(): void {
+    const { grid } = this.sim.world;
+    for (const m of this.decks.values()) m.count = 0;
+    const put = (name: Deck, i: number, y: number, angle: number, inset = 0): void => {
+      const m = this.decks.get(name);
+      if (!m) return;
+      const t = grid.pos(i);
+      const c = grid.tileCenter(t.x, t.z);
+      this.matrix.makeRotationY(angle);
+      this.matrix.setPosition(c.x + Math.sin(angle) * inset, y, c.z + Math.cos(angle) * inset);
+      m.setMatrixAt(m.count++, this.matrix);
+    };
+    this.sites.bridges.forEach((b, n) => {
+      const angle = Math.atan2(b.dirX, b.dirZ);
+      b.tiles.forEach((i, k) => {
+        if (this.sim.isHole(i)) return;
+        const next = b.tiles[k + 1];
+        const torn = n === 0 && next !== undefined && this.sim.isHole(next);
+        const icy = b.fragile || this.sites.gaps.includes(i);
+        put(torn ? 'Bridge_Broken' : icy ? 'Bridge_Ice' : 'Bridge_Plank', i, b.level, angle);
+        if (this.sim.fragile.stage(i) === 'cracked')
+          put('Bridge_Ice_Crack', i, b.level + 0.015, angle);
+      });
+      if (n !== 0 || !this.sites.gaps.some((i) => this.sim.isHole(i))) return;
+      const end = b.tiles.at(-1);
+      if (end !== undefined) put('Bridge_Broken', end, b.level, angle + Math.PI, -0.64);
+    });
+    for (const m of this.decks.values()) m.instanceMatrix.needsUpdate = true;
+  }
+
+  update(dt: number, cheap: boolean, camera?: THREE.Camera, elf?: THREE.Object3D): void {
+    this.time += dt;
+    this.updateDeck();
+    this.wisps.visible = !cheap;
+    this.wisps.position.y = -((this.time * 0.3) % 1.7);
+    if (this.fire) this.fire.scale.y = 1 + Math.sin(this.time * 11) * 0.1;
+    const repair = this.sim.goals?.repair()?.state;
+    this.planks.forEach((obj, k) => {
+      const p = repair?.planks[k];
+      obj.visible = p !== undefined && p.state !== 'laid';
+      if (!p) return;
+      obj.rotation.y = k * 1.2;
+      obj.position.set(p.x, 0.05, p.z);
+      if (p.state === 'carried' && elf) {
+        const yaw = elf.rotation.y;
+        obj.rotation.y = yaw;
+        obj.position.copy(elf.position);
+        obj.position.x += Math.sin(yaw) * 0.27;
+        obj.position.z += Math.cos(yaw) * 0.27;
+        obj.position.y += 0.68;
+      }
+    });
+    const beacons = this.sim.goals?.beacons()?.state.beacons;
+    const allLit = beacons?.every((b) => b.lit) ?? false;
+    this.fires.forEach((fire, k) => {
+      if (fire) fire.visible = beacons?.[k]?.lit ?? false;
+      const beam = this.beams[k];
+      if (beam) beam.visible = allLit;
+    });
+    const letter = this.sim.goals?.farLetter()?.state;
+    this.letter.visible = !!letter && !letter.taken && this.sim.goals.isActive('letter');
+    if (letter) {
+      const f = letter.flight;
+      const world = this.sim.world;
+      let y = heightAt(world, letter.x, letter.z);
+      if (f) {
+        const k = Math.min(1, f.t / f.time);
+        const a = heightAt(world, f.fromX, f.fromZ);
+        const b = heightAt(world, f.toX, f.toZ);
+        y = a + (b - a) * k + Math.sin(Math.PI * k) * 2.5;
+      }
+      this.letter.position.set(letter.x, y + 0.1, letter.z);
+      this.letter.rotation.y += dt * (f ? 5 : 0.6);
+    }
+    if (camera && elf) this.fade(camera, elf, dt, cheap);
+  }
+
+  private fade(camera: THREE.Camera, elf: THREE.Object3D, dt: number, cheap: boolean): void {
+    this.cameraAt.copy(camera.position);
+    this.root.worldToLocal(this.cameraAt);
+    this.head.copy(elf.position);
+    this.head.y += 0.65;
+    this.ray.origin.copy(this.head);
+    this.ray.direction.copy(this.cameraAt).sub(this.head).normalize();
+    for (const p of this.pillars) {
+      const box = p.geometry.boundingBox;
+      const inFront =
+        !this.sim.fall &&
+        box &&
+        !box.containsPoint(this.head) &&
+        this.ray.intersectBox(box, this.hit);
+      const opacity = inFront ? 0.27 : 1;
+      p.material.opacity = cheap
+        ? opacity
+        : THREE.MathUtils.damp(p.material.opacity, opacity, 14, dt);
+    }
+  }
+}
+
+function abyssMist(radius: number): THREE.Mesh {
+  const g = new THREE.CircleGeometry(radius, 36).rotateX(-Math.PI / 2);
+  const m = new THREE.ShaderMaterial({
+    uniforms: { tint: { value: new THREE.Color(PALETTE.mist) } },
+    vertexShader: `varying vec2 v;
+      void main() { v = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `varying vec2 v; uniform vec3 tint;
+      void main() {
+        float ribbons = sin(27.0 * v.y + 2.0 * sin(15.0 * v.x));
+        float a = (0.32 + 0.13 * ribbons) * (1.0 - smoothstep(0.30, 0.5, length(v)));
+        gl_FragColor = vec4(tint, a);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const mist = new THREE.Mesh(g, m);
+  mist.name = 'Abyss_Mist';
+  return mist;
+}
+
+function abyssSnow(seed: number, radius: number, bottom: number): THREE.Points {
+  const rng = createRng(seed).fork('abyss-snow');
+  const positions: number[] = [];
+  for (let i = 0; i < 160; i++) {
+    const a = rng.range(0, Math.PI * 2);
+    const r = Math.sqrt(rng.next()) * radius;
+    positions.push(Math.cos(a) * r, rng.range(bottom + 2, 1), Math.sin(a) * r);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  return new THREE.Points(
+    g,
+    new THREE.PointsMaterial({
+      size: 0.06,
+      color: PALETTE.iceBridge,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+    }),
+  );
+}

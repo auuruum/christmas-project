@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PresentColor } from '../events/bus';
 import { SHARD_FLIGHT } from '../goals/goals';
+import { heightAt } from '../world/height';
 import type { DeliverState, LightState, SequenceState } from '../goals/types';
 import type { Simulation } from '../sim/simulation';
 import { hingeAtBase, isMesh, type Kit } from './kit';
@@ -130,7 +131,8 @@ export class GoalView {
             side: THREE.DoubleSide,
           }),
         );
-        beam.position.set(e.x, BEAM_HEIGHT / 2, e.z);
+        const ground = heightAt(sim.world, e.x, e.z);
+        beam.position.set(e.x, ground + BEAM_HEIGHT / 2, e.z);
         beam.visible = false;
         this.root.add(beam);
         this.shards.push({
@@ -139,7 +141,7 @@ export class GoalView {
           obj,
           t: 0,
           from: new THREE.Vector3(e.fromX, e.fromY, e.fromZ),
-          to: new THREE.Vector3(e.x, SHARD_Y, e.z),
+          to: new THREE.Vector3(e.x, ground + SHARD_Y, e.z),
           gone: -1,
         });
       }),
@@ -270,7 +272,8 @@ export class GoalView {
       if (s.gone >= 0) {
         s.gone += dt;
         const k = Math.min(1, s.gone / 0.5);
-        s.obj.position.lerpVectors(s.to, this.scratch.copy(this.elf.position).setY(1.2), k);
+        this.scratch.copy(this.elf.position).y += 1.2;
+        s.obj.position.lerpVectors(s.to, this.scratch, k);
         s.obj.scale.setScalar(1.3 * (1 - k * 0.8));
         if (k >= 1) s.obj.visible = false;
         s.beam.material.opacity *= 1 - k;
@@ -282,7 +285,7 @@ export class GoalView {
       s.obj.position.lerpVectors(s.from, s.to, k);
       // An arc up and over, then a gentle hover where it landed.
       s.obj.position.y += Math.sin(Math.PI * k) * 1.6;
-      if (k >= 1) s.obj.position.y = SHARD_Y + Math.sin(this.time * 2.5) * 0.12;
+      if (k >= 1) s.obj.position.y = s.to.y + Math.sin(this.time * 2.5) * 0.12;
       s.beam.visible = k >= 1;
       s.beam.material.opacity = k >= 1 ? 0.28 + Math.sin(this.time * 3) * 0.1 : 0;
       s.obj.rotation.y += dt * 2.2;
@@ -298,7 +301,8 @@ export class GoalView {
       if (n >= MAX_BEACONS) break;
       if (it.id.includes('/house:') || !it.enabled()) continue;
       m.makeRotationY(this.time * 1.5);
-      m.setPosition(it.x, BEACON_Y + bob, it.z);
+      const ground = heightAt(this.sim.world, it.x, it.z);
+      m.setPosition(it.x, ground + BEACON_Y + bob, it.z);
       this.beacons.setMatrixAt(n++, m);
     }
     this.beacons.count = n;

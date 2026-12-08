@@ -7,6 +7,7 @@ import type { HudIndicator, ViewHost } from '../rules/rule';
 import { PLAYER_ID, type Simulation } from '../sim/simulation';
 import type { Hud } from '../ui/hud';
 import type { ElfClip, ElfRig, Models } from './kit';
+import { BridgesView } from './bridgesView';
 import { GoalView } from './goalView';
 import { LakesView } from './lakesView';
 import { buildLevel, type LevelHandles } from './levelView';
@@ -80,6 +81,7 @@ export class GameView implements ViewHost {
   private aspect = 1;
   private goals: GoalView | null = null;
   private lakes: LakesView | null = null;
+  private bridges: BridgesView | null = null;
   private readonly offs: (() => void)[] = [];
   private readonly puff = new SnowPuff();
   /** What attach() put into worldRoot; rule objects there belong to their rules. */
@@ -135,13 +137,27 @@ export class GameView implements ViewHost {
       sim.world.grid.radius,
       globeName,
       this.profile?.snow ?? 1500,
+      undefined,
+      sim.world.heights?.abyss ?? 0,
     );
     globe.setReducedMotion(this.reducedMotion);
     globe.content.add(this.worldRoot);
     this.scene.add(globe.tilt);
     this.scene.background = globe.background;
     this.globe = globe;
-    this.buildWorld(sim, models);
+    if (sim.world.bridges) {
+      this.bridges = new BridgesView(sim, models.kit);
+      this.own(this.bridges.root);
+      this.level = {
+        lamps: [],
+        tree: null,
+        houses: [],
+        bells: [],
+        stone: null,
+        reindeer: null,
+        flame: null,
+      };
+    } else this.buildWorld(sim, models);
     this.elf = models.elf.create();
     this.elf.actions.idle.play();
     // Yaw first, then the pitch of a fall about the elf's own side axis.
@@ -188,6 +204,7 @@ export class GameView implements ViewHost {
     this.goals = null;
     this.lakes?.dispose();
     this.lakes = null;
+    this.bridges = null;
     // Only the view's own objects: the next run's rules have already added theirs (they are made
     // with the simulation, before attach), and old rules removed theirs when switched off.
     for (const o of this.owned.splice(0)) {
@@ -291,7 +308,10 @@ export class GameView implements ViewHost {
     this.tumbleFocus += (focusGoal - this.tumbleFocus) * (1 - Math.exp(-8 * frameDt));
     this.zoomOut = Math.max(this.landingZoom, grinch * 0.9 * (1 - this.tumbleFocus), this.userZoom);
     const dark = 1 - grinch * 0.45;
-    this.hemi.intensity = 1.6 * dark;
+    this.hemi.color.set(this.bridges ? 0x9bc7df : PALETTE.shadowBlue);
+    this.hemi.groundColor.set(this.bridges ? 0x322755 : PALETTE.night);
+    this.moon.color.set(this.bridges ? 0xb9edf8 : 0xdfe8ff);
+    this.hemi.intensity = (this.bridges ? 1.25 : 1.6) * dark;
     this.moon.intensity = 1.6 * dark;
     const goal = isoAzimuth(this.camStep);
     this.azimuth += (goal - this.azimuth) * (1 - Math.exp(-12 * frameDt));
@@ -310,6 +330,10 @@ export class GameView implements ViewHost {
     );
     this.goals?.update(frameDt);
     this.lakes?.update(frameDt);
+    if (this.bridges && this.elf) {
+      const cheap = this.profile?.level === 'low' || this.aspect < 0.8;
+      this.bridges.update(frameDt, cheap, this.camera, this.elf.root);
+    }
     this.puff.update(frameDt);
     for (const fn of this.frameFns) fn(alpha);
     this.updateDim();
@@ -371,7 +395,7 @@ export class GameView implements ViewHost {
     if (!falling) {
       elf.root.rotation.y += diff * (1 - Math.exp(-(this.tumble >= 0 ? 30 : 14) * dt));
     }
-    const carrying = this.sim?.goals?.deliver()?.carried() != null;
+    const carrying = this.sim?.goals?.carrying() ?? false;
     let next: ElfClip =
       speed > 0.2 ? (carrying ? 'carry' : 'walk') : carrying ? 'carry_idle' : 'idle';
     this.interacting = Math.max(0, this.interacting - dt);
