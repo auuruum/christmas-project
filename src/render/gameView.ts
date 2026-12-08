@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DT } from '../core/loop';
-import { GameGlobe } from '../globe/gameGlobe';
+import { bowlFloor, GameGlobe } from '../globe/gameGlobe';
 import type { StringKey } from '../i18n';
 import { isoAzimuth } from '../input/iso';
 import type { HudIndicator, ViewHost } from '../rules/rule';
@@ -32,6 +32,8 @@ const TUMBLE_PITCH = 1.35;
 /** Seconds of the landing at the end of the fly-in (docs/ISTORIJA.md K16). */
 export const LANDING_TIME = 1.6;
 const ELF_FADE = 0.18;
+/** Metres above the bottom of the ball where a falling elf disappears, so none of him crosses it. */
+const ELF_SINK = 0.6;
 /** Seconds the elf drops back onto the ledge after a fall. */
 const BACK_DROP = 0.3;
 
@@ -379,7 +381,12 @@ export class GameView implements ViewHost {
       : 0;
     elf.root.rotation.x = fall.pitch + (falling ? drop * 0.9 : 0);
     if (falling) elf.root.rotation.y += dt * 6;
-    elf.root.visible = this.landing < 0 || this.landing > 0.05;
+    // The sim lets him drop far below the ball; he is gone once he reaches its bottom.
+    const bottom =
+      falling && this.globe
+        ? Math.max(-(this.sim?.world.heights?.abyss ?? 0), bowlFloor(this.globe.shape, x, z))
+        : -Infinity;
+    elf.root.visible = (this.landing < 0 || this.landing > 0.05) && y > bottom + ELF_SINK;
     if (this.landing >= 0.55 && !this.landed) {
       this.landed = true;
       this.puff.start(x, ground, z);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createRng, hash32 } from '../core/rng';
+import { bowlFloor, bowlRadius, globeShape, type GlobeShape } from '../globe/gameGlobe';
 import type { Simulation } from '../sim/simulation';
 import { TileFlag } from '../world/grid';
 import { heightAt } from '../world/height';
@@ -28,7 +29,10 @@ function terrain(world: WorldData, { tiles, rim = false }: TerrainOptions) {
   const top = new THREE.Color();
   const rock = new THREE.Color();
   const dark = new THREE.Color(PALETTE.abyss);
-  const toe = -heights.abyss;
+  const shape = globeShape(grid.radius);
+  // The rock goes down into the abyss until it meets the glass bowl of the globe.
+  const toe = (v: readonly [number, number, number]): number =>
+    Math.min(v[1], Math.max(-heights.abyss, bowlFloor(shape, v[0], v[2])));
   const corner = (i: number, k: number): number => heights.corners[i * 4 + k] ?? 0;
   type Vertex = readonly [number, number, number];
   const put = (v: Vertex, c: THREE.Color): void => {
@@ -58,8 +62,8 @@ function terrain(world: WorldData, { tiles, rim = false }: TerrainOptions) {
       const neighbour = rim ? grid.has(j, TileFlag.Blocked) : grid.has(j, TileFlag.Walkable);
       const sameRock = neighbour && (heights.rails[j] ?? 0) === 0;
       if (rim && sameRock) continue;
-      const loA = sameRock ? Math.min(a[1], corner(j, s.opposite[0])) : toe;
-      const loB = sameRock ? Math.min(b[1], corner(j, s.opposite[1])) : toe;
+      const loA = sameRock ? Math.min(a[1], corner(j, s.opposite[0])) : toe(a);
+      const loB = sameRock ? Math.min(b[1], corner(j, s.opposite[1])) : toe(b);
       if (loA === a[1] && loB === b[1]) continue;
       const mid = (v: Vertex, low: number): Vertex => [v[0], low + (v[1] - low) * 0.45, v[2]];
       const am = mid(a, loA);
@@ -131,17 +135,24 @@ export class BridgesView {
       terrain(world, { tiles: grid.indices((i) => grid.has(i, TileFlag.Blocked)), rim: true }),
     );
 
+    // The abyss floor is the bottom of the ball: never below the pedestal collar or wider
+    // than the glass at its depth.
+    const shape = globeShape(grid.radius);
+    const floorY = Math.max(-world.heights.abyss, bowlFloor(shape, 0, 0));
     const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(grid.radius - 1, 48).rotateX(-Math.PI / 2),
+      new THREE.CircleGeometry(Math.min(grid.radius - 1, bowlRadius(shape, floorY)), 48).rotateX(
+        -Math.PI / 2,
+      ),
       new THREE.MeshBasicMaterial({ color: PALETTE.abyss }),
     );
     floor.name = 'Abyss';
-    floor.position.y = -world.heights.abyss;
+    floor.position.y = floorY;
     this.root.add(floor);
-    this.mist = abyssMist(grid.radius - 1.8);
-    this.mist.position.y = floor.position.y + 2.5;
+    const mistY = floorY + 2.5;
+    this.mist = abyssMist(Math.min(grid.radius - 1.8, bowlRadius(shape, mistY)));
+    this.mist.position.y = mistY;
     this.root.add(this.mist);
-    this.wisps = abyssSnow(world.seed, grid.radius - 2, floor.position.y);
+    this.wisps = abyssSnow(world.seed, grid.radius - 2, floorY, shape);
     this.root.add(this.wisps);
 
     const fire = kit.compact('Campfire', ['Campfire_Flame']);
@@ -384,13 +395,15 @@ function abyssMist(radius: number): THREE.Mesh {
   return mist;
 }
 
-function abyssSnow(seed: number, radius: number, bottom: number): THREE.Points {
+function abyssSnow(seed: number, radius: number, bottom: number, shape: GlobeShape): THREE.Points {
   const rng = createRng(seed).fork('abyss-snow');
   const positions: number[] = [];
   for (let i = 0; i < 160; i++) {
     const a = rng.range(0, Math.PI * 2);
-    const r = Math.sqrt(rng.next()) * radius;
-    positions.push(Math.cos(a) * r, rng.range(bottom + 2, 1), Math.sin(a) * r);
+    const y = rng.range(bottom + 2, 1);
+    // The glass narrows towards the bottom of the ball: deeper flakes stay nearer the middle.
+    const r = Math.sqrt(rng.next()) * Math.min(radius, bowlRadius(shape, y));
+    positions.push(Math.cos(a) * r, y, Math.sin(a) * r);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
