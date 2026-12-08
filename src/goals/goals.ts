@@ -1,7 +1,15 @@
 import type { Rng } from '../core/rng';
 import type { EventBus } from '../events/bus';
 import type { Interactions } from '../sim/interact';
-import type { GoalSites, LakeSites, WorldData } from '../world/types';
+import type { BridgeSites, GoalSites, LakeSites, WorldData } from '../world/types';
+import {
+  beaconsGoal,
+  farLetterGoal,
+  repairGoal,
+  type BeaconsRuntime,
+  type FarLetterRuntime,
+  type RepairRuntime,
+} from './bridgeKinds';
 import {
   deliverGoal,
   lightGoal,
@@ -41,6 +49,7 @@ interface GoalHost {
   readonly world: WorldData;
   readonly sites: GoalSites | null;
   readonly lakes: LakeSites | null;
+  readonly bridges: BridgeSites | null;
   readonly rng: Rng;
   readonly events: EventBus;
   readonly interactions: Interactions;
@@ -104,6 +113,23 @@ export class GoalSystem {
     return this.runtimeOf('letter') as LetterRuntime | null;
   }
 
+  repair(): RepairRuntime | null {
+    return this.runtimeOf('repair') as RepairRuntime | null;
+  }
+
+  beacons(): BeaconsRuntime | null {
+    return this.runtimeOf('beacons') as BeaconsRuntime | null;
+  }
+
+  farLetter(): FarLetterRuntime | null {
+    return this.runtimeOf('farLetter') as FarLetterRuntime | null;
+  }
+
+  /** Whether the elf has something in his arms (a present, a plank): the carry pose. */
+  carrying(): boolean {
+    return this.deliver()?.carried() != null || this.repair()?.carried() != null;
+  }
+
   private runtimeOf(kind: GoalDef['kind']): GoalRuntime | null {
     return this.entries.find((x) => x.def.kind === kind)?.runtime ?? null;
   }
@@ -157,6 +183,7 @@ export class GoalSystem {
       world: host.world,
       sites: host.sites,
       lakes: host.lakes,
+      bridges: host.bridges,
       rng: host.rng.fork(`goal:${def.id}`),
       events: host.events,
       player: host.player,
@@ -212,6 +239,12 @@ export class GoalSystem {
         return patternGoal(ctx);
       case 'letter':
         return letterGoal(ctx);
+      case 'repair':
+        return repairGoal(ctx);
+      case 'beacons':
+        return beaconsGoal(ctx);
+      case 'farLetter':
+        return farLetterGoal(ctx);
     }
   }
 }

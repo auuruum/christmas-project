@@ -8,6 +8,8 @@ import { GENERAL_EVENTS } from './general';
 export const SHAKE_THRESHOLDS: readonly number[] = [36, 70, 100];
 // Shake after two blocks in the lakes, while there's still a block to slide.
 const LAKES_SHAKE_THRESHOLDS = [16, ...SHAKE_THRESHOLDS.slice(1)];
+// The bridges: after two planks (one may slide off), then while beacons or the letter remain.
+const BRIDGES_SHAKE_THRESHOLDS = [12, 56, 88];
 /** Seconds the Grinch's hands close in before the kick. */
 export const SHAKE_WARN = 0.8;
 /** Seconds the controls stay locked from the kick. */
@@ -56,7 +58,13 @@ export class ShakeDirector {
     private readonly events: readonly ShakeEventDef[] = GENERAL_EVENTS,
   ) {
     this.rng = sim.rng.fork('shake');
-    this.thresholds = sim.world.theme === 'lakes' ? LAKES_SHAKE_THRESHOLDS : SHAKE_THRESHOLDS;
+    const theme = sim.world.theme;
+    this.thresholds =
+      theme === 'lakes'
+        ? LAKES_SHAKE_THRESHOLDS
+        : theme === 'bridges'
+          ? BRIDGES_SHAKE_THRESHOLDS
+          : SHAKE_THRESHOLDS;
   }
 
   /** Controls are ignored from the kick for SHAKE_LOCK seconds. */

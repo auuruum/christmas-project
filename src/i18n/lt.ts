@@ -70,6 +70,7 @@ export const lt = {
   'act.deliver': 'Įteikti',
   'act.ring': 'Skambinti',
   'act.read': 'Skaityti',
+  'act.lay': 'Pakloti',
   'act.keyHint': 'Tarpas',
   'act.none': 'Veiksmas',
   'goal.lights.title': 'Žiburių kelias',
@@ -91,6 +92,18 @@ export const lt = {
   'goal.letter.title': 'Laiškas vėjyje',
   'goal.letter.hint': 'Vėjas neša per ledą seną laišką. Pasivyk jį ir užvažiuok ant jo.',
   'goal.letter.hintCompact': 'Pasivyk laišką ir užvažiuok ant jo.',
+  'goal.bridge.title': 'Pataisyk tiltą',
+  'goal.bridge.hint':
+    'Tiltui trūksta trijų lentų. Nunešk ledo lentas nuo laužo prie tilto galo ir užpildyk tarpus – į bedugnę nežiūrėk.',
+  'goal.bridge.hintCompact': 'Nešk ledo lentas prie tilto ir užpildyk tarpus.',
+  'goal.beacons.title': 'Signaliniai žiburiai',
+  'goal.beacons.hint':
+    'Ant trijų aukščiausių uolų stovi užgesę žiburiai. Uždek visus – jų spinduliai susikirs ir parodys šukę. Ant trapaus ledo nestovėk!',
+  'goal.beacons.hintCompact': 'Užlipk į tris viršūnes ir uždek žiburius.',
+  'goal.farLetter.title': 'Laiškas ant tolimos uolos',
+  'goal.farLetter.hint':
+    'Tas pats senas laiškas, kurį vėjas nešė per ežerus, užstrigo ant tolimiausios uolos. Trapius tiltus pereik nesustodamas.',
+  'goal.farLetter.hintCompact': 'Pasiek tolimiausią uolą ir paimk laišką.',
   'goal.progress': '{n}/{total}',
   'goal.done': 'Atlikta',
   'goal.takeShard': '✦ Pasiimk šukę',
@@ -127,6 +140,8 @@ export const lt = {
   'hud.letterCaught': 'Pagavai laišką!',
   'letter.fragment': '„Brangus Kalėdų Seneli, ar galėtum vieną kartą…“',
   'letter.torn': 'Toliau laiškas nuplėštas.',
+  'letter.fragment2':
+    '„…atskristi ir pas mane? Mano kalno nėra tavo žemėlapyje, todėl uždegsiu žiburį, kad rastum kelią.“',
   'pause.open': 'Pauzė',
   'pause.title': 'Pauzė',
   'pause.resume': 'Tęsti',

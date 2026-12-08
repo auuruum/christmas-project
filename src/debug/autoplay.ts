@@ -66,6 +66,25 @@ export function solveGoal(sim: Simulation, goalId: string): void {
       sim.teleport(st.x, st.z);
       sim.tick(IDLE);
     }
+  } else if (st.kind === 'repair') {
+    // One plank at a time from the camp to the end of the bridge; a shake may slide one back.
+    for (let i = 0; i < 12 && st.laid < st.planks.length; i++) {
+      const k = st.planks.findIndex((p) => p.state === 'ground');
+      if (k < 0 || !useAt(sim, `${goalId}/plank:${k}`)) continue;
+      useAt(sim, `${goalId}/gap`);
+    }
+  } else if (st.kind === 'beacons') {
+    st.beacons.forEach((b, i) => {
+      if (!b.lit) useAt(sim, `${goalId}/beacon:${i}`);
+    });
+  } else if (st.kind === 'farLetter') {
+    for (let i = 0; i < 5 && !st.taken; i++) {
+      waitForShake(sim);
+      // A gust may be carrying it: let it land first.
+      for (let t = 0; t < 120 && st.flight; t++) sim.tick(IDLE);
+      sim.teleport(st.x, st.z);
+      sim.tick(IDLE);
+    }
   } else {
     useAt(sim, `${goalId}/stone`);
     for (let k = st.step; k < st.order.length; k++) {
