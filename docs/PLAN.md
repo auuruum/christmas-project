@@ -431,6 +431,11 @@ tikrasis 1-ojo gaublio generatorius `src/world/generate.ts` nuo jos skiriasi tai
   nukasama.
 - Vaizdas (`src/render/levelView.ts`) iš duomenų stato reljefą (viena tinklo dalis), egles ir
   smulkius daiktus per `InstancedMesh`, namelius, žibintus ir varpus – po vieną sujungtą tinklą.
+- **3-iasis gaublys (12-08)** – `src/world/bridges.ts`: ne triukšmas, o stačiakampių stulpų
+  medis – kiekvienas naujas stulpas prijungiamas prie esamo vienos plytelės pločio tiltu išilgai
+  x arba z, su bent viena bedugnės plytele tarp dalių. Stulpas gali turėti rampą į aukštesnę
+  pakopą (lygiai 0–3, 1 m). Patikra užlieja abi sugriuvusio tilto būsenas; 500 sėklų – 0
+  atsarginių.
 
 ```ts
 export interface WorldGenOptions {

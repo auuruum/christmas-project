@@ -50,6 +50,9 @@ function heightWorld(): WorldData {
     props: [],
     sites: null,
     lakes: null,
+    bridges: null,
+    chokepoints: [],
+    laterFloor: [],
     heights,
     fallback: false,
   };
@@ -215,5 +218,26 @@ describe('walkable height (globe 3 core)', () => {
       '2:3': 3458918408,
       '2:12345': 3975137958,
     });
+  });
+});
+
+describe('the bridges globe in the simulation', () => {
+  it('a long random walk falls and climbs but always stands on floor afterwards', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const sim = new Simulation({ seed, globeIndex: 3 });
+      expect(sim.world.theme).toBe('bridges');
+      let falls = 0;
+      sim.events.on('player:fall', () => falls++);
+      for (let i = 0; i < 4000; i++) {
+        sim.tick({ moveX: Math.sin(i * 0.013 + seed), moveZ: Math.cos(i * 0.007 * (seed + 1)) });
+        const p = sim.player;
+        if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) throw new Error(`NaN ${seed}/${i}`);
+        if (sim.fall) continue;
+        const t = sim.world.grid.worldToIndex(p.x, p.z);
+        expect(sim.world.grid.has(t, TileFlag.Walkable), `seed ${seed} tick ${i}`).toBe(true);
+        expect(p.y).toBeCloseTo(heightAt(sim.world, p.x, p.z), 9);
+      }
+      expect(falls, `seed ${seed}`).toBeGreaterThan(0);
+    }
   });
 });

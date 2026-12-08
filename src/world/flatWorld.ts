@@ -66,6 +66,9 @@ export function createFlatWorld(seed: number, radius = 11): WorldData {
     props: [],
     sites: null,
     lakes: null,
+    bridges: null,
+    chokepoints: [],
+    laterFloor: [],
     heights: null,
     fallback: false,
   };

@@ -15,8 +15,16 @@ export function passableMask(grid: TileGrid, obstacles: readonly Obstacle[]): Ui
   return mask;
 }
 
-/** Flood fill (4 neighbours) over passable tiles from a world point; 1 = reachable. */
-export function reachable(grid: TileGrid, passable: Uint8Array, from: Point): Uint8Array {
+/**
+ * Flood fill (4 neighbours) over passable tiles from a world point; 1 = reachable. `step` may
+ * forbid crossing a tile edge (walkable height: cliffs, ramp sides, rope rails).
+ */
+export function reachable(
+  grid: TileGrid,
+  passable: Uint8Array,
+  from: Point,
+  step?: (from: number, dx: number, dz: number) => boolean,
+): Uint8Array {
   const out = new Uint8Array(passable.length);
   const start = grid.worldToIndex(from.x, from.z);
   if (start < 0 || !passable[start]) return out;
@@ -35,7 +43,7 @@ export function reachable(grid: TileGrid, passable: Uint8Array, from: Point): Ui
       const z = p.z + dz;
       if (!grid.inGlobe(x, z)) continue;
       const j = grid.idx(x, z);
-      if (passable[j] && !out[j]) {
+      if (passable[j] && !out[j] && (!step || step(i, dx, dz))) {
         out[j] = 1;
         stack.push(j);
       }
