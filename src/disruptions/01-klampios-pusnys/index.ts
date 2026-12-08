@@ -1,5 +1,6 @@
 import type { RuleDef } from '../../rules/rule';
 import { PLAYER_ID } from '../../sim/simulation';
+import { claimOf } from '../claimed';
 import { DRIFT_FACTOR, generateDrifts, stepFactor } from './logic';
 import { setupDriftView } from './view';
 
@@ -15,7 +16,12 @@ const klampiosPusnys: RuleDef = {
   task: 'rules.trukdis01.task',
   activation: { fromGlobe: 1 },
   setup(ctx) {
-    const drifts = generateDrifts(ctx.world, ctx.rng, ctx.rng.int(4, 6));
+    const drifts = generateDrifts(
+      ctx.world,
+      ctx.rng,
+      ctx.rng.int(4, 6),
+      (i) => claimOf(ctx.world, ctx.zones, i) === 2,
+    );
     for (const tiles of drifts) {
       if (tiles.length > 0)
         ctx.zones.add({ tags: [DRIFT_TAG, 'slow-movement'], shape: { kind: 'tiles', tiles } });

@@ -79,6 +79,7 @@ describe('trukdis-05', () => {
     s.rules.deactivate(ID);
     expect(s.world.obstacles).toHaveLength(withGate - 1);
     expect([...s.interactions.all()].filter((it) => it.id.startsWith(`${ID}/`))).toEqual([]);
+    expect(s.zones.all('key-part')).toHaveLength(0);
     s.rules.activate(ID);
     expect(s.world.obstacles).toHaveLength(withGate);
     expect(keyCount(s)).toBe(3);

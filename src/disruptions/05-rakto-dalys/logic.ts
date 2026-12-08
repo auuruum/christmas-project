@@ -4,6 +4,7 @@ import { bridgesReach } from '../../world/bridges';
 import { TileFlag } from '../../world/grid';
 import { heightAt } from '../../world/height';
 import type { Chokepoint, Obstacle, Point, WorldData } from '../../world/types';
+import type { Claim } from '../claimed';
 
 export const KEY_PARTS = 3;
 export const KEY_REACH = 0.9;
@@ -77,42 +78,52 @@ function blocksGoal(world: WorldData, gate: GateLayout['gate'], closed: Uint8Arr
 }
 
 /** Parts lie on accessible snow away from the gate and from places needed by the goals. */
-function keySpots(world: WorldData, gate: Point, reach: Uint8Array, rng: Rng): Point[] {
+function keySpots(
+  world: WorldData,
+  gate: Point,
+  reach: Uint8Array,
+  rng: Rng,
+  claim: (i: number) => Claim,
+  beforeRepair: Uint8Array | undefined,
+): Point[] {
   const { grid } = world;
-  const spots = rng.shuffle(
+  const candidates = rng.shuffle(
     grid
-      .indices((i) => {
-        return (
+      .indices(
+        (i) =>
           !!reach[i] &&
           !world.protectedTiles.has(i) &&
           !grid.has(i, TileFlag.Ice) &&
-          !grid.has(i, TileFlag.Fragile)
-        );
-      })
-      .map((i) => tileCentre(world, i)),
+          !grid.has(i, TileFlag.Fragile),
+      )
+      .map((i) => ({
+        point: tileCentre(world, i),
+        claim: claim(i),
+        beyondCamp: !beforeRepair?.[i],
+      }))
+      .filter(
+        ({ point: p, claim }) =>
+          claim < 2 &&
+          Math.hypot(p.x, p.z) <= grid.radius - 1 &&
+          distance(p, gate) >= 1.5 &&
+          distance(p, world.spawn) >= 0.95,
+      ),
   );
   const parts: Point[] = [];
-  const candidates = spots.filter(
-    (p) =>
-      Math.hypot(p.x, p.z) <= grid.radius - 1 &&
-      distance(p, gate) >= 1.5 &&
-      distance(p, world.spawn) >= 0.95,
-  );
   while (parts.length < KEY_PARTS) {
     let next: Point | undefined;
     let best = -Infinity;
-    for (const p of candidates) {
-      const spacing = Math.min(...parts.map((q) => distance(p, q)));
+    for (const { point, claim, beyondCamp } of candidates) {
+      const spacing = Math.min(...parts.map((q) => distance(point, q)));
       if (spacing < (world.heights ? 1 : 1.4)) continue;
-      if (!world.heights) {
-        next = p;
-        break;
-      }
-      // Spread keys among rock pillars rather than putting the whole search beside the campfire.
-      const score = Math.min(spacing, distance(p, world.spawn));
+      // First put a key across the repaired bridge if possible, then prefer bare ground and spread
+      // the parts out. A drift is still usable in a tight layout; a sign never is.
+      const priority = Number(world.heights && parts.length === 0 && beyondCamp) * 2 - claim;
+      const spread = world.heights ? Math.min(spacing, distance(point, world.spawn)) : 0;
+      const score = priority + spread / (2 * grid.radius + 1);
       if (score > best) {
         best = score;
-        next = p;
+        next = point;
       }
     }
     if (!next) break;
@@ -129,9 +140,11 @@ function unlockSpot(world: WorldData, gate: GateLayout['gate'], reach: Uint8Arra
       const d = side * (gate.r + UNLOCK_STAND + extra);
       const p = { x: gate.x + gate.dirX * d, z: gate.z + gate.dirZ * d };
       if (world.heights) {
-        // Terraces: the spot's own tile, on the gate's level (not a ledge above or below).
         const i = world.grid.worldToIndex(p.x, p.z);
-        if (i < 0 || !reach[i] || Math.abs(heightAt(world, p.x, p.z) - level) > 0.01) continue;
+        if (i < 0 || !reach[i]) continue;
+        // A ramp gate is halfway between terrace levels. Stand on either reachable landing;
+        // a bridge gate instead needs a spot on its own level, not on a nearby ledge.
+        if (gate.kind !== 'ramp' && Math.abs(heightAt(world, p.x, p.z) - level) > 0.01) continue;
       } else if (!canReach(world.grid, reach, p, UNLOCK_REACH / 2)) {
         // Flat globes: a free tile centre close enough to stand on and still reach the lock.
         continue;
@@ -143,7 +156,12 @@ function unlockSpot(world: WorldData, gate: GateLayout['gate'], reach: Uint8Arra
 }
 
 /** Try alternate entrances rather than put a gate on the elf or hide a key behind it. */
-export function layOutGate(world: WorldData, rng: Rng, avoid = world.spawn): GateLayout | null {
+export function layOutGate(
+  world: WorldData,
+  rng: Rng,
+  avoid: Point = world.spawn,
+  claim: (i: number) => Claim = () => 0,
+): GateLayout | null {
   const candidates = world.chokepoints.length ? world.chokepoints : fallbackChokepoints(world);
   const ordered = rng.fork('gate').shuffle(candidates.filter((p) => p.guards.length > 0));
   if (world.heights) {
@@ -153,6 +171,8 @@ export function layOutGate(world: WorldData, rng: Rng, avoid = world.spawn): Gat
         a.guards.length - b.guards.length,
     );
   }
+  const beforeRepair = world.bridges ? floorReach(world, world.obstacles, false) : undefined;
+  let best: { layout: GateLayout; rank: number } | null = null;
   for (const p of ordered) {
     // On a bridge the frame stands on the solid lip, not on a plank that can fall away.
     const inset = p.kind === 'bridge' ? 0.55 : 0;
@@ -171,8 +191,20 @@ export function layOutGate(world: WorldData, rng: Rng, avoid = world.spawn): Gat
     const reachableKeys = canMend ? closed : floorReach(world, obstacles, false);
     const unlock = unlockSpot(world, gate, reachableKeys);
     if (!unlock) continue;
-    const parts = keySpots(world, gate, reachableKeys, rng.fork(`parts:${gate.tile}`));
-    if (parts.length === KEY_PARTS) return { gate, parts, unlock };
+    const parts = keySpots(
+      world,
+      gate,
+      reachableKeys,
+      rng.fork(`parts:${gate.tile}`),
+      claim,
+      beforeRepair,
+    );
+    if (parts.length !== KEY_PARTS) continue;
+    const drifted = parts.filter((q) => claim(at(world, q)) > 0).length;
+    const confined = beforeRepair && parts.every((q) => beforeRepair[at(world, q)]);
+    const rank = Number(!!confined) * (KEY_PARTS + 1) + drifted;
+    if (rank === 0) return { gate, parts, unlock };
+    if (!best || rank < best.rank) best = { layout: { gate, parts, unlock }, rank };
   }
-  return null;
+  return best?.layout ?? null;
 }

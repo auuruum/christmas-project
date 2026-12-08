@@ -240,10 +240,11 @@ Būsenos: `planuojama` · `daroma` · `atlikta (plona)` (minimali versija) · `a
 - **Originali užduotis:**
   > 5 Grinčo trukdis: Grinčas paslėpė tris rakto dalis. Užduotis: vartai atsidaro tik surinkus visas tris dalis.
 - **Ką reikia padaryti pažodžiui:** rasti tris atskiras rakto dalis; vartai nepraeina, kol trūksta bent vienos.
-- **Mūsų interpretacija:** Grinčas užrakina vartus prie tilto įėjimo, namelio durų arba virš vieno
-  ežero rašto taško. Už vartų lieka bent viena užduočiai būtina vieta. Algoritmas patikrina, kad visos
-  trys dalys pasiekiamos neperėjus pro vartus. Tiltuose dalys išmėtytos ant stulpų; jeigu vartai
-  užtveria pirmąjį tiltą, visos trys dalys randamos stovykloje.
+- **Mūsų interpretacija:** Grinčas užrakina vartus prie tilto įėjimo, ant rampos, namelio duryse
+  arba virš vieno ežero rašto taško. Už vartų lieka bent viena užduočiai būtina vieta. Algoritmas patikrina, kad visos
+  trys dalys pasiekiamos neperėjus pro vartus. Tiltuose pirmenybė teikiama vartams, leidžiantiems
+  rakto dalių ieškoti ir už stovyklos. Stovykloje visos trys lieka tik jei nėra tinkamos vietos
+  toliau. Dalys nesutampa su ženklais; jei dėl vietos stokos dalis tenka pusniai, ji kybo virš sniego.
 - **Kur žaidime:** nuo 3-iojo gaublio, kur vartams tinka siauro tilto įėjimas ir lieka vietos
   trims ankstesniems prakeiksmams. Taip pirmojo gaublio mokomoji dalis lieka neapkrauta ir #1,
   #3, #4 telpa į jo trijų prakeiksmų ribą. Katalogas → „Išbandyti“ leidžia žaisti tik su šiuo
