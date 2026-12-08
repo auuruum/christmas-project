@@ -7,11 +7,11 @@ import { FixedLoop } from './core/loop';
 import { randomSeed } from './core/rng';
 import type { Models } from './render/kit';
 import { loadSave, storeSave, withCompleted } from './save/save';
-import { MEMORY_FOREST, MEMORY_LAKES, MemoryScene } from './ui/memoryScene';
+import { MEMORY_BRIDGES, MEMORY_FOREST, MEMORY_LAKES, MemoryScene } from './ui/memoryScene';
 import { breakBlock, solveAll, solveGoal, useAt } from './debug/autoplay';
 import { debugEnabled, installTestApi } from './debug/testApi';
 import { DISRUPTIONS } from './disruptions';
-import { GLOBES, isUnlocked, nextGlobe } from './globe/defs';
+import { GLOBES, isUnlocked, nextGlobe, PLAYABLE_GLOBES } from './globe/defs';
 import { t, type StringKey } from './i18n';
 import { KeyboardInput } from './input/keyboard';
 import { screenToWorld } from './input/iso';
@@ -68,7 +68,7 @@ const SKIP_GRACE = 0.6;
 /** Seconds between room frames while the memory card covers it. */
 const MEMORY_ROOM_FRAME = 0.1;
 /** The memory shown after each globe, in play order. */
-const MEMORIES = [MEMORY_FOREST, MEMORY_LAKES] as const;
+const MEMORIES = [MEMORY_FOREST, MEMORY_LAKES, MEMORY_BRIDGES] as const;
 
 function readSeed(params: URLSearchParams): number {
   const raw = params.get('seed');
@@ -164,12 +164,17 @@ function boot(app: HTMLElement): void {
    */
   const curseParam = debugEnabled(params) ? params.get('curse') : null;
   const pinnedTrial = DISRUPTIONS.some((d) => d.id === curseParam) ? curseParam : null;
+  const debugGlobe = debugEnabled(params) ? Number(params.get('globe')) : 0;
+  const pinnedGlobe =
+    Number.isInteger(debugGlobe) && debugGlobe >= 1 && debugGlobe <= PLAYABLE_GLOBES
+      ? debugGlobe - 1
+      : null;
   let trial: string | null = pinnedTrial;
   /** The trial the current run was made with. */
   let runTrial: string | null = null;
   let save = loadSave();
   /** The globe (index into GLOBES) the current run is in. */
-  let runGlobe = nextGlobe(save.completed);
+  let runGlobe = pinnedGlobe ?? (pinnedTrial ? 0 : nextGlobe(save.completed));
   const globeName = (index: number): StringKey => GLOBES[index]?.name ?? 'globe.forest';
   /** A fresh simulation for one run of a globe; the previous run's rules are switched off. */
   const newRun = (previous: Simulation | null, globe: number): Simulation => {
@@ -296,11 +301,9 @@ function boot(app: HTMLElement): void {
   });
 
   /** Only the catalogue („Išbandyti“) passes a trial; every other way in is a normal run. */
-  const startGlobe = (index: number, trialId: string | null = pinnedTrial): void => {
+  const startGlobe = (globe: number, trialId: string | null = pinnedTrial): void => {
     if (states.current !== 'Menu' || menu.panelOpen) return;
     trial = trialId;
-    // Catalogue trials are always in the forest.
-    const globe = trialId ? 0 : index;
     // Every visit after the first starts a new run: a new world, goals from the start.
     if (runUsed || runTrial !== trial || runGlobe !== globe) sim = newRun(sim, globe);
     runUsed = true;
@@ -316,7 +319,7 @@ function boot(app: HTMLElement): void {
    */
   const leaveGlobe = (finished: boolean): void => {
     completeFor = -1;
-    leavingDone = finished && runTrial === null;
+    leavingDone = finished && runTrial === null && pinnedGlobe === null;
     if (leavingDone) save = storeSave(withCompleted(save, GLOBES[runGlobe]?.id ?? 'forest'));
     states.go('TransitionOut');
     room.beginFlyOut(runGlobe, reducedMotion);
@@ -345,7 +348,7 @@ function boot(app: HTMLElement): void {
     DISRUPTIONS.filter((d) => d.kind === 'disruption'),
     {
       onPlay: () => {
-        startGlobe(nextGlobe(save.completed));
+        startGlobe(pinnedGlobe ?? (pinnedTrial ? 0 : nextGlobe(save.completed)));
       },
       onTryCurse: (id) => {
         startGlobe(0, id);
@@ -436,8 +439,9 @@ function boot(app: HTMLElement): void {
     ) {
       menu.showTooltip(tooltipFor(pick), e.clientX, e.clientY);
     }
-    if (pick.kind === 'globe' && isUnlocked(pick.index, save.completed)) startGlobe(pick.index);
-    else if (pick.kind === 'map') menu.openCatalog();
+    if (pick.kind === 'globe' && isUnlocked(pick.index, save.completed)) {
+      startGlobe(pinnedTrial ? (pinnedGlobe ?? 0) : pick.index);
+    } else if (pick.kind === 'map') menu.openCatalog();
     else {
       const cue =
         pick.kind === 'coveredSill'
@@ -491,7 +495,7 @@ function boot(app: HTMLElement): void {
     touch.setPlaying(next === 'Playing');
     pause.setButtonVisible(next === 'Playing');
     pausedDrawn = false;
-    if (next === 'Paused') pause.show(sim.seed, sim.world.lakes ? 'pause.fire' : 'pause.tree');
+    if (next === 'Paused') pause.show(sim.seed, sim.world.tree ? 'pause.tree' : 'pause.fire');
     else pause.hide();
     if (next === 'Playing') {
       // Presses made in the menu or the pause card must not leak into play.

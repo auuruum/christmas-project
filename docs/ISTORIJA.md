@@ -41,8 +41,18 @@ Finale žvaigždė vėl įsižiebia, o laikrodis išmuša Kūčių vidurnaktį.
   (vėjo nešamas laiškas; ištrauka „Brangus Kalėdų Seneli, ar galėtum vieną kartą…“).
   Kiekvienas purtymas sukelia tik vieną tuo metu galimą įvykį: pasislenka luitai, ištirpsta linija,
   nupučiamas laiškas arba nusirita elfas.
-  Prisiminimas II – mažasis Grinčas atiduoda laišką vėjui. Plonas ledas – būsimo trukdžio idėja.
+  Prisiminimas II – mažasis Grinčas atiduoda laišką vėjui. Trapaus ledo mechaniką naudoja tiltai,
+  o ežeruose ją pritaikys būsimas 6-asis trukdis.
   Plačiau – [lore/Vietos/2 Užšalę ežerai](../lore/Vietos/2%20U%C5%BE%C5%A1al%C4%99%20e%C5%BEerai.md).
+
+- **Griūvantys ledo tiltai (2026-12-08).** Trečias gaublys atsirakina įveikus ežerus. Šaltoje
+  naktyje uolų viršūnes jungia virviniai tiltai. Šiaudinukas neša tris ledo lentas ir pataiso tiltą,
+  uždega tris signalinius žiburius, kurių spinduliai atveria šukę, ir paima laišką nuo tolimiausios
+  uolos. Ant trapaus ledo negalima užsibūti. Nukritęs elfas grįžta ant tvirto pagrindo, o nešta
+  lenta grįžta į stovyklą. Purtymas nugriauna dar nepereitą tarpatramį, nuslysta lenta, vėjas
+  nuneša laišką arba nusirita elfas. Prisiminime III laiškas pasiekia Kalėdų Senelio stalą, bet
+  Ledinio kalno jo žemėlapyje nėra. Plačiau –
+  [„Griūvantys ledo tiltai“](../lore/Vietos/3%20Gri%C5%ABvantys%20ledo%20tiltai.md).
 
 - **Šukės išvaizda (K24).** Auksiškai balta kristalo šukė (žvaigždės spindulio gabalas), lėtai
   sukasi ir mirga; iš jos į viršų kyla silpnas šviesos stulpas, matomas iš toli (orientyras).

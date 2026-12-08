@@ -9,9 +9,9 @@ Spiėk iki Kūčių vidurnakčio – ir sužinok, ką Kalėdų Senelis padarė p
 
 Žaidimas kuriamas lietuviškam kalėdiniam žaidimų kūrimo iššūkiui (2026-12-01 – 2027-01-04).
 
-**Būsena:** kuriama. Žaidžiami du gaubliai: **Užburtas eglių miškas** ir **Užšalę ežerai**
-(atsirakina įveikus mišką; ant ledo elfas slysta, todėl luitus daužai įsibėgėjęs, o žvaigždės raštą
-brėži čiuoždamas).
+**Būsena:** kuriama. Žaidžiami trys gaubliai: **Užburtas eglių miškas**, **Užšalę ežerai** ir
+**Griūvantys ledo tiltai**. Kitą gaublį atrakina surinktos trys šukės. Ežeruose įsibėgėk ant ledo,
+o tiltuose pataisyk taką ir pereik trapų ledą nesustodamas.
 
 ## Paleidimas
 
@@ -28,16 +28,18 @@ pnpm dev:tunnel # tas pats + viešas https adresas telefonui (reikia cloudflared
 Kitos komandos: `pnpm build` (versija `dist/` aplanke), `pnpm test` (testai), `pnpm check`
 (visos patikros). Žaidimo adresui galima pridėti `?seed=123`, kad pasaulis būtų visada tas pats, o
 `?debug=1&curse=trukdis-02` – kad 1-asis gaublys būtų tik su tuo Grinčo trukdžiu (meniu kataloge
-tam yra mygtukas „Išbandyti“).
+tam yra mygtukas „Išbandyti“). Su `?debug=1&globe=3` galima iškart išbandyti tiltų gaublį
+(neišsaugant progreso), o `&curse=trukdis-04` palieka tik pasirinktą prakeiksmą.
 
 ## Valdymas
 
-| Klavišas    | Veiksmas                                            |
-| ----------- | --------------------------------------------------- |
-| WASD / ↑←↓→ | Judėti                                              |
-| Q / E       | Sukti kamerą                                        |
-| Tab         | Grinčo prakeiksmų aprašai (suskleisti / išskleisti) |
-| Esc / ⏸     | Pauzė („Tęsti“, „Grįžti prie eglės / laužo“, sėkla) |
+| Klavišas       | Veiksmas                                            |
+| -------------- | --------------------------------------------------- |
+| Tarpas / Enter | Paimti, pakloti, uždegti arba kita sąveika          |
+| WASD / ↑←↓→    | Judėti                                              |
+| Q / E          | Sukti kamerą                                        |
+| Tab            | Grinčo prakeiksmų aprašai (suskleisti / išskleisti) |
+| Esc / ⏸        | Pauzė („Tęsti“, „Grįžti prie eglės / laužo“, sėkla) |
 
 Telefone: vilk pirštu bet kur ekrane – elfas eina; ⟲ ⟳ mygtukai suka kamerą, ⏸ – pauzė.
 Perjungus kortelę ar programėlę žaidimas pats sustoja.

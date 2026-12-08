@@ -19,7 +19,10 @@ Grinčas sudaužė žvaigždę, „kad visi sužinotų, kaip tai – pasiklysti�
    žaliasis vaikas parašė laišką: „Brangus Kalėdų Seneli, ar galėtum vieną kartą…“ / Pašto ant
    Ledinio kalno nebuvo, todėl laišką jis atidavė vėjui. Vėjas nunešė jį per užšalusius ežerus. /
    Antrosios šukės sušvito ant palangės. Kalėdų Senelis atitraukė stalčių – ir vėl jį uždarė.“)_
-3. Tiltai – Senelis laiko tą laišką rankose… ir padeda į stalčių. _(juodraštis)_
+3. Tiltai – Senelis laiko tą laišką rankose… ir padeda į stalčių. _(„Perskridęs užšalusius
+   ežerus ir ledo tiltus, laiškas nutūpė ant Kalėdų Senelio stalo. / Senelis perskaitė laišką ir
+   pažvelgė į žemėlapį. Ledinio kalno jame nebuvo. Senelis padėjo laišką į stalčių. / Trečiosios
+   šukės sušvito ant palangės. Iš uždaryto stalčiaus kyšojo pageltęs laiško kampelis.“)_
 4. Ola – Kūčių naktis, tuščias stalas ant kalno; rogės praskrenda pro šalį. _(juodraštis)_
 
 **Forma** dar neaišku: 2D iliustracijos, „nuotraukos“ ar 3D scenos – žr. [Sprendimai](Sprendimai.md).
