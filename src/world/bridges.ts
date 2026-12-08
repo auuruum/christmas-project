@@ -594,21 +594,46 @@ function placeCampProps(d: Draft, rng: Rng): void {
     const b = grid.pos(j);
     return Math.abs(a.x - b.x) <= 1 && Math.abs(a.z - b.z) <= 1;
   };
-  // The fire on a tile next to the spawn, away from the bridge.
+  // Inner camp tiles: all eight neighbours are camp floor, so nothing stands at the cliff edge.
+  const inCamp = new Set(camp);
+  const inner = (i: number): boolean => {
+    const p = grid.pos(i);
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!grid.inGlobe(p.x + dx, p.z + dz) || !inCamp.has(grid.idx(p.x + dx, p.z + dz))) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
+  const spawnAt = centre(grid, spawnTile);
+  const logsFor = (c: Point): { x: number; z: number; away: number } => {
+    const away = Math.atan2(c.z - spawnAt.z, c.x - spawnAt.x);
+    return { x: c.x + Math.cos(away) * 0.55, z: c.z + Math.sin(away) * 0.55, away };
+  };
+  // The fire on an inner tile by the spawn (next to it if there is room), away from the bridge;
+  // its firewood lies on inner ground too.
   const fireTile = camp
-    .filter((i) => i !== spawnTile && near(i, spawnTile))
+    .filter((i) => i !== spawnTile && inner(i))
     .map((i) => ({ i, c: centre(grid, i) }))
+    .filter(({ c }) => Math.hypot(c.x - spawnAt.x, c.z - spawnAt.z) <= 2.3)
+    .filter(({ c }) => {
+      const logs = grid.worldToIndex(logsFor(c).x, logsFor(c).z);
+      return logs >= 0 && inner(logs);
+    })
     .sort(
       (a, b) =>
+        Number(!near(a.i, spawnTile)) - Number(!near(b.i, spawnTile)) ||
         Math.hypot(b.c.x - stubAt.x, b.c.z - stubAt.z) -
-          Math.hypot(a.c.x - stubAt.x, a.c.z - stubAt.z) || a.i - b.i,
+          Math.hypot(a.c.x - stubAt.x, a.c.z - stubAt.z) ||
+        a.i - b.i,
     )[0];
   if (!fireTile) throw new GenError('no room for the fire');
   d.fire = fireTile.c;
   d.obstacles.push({ ...d.fire, r: BRIDGES.fireRadius });
-  const away = Math.atan2(d.fire.z - d.spawn.z, d.fire.x - d.spawn.x);
-  const logs = { x: d.fire.x + Math.cos(away) * 0.55, z: d.fire.z + Math.sin(away) * 0.55 };
-  d.props.push({ kind: 'logs', ...logs, rotY: away, scale: 0.7 });
+  const logs = logsFor(d.fire);
+  d.props.push({ kind: 'logs', x: logs.x, z: logs.z, rotY: logs.away, scale: 0.7 });
 
   // Planks: camp tiles not by the spawn, fire or bridge, the farther from the bridge the likelier.
   const exit = grid.worldToIndex(
@@ -620,9 +645,11 @@ function placeCampProps(d: Draft, rng: Rng): void {
     .map((i) => ({ i, c: centre(grid, i), s: rng.next() }))
     .sort(
       (a, b) =>
+        // Away from the cliff edge where there is room, then far from the bridge.
+        Number(!inner(a.i)) - Number(!inner(b.i)) ||
         Math.hypot(b.c.x - stubAt.x, b.c.z - stubAt.z) +
-        b.s -
-        (Math.hypot(a.c.x - stubAt.x, a.c.z - stubAt.z) + a.s),
+          b.s -
+          (Math.hypot(a.c.x - stubAt.x, a.c.z - stubAt.z) + a.s),
     );
   for (const s of spots) {
     if (d.planks.length >= BRIDGES.gaps) break;

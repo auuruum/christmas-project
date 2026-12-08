@@ -255,4 +255,35 @@ describe('generateBridges', () => {
     // Most worlds have some: a pillar's top tier over its lower one.
     expect(hops).toBeGreaterThan(150);
   });
+
+  it('the campfire and its firewood stand well inside the camp, never at the cliff edge', () => {
+    for (const seed of SEEDS) {
+      const w = generateBridges({ seed });
+      const { grid } = w;
+      const camp = sitesOf(w).pillars[0];
+      if (!camp) throw new Error('no camp');
+      const level = heightAt(w, w.spawn.x, w.spawn.z);
+      const solid = (x: number, z: number): boolean => {
+        const i = grid.worldToIndex(x, z);
+        return (
+          i >= 0 &&
+          grid.has(i, TileFlag.Walkable) &&
+          !grid.has(i, TileFlag.Chasm) &&
+          (w.heights?.rails[i] ?? 0) === 0 &&
+          Math.abs(heightAt(w, x, z) - level) < 0.01
+        );
+      };
+      const logs = w.props.find((p) => p.kind === 'logs');
+      for (const p of [sitesOf(w).fire, ...(logs ? [logs] : [])]) {
+        for (let dz = -1; dz <= 1; dz++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            expect(solid(p.x + dx, p.z + dz), `seed ${seed}`).toBe(true);
+          }
+        }
+      }
+      expect(Math.hypot(sitesOf(w).fire.x - w.spawn.x, sitesOf(w).fire.z - w.spawn.z)).toBeLessThan(
+        2.4,
+      );
+    }
+  });
 });
