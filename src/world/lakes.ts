@@ -153,6 +153,7 @@ function finish(d: Draft, seed: number, fallback: boolean): WorldData {
     props: d.props,
     sites: null,
     lakes: d.lakes,
+    heights: null,
     fallback,
   };
 }

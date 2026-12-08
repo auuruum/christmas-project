@@ -27,7 +27,15 @@ validate`. Taisyklės įsiterpia etape `rules` (pagal taisyklės id) per `WorldG
   (ežerai): elfas įsibėgėja ir slysta pagal `ice.accel` / `ice.friction`; tą patį daro zona su
   žyma `ice`.
 - Vaikščiojamos tik lygio 0 plytelės (`Walkable`); `levels > 0` – užblokuotos kalvos (`Blocked`).
-  Simuliacija plyteles be `Walkable` laiko kietais kvadratais.
+  Simuliacija plyteles be `Walkable` laiko kietais kvadratais. Išimtis – pasaulis su
+  `WorldData.heights` (`height.ts`, tiltų gaublys): ten vaikščiojamos ir aukštesnės terasos
+  (žingsnis 1 m), kiekviena plytelė turi 4 kampų aukščius (plokščia arba rampa) ir per kraštą
+  galima žengti tik ten, kur abiejų pusių aukščiai sutampa (`edgeOpen`, `openFrom`): 1 m skardis –
+  siena iš abiejų pusių, rampos šonai ir tilto virvės (`rails`) – irgi. `TileFlag.Chasm` – bedugnė:
+  į ją galima įžengti, ir elfas krenta (`player:fall`), po `FALL_TIME` (1,2 s) grįžta į paskutinę
+  vietą, kur aplink visa plytelė kieto pagrindo (≥ 1 m nuo krašto). Stūmimas (`knockback`) į
+  bedugnę niekada nenumeta. `heights === null` – senieji plokšti gaubliai, jų elgesys nepakitęs
+  (auksinės maišos `src/sim/height.test.ts`).
 - `WorldData.sites` – tikslų vietos (žibintai, dovanos ir jų atsarginės vietos, varpai, akmuo,
   aptvaras, elnias, tvenkinys). Plokščiame pasaulyje – `null`.
 - Tinklelio pakeitimai žaidimo metu – per `setFlag` / lygio keitiklius (vėliau skleis `grid:changed`).

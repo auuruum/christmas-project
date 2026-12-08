@@ -140,6 +140,7 @@ function finish(d: WorldDraft, seed: number, fallback: boolean): WorldData {
     props: d.props,
     sites: d.sites,
     lakes: null,
+    heights: null,
     fallback,
   };
 }
