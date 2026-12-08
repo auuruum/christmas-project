@@ -92,6 +92,20 @@ describe('GameSound', () => {
     expect(count('ice-break')).toBe(breaks + 1);
   });
 
+  it('plays strings, abyss wind, plank and bridge sounds in globe 3', () => {
+    const sound = new GameSound('/');
+    const sim = new Simulation({ seed: 4, globeIndex: 3 });
+    sound.attach(sim, 'bridges');
+    sound.setPlaying(true);
+    expect(count('bridges-theme')).toBe(1);
+    expect(count('abyss-wind')).toBe(1);
+    solveGoal(sim, 'bridge');
+    expect(count('plank-lay')).toBeGreaterThanOrEqual(3);
+    sound.walk(0.75, false, true);
+    sound.walk(0.75, false, true);
+    expect(count('rope-creak')).toBe(1);
+  });
+
   it('swishes once per glide on ice instead of stepping', () => {
     const sound = new GameSound('/');
     sound.setPlaying(true);
