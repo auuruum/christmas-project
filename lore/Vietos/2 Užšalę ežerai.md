@@ -37,7 +37,11 @@ Per vieną purtymą įvyksta tik vienas iš tuo metu galimų įvykių:
 - Jei laiško užduotis aktyvi, o laiškas dar nesugautas, vėjas gali jį nupūsti į kitą ežero galą.
 - Elfas gali nusiristi; ant ledo jis nuslysta toliau.
 
-## Idėja ateičiai
+## Plonas ledas
 
-**Plonas ledas** – trukdis: kai kurios ledo vietos traška ir įlūžta, jei ant jų stovi per ilgai.
-Kol kas neįgyvendinta.
+Idėja „kai kurios ledo vietos traška ir įlūžta, jei ant jų stovi per ilgai“ nuo 12-08 yra
+**branduolio mechanika** – trapus ledas (`src/sim/fragile.ts`): pastovėjus 0,8 s ledas įtrūksta,
+po 1,2 s lūžta (elfas įkrenta ir po 1,2 s grįžta į saugią vietą), po 6 s vėl užšąla. Ją naudoja
+tiltų gaublys, o būsimas 6-asis Grinčo trukdis („saugu eiti tik žaliais Grinčo pėdsakais, o kitur
+ledas lūžta“) ežeruose ledą padarys trapų zonomis `fragile`, o pėdsakus – saugius (`fragile-safe`),
+branduolio nekeisdamas.

@@ -6,6 +6,12 @@ export const BASE_STATS = {
   'ice.friction': 3.2,
   /** Push (m/s) the elf gets when a shake knocks him over; carries him about 0.11 × this far. */
   'shake.tumbleSpeed': 11,
+  /** Fragile ice: seconds of standing on one tile before it cracks (walking across is safe). */
+  'fragile.crackTime': 0.8,
+  /** Fragile ice: seconds from the crack until it breaks (a hole: the elf falls if still on it). */
+  'fragile.breakTime': 1.2,
+  /** Fragile ice: seconds a broken tile stays open before it freezes over again. */
+  'fragile.regrowTime': 6,
   /** How clearly the player sees the globe: 1 = clear, lower = darker screen (floor in render). */
   'view.visibility': 1,
 } as const satisfies Record<string, number>;

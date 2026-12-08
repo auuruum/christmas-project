@@ -17,6 +17,7 @@ import { heightAt, isChasm, openFrom } from '../world/height';
 import type { Obstacle, Point, WorldData } from '../world/types';
 import { ZoneSystem } from '../zones/zones';
 import { MutableClock } from './clock';
+import { FragileIce } from './fragile';
 import { Interactions, type Interactable } from './interact';
 import { TickScheduler } from './scheduler';
 
@@ -107,6 +108,8 @@ export class Simulation {
   readonly interactions = new Interactions();
   readonly goals: GoalSystem | null;
   readonly shake: ShakeDirector;
+  /** Fragile ice: cracks, breaks and freezes over again (any globe; tiles or 'fragile' zones). */
+  readonly fragile: FragileIce;
   /** What the interact action would use right now; the prompt and the touch button show it. */
   focus: Interactable | null = null;
   /** Set while the elf falls into the abyss. */
@@ -126,6 +129,7 @@ export class Simulation {
     this.rng = createRng(hash32(opts.seed, this.globeIndex));
     this.world = opts.world ?? generateFor(themeForGlobe(this.globeIndex), opts.seed);
     this.zones = new ZoneSystem(this.world.grid);
+    this.fragile = new FragileIce(this);
     const { x, z } = this.world.spawn;
     this.player = {
       x,
@@ -198,6 +202,9 @@ export class Simulation {
       this.events.emit('interact:done', { id: used.id });
       this.focus = this.interactions.nearest(this.player.x, this.player.z);
     }
+    this.fragile.update(
+      this.fall ? -1 : this.world.grid.worldToIndex(this.player.x, this.player.z),
+    );
     this.goals?.update();
     this.shake.update();
     this.trackZones();
@@ -224,9 +231,9 @@ export class Simulation {
     this.home = -1;
   }
 
-  /** Whether the tile is a hole the elf falls into: the abyss (globe 3). */
+  /** Whether the tile is a hole the elf falls into: the abyss (globe 3) or broken fragile ice. */
   isHole(idx: number): boolean {
-    return isChasm(this.world, idx);
+    return isChasm(this.world, idx) || this.fragile.isBroken(idx);
   }
 
   /** Whether the elf slides at (x, z): slippery ice tiles or a zone tagged 'ice'. */
@@ -321,9 +328,9 @@ export class Simulation {
     return true;
   }
 
-  /** Ground that stays put: not a hole. */
+  /** Ground that stays put: not a hole and not fragile ice. */
   private solidTile(idx: number): boolean {
-    return !this.isHole(idx);
+    return !this.isHole(idx) && !this.fragile.isFragile(idx);
   }
 
   private move(input: InputFrame): void {
