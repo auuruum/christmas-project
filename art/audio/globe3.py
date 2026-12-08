@@ -1,9 +1,8 @@
 """Build the sounds of globe 3, „Griūvantys ledo tiltai“ (Python 3 + ffmpeg).
 
 Original synthesis, CC0: a slow D minor string theme (bowed ensemble, cello line, sparse
-pizzicato), thin ice cracking and breaking, an ice plank laid into a rope bridge and one falling
-into the abyss, a rope creak, the hollow abyss wind (loop), a beacon catching fire, the elf's fall
-and a whole bridge span collapsing.
+pizzicato), the hollow abyss wind (loop), a beacon catching fire and the elf's fall. The bridge,
+plank, fragile ice, key and gate sounds are real recordings mixed by art/audio/foley.py.
 """
 
 from math import cos, exp, pi, sin
@@ -79,37 +78,10 @@ def swept_noise(dst, when, length, seed, low, high, gain):
     mix(dst, when, length, sample)
 
 
-def crackle(dst, when, length, seed, count, gain, band=(1500, 9000)):
-    """Sharp micro-fractures: short bright clicks, thinning out over time."""
-    rng = Random(seed)
-    for k in range(count):
-        t = when + rng.random() ** 1.8 * length
-        g = gain * rng.uniform(0.35, 1) * (1 - 0.6 * (t - when) / length)
-        noise(dst, t, 0.012, seed * 100 + k, band, lambda u, g=g: g * exp(-u / 0.0025))
-        tone(dst, t, rng.uniform(2200, 5200), g * 0.25, 0.01, 0.05)
 
 
-def creak(dst, when, length, seed, hz, gain, rate=(35, 60)):
-    """Stick-slip creak (rope or strained ice): a train of tiny resonant clicks."""
-    rng = Random(seed)
-    t = 0.0
-    while t < length:
-        x = t / length
-        g = gain * sin(pi * x) ** 0.7 * rng.uniform(0.6, 1)
-        tone(dst, when + t, hz * rng.uniform(0.96, 1.04), g, 0.006, 0.03)
-        tone(dst, when + t, hz * 2.13, g * 0.35, 0.004, 0.02)
-        t += 1 / (rate[0] + (rate[1] - rate[0]) * x) * rng.uniform(0.85, 1.15)
 
 
-def shards(dst, when, length, seed, count, gain):
-    """Ice pieces tinkling as they fall away: later ones lower, quieter, duller (deeper)."""
-    rng = Random(seed)
-    for _ in range(count):
-        x = rng.random() ** 1.3
-        far = 1 - 0.85 * x
-        hz = rng.uniform(2200, 6000) * (1 - 0.45 * x)
-        tone(dst, when + x * length, hz, gain * far * rng.uniform(0.4, 1), 0.05, 0.22)
-        tone(dst, when + x * length, hz * 1.53, gain * far * far * 0.3, 0.03, 0.12)
 
 
 def bridges_theme():
@@ -172,51 +144,6 @@ def abyss_wind():
 
 
 def effects():
-    # Thin ice cracking under feet: crackles with a short glassy creak.
-    crack = buffer(0.5)
-    crackle(crack, 0, 0.25, 41, 9, 0.9)
-    creak(crack, 0.04, 0.16, 42, 1750, 0.25, rate=(70, 110))
-    tone(crack, 0.02, 2900, 0.12, 0.09, 0.4, glide=-1400)
-    yield 'fragile-crack', normalize(crack, 0.85)
-
-    # An ice plank snaps and shatters; pieces fall away into the depth.
-    snap = buffer(1.2)
-    noise(snap, 0, 0.09, 43, (700, 10000), lambda t: 1.0 * exp(-t / 0.02))
-    crackle(snap, 0.01, 0.15, 44, 8, 0.7)
-    tone(snap, 0, 120, 0.55, 0.09, 0.4, glide=-90)
-    shards(snap, 0.05, 1.0, 45, 22, 0.12)
-    swept_noise(snap, 0.04, 1.15, 46, lambda t: 80, lambda t: 4500 * exp(-t / 0.3) + 250,
-                lambda t: 0.35 * exp(-t / 0.35))
-    yield 'fragile-break', normalize(snap, 0.9)
-
-    # A plank laid into the rope bridge: a solid wooden-icy thunk, then a short rope creak.
-    lay = buffer(0.6)
-    tone(lay, 0, 150, 0.7, 0.06, 0.35, glide=-110)
-    tone(lay, 0, 330, 0.3, 0.035, 0.2)
-    noise(lay, 0, 0.05, 47, (150, 1800), lambda t: 0.7 * exp(-t / 0.012))
-    tone(lay, 0.003, 2700, 0.07, 0.05, 0.2)
-    creak(lay, 0.12, 0.3, 48, 560, 0.2, rate=(38, 62))
-    yield 'plank-lay', normalize(lay, 0.8)
-
-    # A plank slides off and tumbles into the abyss: a scrape, then a falling whoosh fading below.
-    fall = buffer(1.4)
-    rough = Random(49)
-    noise(fall, 0, 0.42, 50, (500, 3800),
-          lambda t: 0.45 * sin(pi * t / 0.42) ** 0.6 * (0.6 + 0.4 * rough.random()))
-    creak(fall, 0.02, 0.36, 51, 900, 0.12, rate=(25, 45))
-    swept_noise(fall, 0.32, 1.06, 52, lambda t: 90 + 200 * exp(-t / 0.4),
-                lambda t: 2800 * exp(-t / 0.45) + 250,
-                lambda t: 0.6 * min(1, t / 0.12) * exp(-t / 0.3)
-                * (0.75 + 0.25 * sin(TAU * 7 * t * (1 - t / 2.5))))
-    tone(fall, 0.38, 520, 0.05, 0.4, 0.9, glide=-360)
-    yield 'plank-fall', normalize(fall, 0.72)
-
-    # Rope bridge creak.
-    rope = buffer(0.5)
-    creak(rope, 0.02, 0.42, 53, 480, 0.35, rate=(30, 55))
-    noise(rope, 0.02, 0.42, 54, (900, 3000), lambda t: 0.06 * sin(pi * t / 0.42))
-    yield 'rope-creak', normalize(rope, 0.7)
-
     yield 'abyss-wind', abyss_wind()
 
     # A beacon catches fire: a whoosh, the flame blooming into a roar, a warm crackle.
@@ -242,19 +169,6 @@ def effects():
                 lambda t: 0.8 * min(1, t / 0.1) * exp(-t / 0.32))
     tone(drop, 0.02, 820, 0.07, 0.35, 1.0, glide=-600)
     yield 'fall-whoosh', normalize(drop, 0.7)
-
-    # A whole span collapses: cracks, straining ropes, a low groan, shards raining into the abyss.
-    span = buffer(1.6)
-    for k, (when, weight) in enumerate([(0, 0.7), (0.17, 0.85), (0.38, 1.0)]):
-        noise(span, when, 0.08, 60 + k, (600, 9500), lambda t, w=weight: w * exp(-t / 0.018))
-        crackle(span, when, 0.12, 63 + k, 6, 0.5 * weight)
-    creak(span, 0.03, 0.55, 66, 420, 0.25, rate=(22, 48))
-    creak(span, 0.2, 0.45, 67, 610, 0.15, rate=(30, 60))
-    tone(span, 0.36, 95, 0.55, 0.2, 0.9, glide=-60)
-    shards(span, 0.4, 1.15, 68, 34, 0.11)
-    swept_noise(span, 0.36, 1.22, 69, lambda t: 50, lambda t: 3500 * exp(-t / 0.35) + 200,
-                lambda t: 0.55 * min(1, t / 0.03) * exp(-t / 0.4))
-    yield 'span-collapse', normalize(span, 0.9)
 
 
 def main():
