@@ -45,7 +45,9 @@ type Cue =
   | 'rope-creak'
   | 'beacon-ignite'
   | 'fall-whoosh'
-  | 'span-collapse';
+  | 'span-collapse'
+  | 'bridge-step'
+  | 'paper';
 
 const GAINS: Record<Cue, number> = {
   shard: 0.7,
@@ -73,13 +75,17 @@ const GAINS: Record<Cue, number> = {
   letter: 0.6,
   'fragile-crack': 0.65,
   'fragile-break': 0.7,
-  'plank-lay': 0.58,
+  'plank-lay': 0.36,
   'plank-fall': 0.58,
-  'rope-creak': 0.32,
+  'rope-creak': 0.35,
   'beacon-ignite': 0.65,
   'fall-whoosh': 0.66,
   'span-collapse': 0.7,
+  'bridge-step': 0.12,
+  paper: 0.7,
 };
+/** Metres on a rope bridge between two creaks of its ropes. */
+const CREAK_EVERY = 3;
 const STAR_CUES = ['star-0', 'star-1', 'star-2', 'star-3', 'star-4'] as const;
 
 /**
@@ -94,6 +100,8 @@ export class GameSound {
   private readonly cues = {} as Record<Cue, Howl>;
   private offs: (() => void)[] = [];
   private playing = false;
+  /** Metres walked on bridges since the ropes last creaked. */
+  private creaked = 0;
   private visible = true;
   private muted = false;
   private walked = 0;
@@ -134,6 +142,7 @@ export class GameSound {
     }
     this.syncTheme();
     this.walked = 0;
+    this.creaked = 0;
     const ev = sim.events;
     let lastBreak = -1;
     this.offs = [
@@ -159,7 +168,7 @@ export class GameSound {
         this.play('fall-whoosh');
       }),
       ev.on('letter:taken', () => {
-        this.play('letter');
+        this.play('paper');
       }),
       ev.on('shake:peak', (e) => {
         if (e.event === 'span-collapse') this.play('span-collapse');
@@ -241,11 +250,17 @@ export class GameSound {
   walk(distance: number, onIce = false, onBridge = false): void {
     if (distance <= 0 || distance > 1) return;
     this.walked += distance;
-    const stride = onBridge ? 1.4 : onIce ? GLIDE_LENGTH : STEP_LENGTH;
+    // On a plank bridge: wooden steps, and now and then the ropes creak under the elf.
+    if (onBridge) this.creaked += distance;
+    const stride = onIce && !onBridge ? GLIDE_LENGTH : STEP_LENGTH;
     if (this.walked < stride) return;
     this.walked -= stride;
     const rate = 0.9 + ((this.walked * 977) % 0.25);
-    this.play(onBridge ? 'rope-creak' : onIce ? 'ice-slide' : 'step', rate);
+    this.play(onBridge ? 'bridge-step' : onIce ? 'ice-slide' : 'step', rate);
+    if (this.creaked >= CREAK_EVERY) {
+      this.creaked = 0;
+      this.play('rope-creak', 0.85 + rate * 0.15);
+    }
   }
 
   private syncTheme(): void {

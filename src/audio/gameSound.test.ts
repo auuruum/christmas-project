@@ -101,9 +101,22 @@ describe('GameSound', () => {
     expect(count('abyss-wind')).toBe(1);
     solveGoal(sim, 'bridge');
     expect(count('plank-lay')).toBeGreaterThanOrEqual(3);
-    sound.walk(0.75, false, true);
-    sound.walk(0.75, false, true);
+    // Wooden steps on the planks, a rope creak only every few metres.
+    const steps = count('bridge-step');
+    for (let i = 0; i < 8; i++) sound.walk(0.4, false, true);
+    expect(count('bridge-step') - steps).toBe(Math.floor((8 * 0.4) / STEP_LENGTH));
     expect(count('rope-creak')).toBe(1);
+  });
+
+  it('the letter on the far pillar rustles like paper', () => {
+    const sound = new GameSound('/');
+    const sim = new Simulation({ seed: 4, globeIndex: 3, activeRules: [] });
+    sound.attach(sim, 'bridges');
+    sound.setPlaying(true);
+    const paper = count('paper');
+    sim.events.emit('letter:taken', { x: 0, z: 0 });
+    sim.tick({ moveX: 0, moveZ: 0 });
+    expect(count('paper')).toBe(paper + 1);
   });
 
   it('swishes once per glide on ice instead of stepping', () => {
