@@ -893,6 +893,21 @@ Taisyklės gali registruoti naujus tikslų tipus.
   akmenyje išraižyta tvarka (niekada ne tiesiog maža → didelė); klaida – iš naujo → pabunda
   elnias, šukė prie aptvaro vartų.
 
+**3-iasis gaublys (12-08)** – `src/goals/globe3.ts`, rūšys `src/goals/bridgeKinds.ts`:
+
+- `repair` – „Pataisyk tiltą“ (mokomasis): 3 ledo lentos stovykloje, nešama po vieną; kiekviena
+  užpildo kitą sugriuvusio tilto tarpą (plytelė tampa grindimis). Įkritus su lenta ji grįžta į
+  vietą; pataisytu tiltu – prie šukės ant pirmojo stulpo.
+- `beacons` – „Signaliniai žiburiai“: 3 žiburiai ant viršūnių; uždegus visus spinduliai susikerta
+  ir šukė nusileidžia ant stulpo arčiausiai jų vidurio.
+- `farLetter` – „Laiškas ant tolimos uolos“: laiškas tolimiausiame stulpe, kelias – trapaus ledo
+  tiltai; užlipus paimamas, rodoma kita laiško ištrauka ir šukė.
+
+Purtymo įvykiai tiltuose: dar nepereitas tilto tarpatramis griūva 6 s (`span-collapse`),
+paskutinė padėta lenta nuslysta, jei tiltas nebaigtas (`plank-slide`, niekada iš po elfo kojų),
+vėjas nuneša laišką ant kito stulpo (`far-letter-away`), elfas nusirita – niekada į bedugnę.
+Slenksčiai 12 / 56 / 88.
+
 Sąveika – `src/sim/interact.ts` (artimiausias pasiekiamas objektas, `Tarpas`/`Enter` arba lietimo
 mygtukas su veiksmažodžiu). Šukė tūpia 1,2 s, paimama priėjus ≤ 0,9 m. Visos 3 → `globe:complete`.
 Nėra laikmačių ir pralaimėjimo. `src/debug/autoplay.ts` išsprendžia tikslus testams ir `?debug=1`.

@@ -5,6 +5,7 @@ import { HookBus } from '../events/hooks';
 import { ShakeDirector } from '../events/shake';
 import { GLOBE1_GOALS } from '../goals/globe1';
 import { GLOBE2_GOALS } from '../goals/globe2';
+import { GLOBE3_GOALS } from '../goals/globe3';
 import { GoalSystem } from '../goals/goals';
 import type { GoalDef } from '../goals/types';
 import { IDLE, InputTransforms, wasPressed, type InputFrame } from '../input/actions';
@@ -116,6 +117,8 @@ export class Simulation {
   fall: FallState | null = null;
   /** Where a fall puts the elf back: the last spot with solid ground all around he stood on. */
   lastSafe: Point;
+  /** Tiles the elf has stood on in this run (a shake only collapses bridges he has not crossed). */
+  readonly visited = new Set<number>();
   /** Tile the elf stood on when this tick's move began (height-aware collision). */
   private home = -1;
   private readonly tickFns: Record<TickPhase, Set<() => void>> = {
@@ -147,21 +150,22 @@ export class Simulation {
     };
     this.player.y = this.player.prevY = heightAt(this.world, x, z);
     this.lastSafe = { x, z };
-    const { sites, lakes } = this.world;
+    const { sites, lakes, bridges } = this.world;
     this.goals =
-      sites || lakes
+      sites || lakes || bridges
         ? new GoalSystem(
             {
               world: this.world,
               sites,
               lakes,
+              bridges,
               rng: this.rng.fork('goals'),
               events: this.events,
               interactions: this.interactions,
               player: this.player,
               tick: () => this.clock.tick,
             },
-            opts.goals ?? (lakes ? GLOBE2_GOALS : GLOBE1_GOALS),
+            opts.goals ?? (lakes ? GLOBE2_GOALS : bridges ? GLOBE3_GOALS : GLOBE1_GOALS),
           )
         : null;
     this.shake = new ShakeDirector(this);
@@ -307,6 +311,7 @@ export class Simulation {
       return;
     }
     p.y = heightAt(this.world, p.x, p.z);
+    if (i >= 0) this.visited.add(i);
     if (i >= 0 && this.solidAround(i)) {
       this.lastSafe.x = p.x;
       this.lastSafe.z = p.z;

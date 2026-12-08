@@ -2,9 +2,18 @@ import type { Rng } from '../core/rng';
 import type { PresentColor, EventBus } from '../events/bus';
 import type { StringKey } from '../i18n';
 import type { Interactable } from '../sim/interact';
-import type { GoalSites, LakeSites, Point, WorldData } from '../world/types';
+import type { BridgeSites, GoalSites, LakeSites, Point, WorldData } from '../world/types';
 
-export type GoalKind = 'light' | 'deliver' | 'sequence' | 'break' | 'pattern' | 'letter';
+export type GoalKind =
+  | 'light'
+  | 'deliver'
+  | 'sequence'
+  | 'break'
+  | 'pattern'
+  | 'letter'
+  | 'repair'
+  | 'beacons'
+  | 'farLetter';
 
 interface GoalBase {
   id: string;
@@ -50,8 +59,31 @@ export interface LetterGoalDef extends GoalBase {
   kind: 'letter';
 }
 
+/** Carry the ice planks from the camp and lay them into the broken bridge's gaps (globe 3). */
+export interface RepairGoalDef extends GoalBase {
+  kind: 'repair';
+}
+
+/** Light the beacons on the summits; their beams meet and drop the shard. */
+export interface BeaconsGoalDef extends GoalBase {
+  kind: 'beacons';
+}
+
+/** Reach the farthest pillar over the fragile bridges and take the letter caught there. */
+export interface FarLetterGoalDef extends GoalBase {
+  kind: 'farLetter';
+}
+
 export type GoalDef =
-  LightGoalDef | DeliverGoalDef | SequenceGoalDef | BreakGoalDef | PatternGoalDef | LetterGoalDef;
+  | LightGoalDef
+  | DeliverGoalDef
+  | SequenceGoalDef
+  | BreakGoalDef
+  | PatternGoalDef
+  | LetterGoalDef
+  | RepairGoalDef
+  | BeaconsGoalDef
+  | FarLetterGoalDef;
 
 export type GoalStatus = 'locked' | 'active' | 'solved' | 'done';
 
@@ -126,8 +158,56 @@ export interface LetterState {
   caught: boolean;
 }
 
+export interface PlankState {
+  x: number;
+  z: number;
+  /** Where it lay on the camp; a lost or slid plank is back here. */
+  home: Point;
+  state: 'ground' | 'carried' | 'laid';
+  /** Index of the gap it fills once laid, else -1. */
+  gap: number;
+}
+
+export interface RepairState {
+  kind: 'repair';
+  planks: PlankState[];
+  /** Gaps filled so far, from the camp's side. */
+  laid: number;
+}
+
+export interface BeaconsState {
+  kind: 'beacons';
+  beacons: { x: number; z: number; lit: boolean }[];
+  /** Where the beams meet (the shard comes down there). */
+  meet: Point;
+}
+
+export interface FarLetterState {
+  kind: 'farLetter';
+  x: number;
+  z: number;
+  /** A shake's gust carrying it to another pillar, null when it is caught on one. */
+  flight: {
+    fromX: number;
+    fromZ: number;
+    toX: number;
+    toZ: number;
+    t: number;
+    time: number;
+  } | null;
+  taken: boolean;
+}
+
 export type GoalState =
-  LightState | DeliverState | SequenceState | BreakState | PatternState | LetterState;
+  | LightState
+  | DeliverState
+  | SequenceState
+  | BreakState
+  | PatternState
+  | LetterState
+  | RepairState
+  | BeaconsState
+  | FarLetterState;
 
 export interface ShardSpawn extends Point {
   /** Where it flies from (star, chimney, reindeer), for the view. */
@@ -144,6 +224,8 @@ export interface GoalContext {
   readonly sites: GoalSites | null;
   /** Lakes goal sites (null in the forest). */
   readonly lakes: LakeSites | null;
+  /** Bridges goal sites (null elsewhere). */
+  readonly bridges: BridgeSites | null;
   readonly rng: Rng;
   readonly events: EventBus;
   readonly player: { readonly x: number; readonly z: number };

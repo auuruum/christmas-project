@@ -1,4 +1,4 @@
-import { PLAYER_ID } from '../../sim/simulation';
+import { PLAYER_ID, type Simulation } from '../../sim/simulation';
 import type { ShakeEventDef } from '../shake';
 
 /** Seconds the elf lies in the snow after a tumble before he can walk again. */
@@ -96,6 +96,62 @@ const letterAway: ShakeEventDef = {
   },
 };
 
+/** A bridge span the elf has not crossed yet falls into the abyss; it freezes back in 6 s. */
+const spanCollapse: ShakeEventDef = {
+  id: 'span-collapse',
+  weight: (sim) => (collapsible(sim).length > 0 ? 3 : 0),
+  apply: (sim, rng) => {
+    const spans = collapsible(sim);
+    if (spans.length > 0) sim.fragile.collapse(rng.pick(spans));
+  },
+};
+
+/** Bridges (not the one being mended) the elf has never stood on and that are whole now. */
+function collapsible(sim: Simulation): number[][] {
+  const s = sim.world.bridges;
+  if (!s) return [];
+  const here = sim.world.grid.worldToIndex(sim.player.x, sim.player.z);
+  return s.bridges
+    .slice(1)
+    .map((b) => b.tiles)
+    .filter(
+      (tiles) =>
+        !tiles.some((i) => i === here || sim.visited.has(i) || sim.fragile.stage(i) !== null),
+    );
+}
+
+/** The last plank laid slides off the unfinished bridge and is back on the camp. */
+const plankSlide: ShakeEventDef = {
+  id: 'plank-slide',
+  weight: (sim) => {
+    const r = sim.goals?.repair();
+    const gaps = sim.world.bridges?.gaps ?? [];
+    if (!r || !sim.goals?.isActive('bridge')) return 0;
+    const n = r.state.laid;
+    if (n === 0 || n >= gaps.length) return 0;
+    // Never from under the elf's feet.
+    const last = gaps[n - 1] ?? -1;
+    const p = sim.player;
+    const near = sim.world.grid.worldToIndex(p.x, p.z) === last;
+    return near ? 0 : 4;
+  },
+  apply: (sim) => {
+    sim.goals?.repair()?.slideOff();
+  },
+};
+
+/** A gust carries the letter on the far pillar to another one. */
+const farLetterAway: ShakeEventDef = {
+  id: 'far-letter-away',
+  weight: (sim) => {
+    const l = sim.goals?.farLetter();
+    return l && sim.goals?.isActive('letter') && !l.state.taken && !l.state.flight ? 3 : 0;
+  },
+  apply: (sim, rng) => {
+    sim.goals?.farLetter()?.blowAway(rng);
+  },
+};
+
 /** The elf is knocked off his feet: he slides along the tilt and lies stunned for a moment. */
 const elfTumble: ShakeEventDef = {
   id: 'elf-tumble',
@@ -115,5 +171,8 @@ export const GENERAL_EVENTS: readonly ShakeEventDef[] = [
   blocksSlide,
   starMelt,
   letterAway,
+  spanCollapse,
+  plankSlide,
+  farLetterAway,
   elfTumble,
 ];
