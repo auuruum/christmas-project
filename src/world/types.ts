@@ -1,5 +1,6 @@
 import type { PresentColor } from '../events/bus';
 import type { TileGrid } from './grid';
+import type { HeightMap } from './height';
 
 export interface Obstacle {
   x: number;
@@ -127,6 +128,8 @@ export interface WorldData {
   sites: GoalSites | null;
   /** Goal sites of the lakes globe; null elsewhere. */
   lakes: LakeSites | null;
+  /** Walkable terraces, ramps and the abyss (globe 3); null = the flat floor of the older globes. */
+  heights: HeightMap | null;
   /** True when every seed failed validation and the hand-made layout is used. */
   fallback: boolean;
 }

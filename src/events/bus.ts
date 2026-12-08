@@ -12,6 +12,8 @@ export type Events = {
   'zone:enter': { zoneId: string; entityId: number; tags: readonly string[] };
   'zone:exit': { zoneId: string; entityId: number; tags: readonly string[] };
   'player:respawn': { reason: RespawnReason; x: number; z: number };
+  /** The elf stepped into a hole at (x, z) from ground at height y; he respawns after FALL_TIME. */
+  'player:fall': { x: number; z: number; y: number };
   /** A shake knocks the elf over: he slides along (dirX, dirZ) and lies stunned for `time` s. */
   'player:tumble': { dirX: number; dirZ: number; time: number };
   /** The elf ran into an obstacle at (x, z) with `speed` m/s towards it. */

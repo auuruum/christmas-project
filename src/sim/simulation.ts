@@ -13,7 +13,8 @@ import type { RuleDef, TickPhase, ViewHost } from '../rules/rule';
 import { Stats } from '../stats/stats';
 import { generateFor, themeForGlobe } from '../world/themes';
 import { TileFlag } from '../world/grid';
-import type { Obstacle, WorldData } from '../world/types';
+import { heightAt, isChasm, openFrom } from '../world/height';
+import type { Obstacle, Point, WorldData } from '../world/types';
 import { ZoneSystem } from '../zones/zones';
 import { MutableClock } from './clock';
 import { Interactions, type Interactable } from './interact';
@@ -32,6 +33,13 @@ const KNOCKBACK_STOP = 0.05;
 const TOUCH_GAP = 0.02;
 const CONTACT_EPSILON = 1e-6;
 const COLLISION_PASSES = 4;
+/** Seconds from stepping into the abyss to being back on solid ground (src/world/height.ts). */
+export const FALL_TIME = 1.2;
+const FALL_TICKS = Math.round(FALL_TIME / DT);
+/** m/s² of the drawn fall (the abyss is deep: he is out of sight long before the respawn). */
+const FALL_GRAVITY = 22;
+/** The respawn spot after a fall keeps this many tiles of solid ground on every side. */
+const SAFE_RING = 1;
 
 export { IDLE, type InputFrame };
 
@@ -49,6 +57,17 @@ export interface PlayerState {
   /** Own velocity (m/s) from the last tick; on slippery ice it carries over to the next. */
   vx: number;
   vz: number;
+  /** Height of the ground under him (globe 3's terraces; 0 elsewhere), or of his fall. */
+  y: number;
+  prevY: number;
+}
+
+/** The elf stepped into the abyss: he drops for FALL_TIME, then is put back on solid ground. */
+export interface FallState {
+  /** Tick the fall began on. */
+  tick: number;
+  /** Ground height he fell from. */
+  fromY: number;
 }
 
 export interface SimOptions {
@@ -90,6 +109,12 @@ export class Simulation {
   readonly shake: ShakeDirector;
   /** What the interact action would use right now; the prompt and the touch button show it. */
   focus: Interactable | null = null;
+  /** Set while the elf falls into the abyss. */
+  fall: FallState | null = null;
+  /** Where a fall puts the elf back: the last spot with solid ground all around he stood on. */
+  lastSafe: Point;
+  /** Tile the elf stood on when this tick's move began (height-aware collision). */
+  private home = -1;
   private readonly tickFns: Record<TickPhase, Set<() => void>> = {
     pre: new Set(),
     post: new Set(),
@@ -113,7 +138,11 @@ export class Simulation {
       pushZ: 0,
       vx: 0,
       vz: 0,
+      y: 0,
+      prevY: 0,
     };
+    this.player.y = this.player.prevY = heightAt(this.world, x, z);
+    this.lastSafe = { x, z };
     const { sites, lakes } = this.world;
     this.goals =
       sites || lakes
@@ -158,10 +187,11 @@ export class Simulation {
     this.input = this.inputTransforms.apply(input, this.clock);
     this.runTick('pre');
     // The Grinch has the globe: for a moment the elf only tumbles.
-    const locked = this.shake.locked || this.stunned;
+    const locked = this.shake.locked || this.stunned || this.fall !== null;
     if (this.stunTicks > 0) this.stunTicks--;
-    this.move(locked ? IDLE : this.input);
-    this.focus = this.interactions.nearest(this.player.x, this.player.z);
+    if (this.fall) this.falling();
+    else this.move(locked ? IDLE : this.input);
+    this.focus = this.fall ? null : this.interactions.nearest(this.player.x, this.player.z);
     if (wasPressed(this.input, 'interact') && !locked && this.focus) {
       const used = this.focus;
       used.act();
@@ -184,11 +214,19 @@ export class Simulation {
     const p = this.player;
     p.x = p.prevX = x;
     p.z = p.prevZ = z;
+    p.y = p.prevY = heightAt(this.world, x, z);
     p.speed = 0;
     p.pushX = p.pushZ = 0;
     p.vx = p.vz = 0;
     this.touching.clear();
     this.stunTicks = 0;
+    this.fall = null;
+    this.home = -1;
+  }
+
+  /** Whether the tile is a hole the elf falls into: the abyss (globe 3). */
+  isHole(idx: number): boolean {
+    return isChasm(this.world, idx);
   }
 
   /** Whether the elf slides at (x, z): slippery ice tiles or a zone tagged 'ice'. */
@@ -209,14 +247,17 @@ export class Simulation {
 
   /** Adds a knockback velocity (m/s). It moves the elf even while walking speed is 0 (stun). */
   knockback(vx: number, vz: number): void {
-    if (!Number.isFinite(vx) || !Number.isFinite(vz)) return;
+    if (!Number.isFinite(vx) || !Number.isFinite(vz) || this.fall) return;
     this.player.pushX += vx;
     this.player.pushZ += vz;
   }
 
-  /** Puts the elf back at the spawn point; rules may move the target via 'respawn:before'. */
+  /**
+   * Puts the elf back at the spawn point, or after a fall on the last safe spot he stood on;
+   * rules may move the target via 'respawn:before'.
+   */
   respawn(reason: RespawnReason): void {
-    const { x, z } = this.world.spawn;
+    const { x, z } = reason === 'fell' ? this.lastSafe : this.world.spawn;
     const target = this.hooks.run('respawn:before', { reason, x, z });
     this.teleport(target.x, target.z);
     this.events.emit('player:respawn', { reason, x: target.x, z: target.z });
@@ -224,13 +265,73 @@ export class Simulation {
 
   stateHash(): number {
     const p = this.player;
-    return hash32(this.clock.tick, p.x, p.z, p.facing, p.pushX, p.pushZ, this.zones.version);
+    const base = [this.clock.tick, p.x, p.z, p.facing, p.pushX, p.pushZ, this.zones.version];
+    // The flat globes keep their old hashes: height only counts where there is any.
+    return this.world.heights ? hash32(...base, p.y, this.fall?.tick ?? -1) : hash32(...base);
+  }
+
+  /** One tick of a fall; at its end the elf is back on solid ground. */
+  private falling(): void {
+    const p = this.player;
+    const f = this.fall;
+    if (!f) return;
+    p.prevX = p.x;
+    p.prevZ = p.z;
+    p.prevY = p.y;
+    p.speed = 0;
+    const k = this.clock.tick - f.tick;
+    const t = k * DT;
+    p.y = f.fromY - 0.5 * FALL_GRAVITY * t * t;
+    if (k >= FALL_TICKS) this.respawn('fell');
+  }
+
+  /** After a move: a hole underfoot starts a fall; solid ground all around is the new safe spot. */
+  private checkGround(): void {
+    const p = this.player;
+    const grid = this.world.grid;
+    const i = grid.worldToIndex(p.x, p.z);
+    if (i >= 0 && this.isHole(i)) {
+      this.fall = { tick: this.clock.tick, fromY: p.prevY };
+      p.y = p.prevY;
+      p.pushX = p.pushZ = 0;
+      p.vx = p.vz = 0;
+      this.stunTicks = 0;
+      this.events.emit('player:fall', { x: p.x, z: p.z, y: p.y });
+      return;
+    }
+    p.y = heightAt(this.world, p.x, p.z);
+    if (i >= 0 && this.solidAround(i)) {
+      this.lastSafe.x = p.x;
+      this.lastSafe.z = p.z;
+    }
+  }
+
+  /** Whether the tile and every tile around it is ground that cannot give way. */
+  private solidAround(idx: number): boolean {
+    const grid = this.world.grid;
+    const t = grid.pos(idx);
+    for (let dz = -SAFE_RING; dz <= SAFE_RING; dz++) {
+      for (let dx = -SAFE_RING; dx <= SAFE_RING; dx++) {
+        const x = t.x + dx;
+        const z = t.z + dz;
+        if (!grid.inGlobe(x, z)) continue;
+        if (!this.solidTile(grid.idx(x, z))) return false;
+      }
+    }
+    return true;
+  }
+
+  /** Ground that stays put: not a hole. */
+  private solidTile(idx: number): boolean {
+    return !this.isHole(idx);
   }
 
   private move(input: InputFrame): void {
     const p = this.player;
     p.prevX = p.x;
     p.prevZ = p.z;
+    p.prevY = p.y;
+    this.home = this.world.heights ? this.world.grid.worldToIndex(p.x, p.z) : -1;
     const ice = this.onIce(p.x, p.z);
     this.applyKnockback(ice);
     let dx = input.moveX;
@@ -276,6 +377,7 @@ export class Simulation {
       p.vx = p.vz = 0;
       this.trackTouches(0, 0);
       p.speed = Math.hypot(p.x - p.prevX, p.z - p.prevZ) / DT;
+      this.checkGround();
       return;
     }
     const fromX = p.x;
@@ -288,6 +390,7 @@ export class Simulation {
     p.vx = (p.x - fromX) / DT;
     p.vz = (p.z - fromZ) / DT;
     p.speed = Math.hypot(p.x - p.prevX, p.z - p.prevZ) / DT;
+    this.checkGround();
   }
 
   /**
@@ -316,9 +419,19 @@ export class Simulation {
   private applyKnockback(ice: boolean): void {
     const p = this.player;
     if (p.pushX === 0 && p.pushZ === 0) return;
+    const fromX = p.x;
+    const fromZ = p.z;
     p.x += p.pushX * DT;
     p.z += p.pushZ * DT;
     this.resolveCollisions();
+    // A push (a tumble, an icicle) never throws the elf into a hole: he stops at the edge.
+    const i = this.world.grid.worldToIndex(p.x, p.z);
+    if (i >= 0 && this.isHole(i)) {
+      p.x = fromX;
+      p.z = fromZ;
+      p.pushX = p.pushZ = 0;
+      return;
+    }
     const damping = ice ? ICE_KNOCKBACK_DAMPING : KNOCKBACK_DAMPING;
     p.pushX *= damping;
     p.pushZ *= damping;
@@ -369,18 +482,25 @@ export class Simulation {
     );
   }
 
-  /** Plateau (non-walkable) tiles are solid squares: the elf slides along the cliff foot. */
+  /**
+   * Plateau (non-walkable) tiles are solid squares: the elf slides along the cliff foot. With
+   * walkable height (globe 3) a tile is solid when it cannot be stepped onto from the tile the
+   * move began on: a cliff up or down, a ramp's side or a bridge's rope rail.
+   */
   private resolveTiles(): void {
     const p = this.player;
     const grid = this.world.grid;
-    const tx = Math.floor(p.x + grid.radius + 0.5);
-    const tz = Math.floor(p.z + grid.radius + 0.5);
+    const home = this.home;
+    const homeTile = home >= 0 ? grid.pos(home) : null;
+    const tx = homeTile ? homeTile.x : Math.floor(p.x + grid.radius + 0.5);
+    const tz = homeTile ? homeTile.z : Math.floor(p.z + grid.radius + 0.5);
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
         const x = tx + dx;
         const z = tz + dz;
         if (!grid.inGlobe(x, z)) continue;
-        if (grid.has(grid.idx(x, z), TileFlag.Walkable)) continue;
+        const i = grid.idx(x, z);
+        if (home >= 0 ? openFrom(this.world, home, i) : grid.has(i, TileFlag.Walkable)) continue;
         const c = grid.tileCenter(x, z);
         const nx = Math.max(c.x - 0.5, Math.min(p.x, c.x + 0.5));
         const nz = Math.max(c.z - 0.5, Math.min(p.z, c.z + 0.5));
@@ -417,6 +537,15 @@ export class Simulation {
     if (!settled && this.insideObstacle()) {
       p.x = p.prevX;
       p.z = p.prevZ;
+    }
+    // A corner squeeze must never land him on a tile he could not step onto.
+    const home = this.home;
+    if (home >= 0) {
+      const now = this.world.grid.worldToIndex(p.x, p.z);
+      if (now >= 0 && !openFrom(this.world, home, now)) {
+        p.x = p.prevX;
+        p.z = p.prevZ;
+      }
     }
     const limit = this.world.grid.radius - EDGE_MARGIN;
     const r = Math.hypot(p.x, p.z);

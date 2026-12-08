@@ -7,6 +7,8 @@ export const TileFlag = {
   Ice: 16,
   /** Slippery ice (the lakes): the elf keeps sliding here (src/sim/simulation.ts). */
   Slippery: 32,
+  /** A hole (the abyss of globe 3): the elf can step in and falls (src/world/height.ts). */
+  Chasm: 64,
 } as const;
 export type TileFlag = (typeof TileFlag)[keyof typeof TileFlag];
 
