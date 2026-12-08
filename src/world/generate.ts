@@ -140,6 +140,23 @@ function finish(d: WorldDraft, seed: number, fallback: boolean): WorldData {
     props: d.props,
     sites: d.sites,
     lakes: null,
+    bridges: null,
+    // Each house door: the presents goal needs every one of them.
+    chokepoints: d.houses.map((h) => {
+      const dx = h.x - h.door.x;
+      const dz = h.z - h.door.z;
+      const len = Math.hypot(dx, dz) || 1;
+      return {
+        kind: 'door' as const,
+        x: h.door.x,
+        z: h.door.z,
+        tile: d.grid.worldToIndex(h.door.x, h.door.z),
+        dirX: dx / len,
+        dirZ: dz / len,
+        guards: ['presents'],
+      };
+    }),
+    laterFloor: [],
     heights: null,
     fallback,
   };
@@ -776,6 +793,14 @@ export function worldHash(w: WorldData): number {
     for (const p of w.lakes.star.points) parts.push(p.x, p.z);
     parts.push(w.lakes.letter.x, w.lakes.letter.z, w.lakes.shelter.rotY);
   }
+  if (w.bridges) {
+    for (const p of w.bridges.pillars) parts.push(p.x0, p.z0, p.x1, p.z1, p.level, p.top, p.ramp);
+    for (const b of w.bridges.bridges) parts.push(b.from, b.to, b.fragile ? 1 : 0, ...b.tiles);
+    for (const p of [...w.bridges.planks, ...w.bridges.beacons, w.bridges.letter]) {
+      parts.push(p.x, p.z);
+    }
+  }
+  if (w.heights) w.heights.corners.forEach((c) => parts.push(c));
   for (const h of w.houses) parts.push(h.x, h.z, h.rotY, h.variant);
   return hash32(...parts);
 }

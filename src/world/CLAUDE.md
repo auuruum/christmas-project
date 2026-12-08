@@ -9,8 +9,18 @@ atsarginis išdėstymas (`fallback.ts`). `createFlatWorld` lieka testams (plokš
 - Kiekvienas gaublys turi savo generatorių (`themes.ts`: `themeForGlobe` → `generateFor`). Miškas –
   `generate.ts`, ežerai – `lakes.ts` (`generateLakes`, spindulys 13): didysis ežeras su žvaigždės
   raštu ir laišku, du maži su ledo luitais, pastogė su laužu prie kranto, takai aplink ledu.
-  `WorldData.theme` pasako, kuris; `sites` – miško, `lakes` – ežerų užduočių vietos (kitas – `null`).
-  Tiltų ir olos generatorių dar nėra – jie naudoja miško.
+  Tiltai – `bridges.ts` (`generateBridges`, spindulys 15): uolų stulpai virš bedugnės, sujungti
+  vienos plytelės pločio virvių ir ledo tiltais; stovykla su laužu ant žemiausios plokštumos
+  (lygis 0), už jos – sugriuvęs tiltas (3 tarpai, `laterFloor`), toliau 5–7 stulpai, kylantys
+  rampomis iki 3 viršūnių su žiburiais, tolimiausiame – laiškas; kelias iki laiško – trapus ledas.
+  Pakraštys prie stiklo – neįlipami šlaitai (`Blocked`). Patikra (`validateBridges`) užlieja abi
+  būsenas: prieš pataisant tiltą pasiekiamos lentos ir tilto galas, pataisius – viskas. Savo
+  `fork()` kiekvienam etapui; nepavykus – `seed + 1`, po to `fixedBridges` (fiksuota sėkla).
+  `WorldData.theme` pasako, kuris; `sites` – miško, `lakes` – ežerų, `bridges` – tiltų užduočių
+  vietos (kiti – `null`). Olos generatoriaus dar nėra – ji naudoja miško.
+- `WorldData.chokepoints` – siauros vietos, kurias taisyklė gali uždaryti (trukdis #5): tiltuose –
+  tiltų įėjimai ir rampos su `guards` (užduotys, kurių tikslai tik už jų), miške – namelių durys,
+  ežeruose – žvaigždės taškai. `laterFloor` – plytelės, kurias užduotis vėliau pavers grindimis.
 
 - Etapai tokia tvarka: `heightmap → terraces → biomes → pois → roads → goals → props → rules →
 validate`. Taisyklės įsiterpia etape `rules` (pagal taisyklės id) per `WorldGenHook`.
@@ -21,8 +31,10 @@ validate`. Taisyklės įsiterpia etape `rules` (pagal taisyklės id) per `WorldG
 - `WorldData.protectedTiles` – plytelės, kurių taisyklės niekada negali uždengti ar užblokuoti
   (pradžia, durys, tikslai).
 - `WorldData.rocks` – uolos (`x`, `z`, `r`, `h` – iškyšos aukštis), kurias taisyklės gali
-  „apkalti“ (trukdis #2). Kiekviena uola yra ir `obstacles` narys. Jų visada ≥ 2; aplink kiekvieną
-  `r + 1,9` m laisvos grindys (varveklio smūgis turi kur nublokšti elfą). Savo `fork('rocks')`.
+  „apkalti“ (trukdis #2). Kiekviena uola yra ir `obstacles` narys. Miške ir ežeruose jų visada
+  ≥ 2; aplink kiekvieną `r + 1,9` m laisvos grindys (varveklio smūgis turi kur nublokšti elfą).
+  Savo `fork('rocks')`. Tiltuose uolų nėra: #2 veikia tik nuo 4-ojo gaublio, o ant stulpų nėra
+  vietos smūgiui.
 - `TileFlag.Ice` – tik piešiama kaip ledas (miško tvenkinys). `TileFlag.Slippery` – slidus ledas
   (ežerai): elfas įsibėgėja ir slysta pagal `ice.accel` / `ice.friction`; tą patį daro zona su
   žyma `ice`.

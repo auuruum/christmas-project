@@ -105,7 +105,78 @@ export interface LakeSites {
   fire: Point;
 }
 
-export type WorldTheme = 'forest' | 'lakes';
+/** A rock pillar of the bridges globe: a rectangle of tiles, maybe with a raised top tier. */
+export interface Pillar {
+  /** Tile rectangle, inclusive. */
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  /** Level of the tier its bridge arrives on, and of its top (one more when it has a ramp). */
+  level: number;
+  top: number;
+  /** Centre of a tile with solid ground all around: shards land here, the letter may too. */
+  safe: Point;
+  /** The pillar its bridge comes from (-1 for the camp) and bridges from the camp to here. */
+  parent: number;
+  depth: number;
+  /** The ramp tile up to the top tier, or -1. */
+  ramp: number;
+}
+
+/** A rope-and-ice bridge between two pillars, one tile wide, along x or z. */
+export interface Bridge {
+  from: number;
+  to: number;
+  /** Bridge tiles from the `from` pillar to the `to` pillar. */
+  tiles: number[];
+  /** Unit step from `from` to `to`. */
+  dirX: number;
+  dirZ: number;
+  level: number;
+  /** Fragile ice planks (src/sim/fragile.ts): they crack under an elf who stops on them. */
+  fragile: boolean;
+}
+
+/** Goal sites of the bridges globe (docs/ISTORIJA.md, Griūvantys ledo tiltai). */
+export interface BridgeSites {
+  /** The camp first (index 0), then the pillar across the broken bridge (1), then the rest. */
+  pillars: Pillar[];
+  /** The broken bridge first (index 0, its gaps are not floor yet). */
+  bridges: Bridge[];
+  /** Gap tiles of the broken bridge in the order the planks fill them (from the camp). */
+  gaps: number[];
+  /** Where the three ice planks lie on the camp. */
+  planks: Point[];
+  /** The campfire on the camp, beside the spawn. */
+  fire: Point;
+  /** Beacons on the three summit pillars (each also an obstacle). */
+  beacons: Point[];
+  beaconPillars: number[];
+  /** Where the shard lands once the bridge is mended: across it, on pillar 1. */
+  bridgeShard: Point;
+  /** Where the beacons' beams meet and their shard lands. */
+  beamShard: Point;
+  /** The letter caught on the farthest pillar, and where a shake may blow it. */
+  letter: Point;
+  letterPillar: number;
+  letterSpots: Point[];
+}
+
+/**
+ * A narrow way a rule may close (trukdis #5 puts its gate here): a bridge entrance, a ramp, a
+ * door or a goal site. `guards` are the goals whose targets lie only behind it.
+ */
+export interface Chokepoint extends Point {
+  kind: 'bridge' | 'ramp' | 'door' | 'site';
+  tile: number;
+  /** Unit direction of the way through. */
+  dirX: number;
+  dirZ: number;
+  guards: readonly string[];
+}
+
+export type WorldTheme = 'forest' | 'lakes' | 'bridges';
 
 export interface WorldData {
   seed: number;
@@ -128,6 +199,12 @@ export interface WorldData {
   sites: GoalSites | null;
   /** Goal sites of the lakes globe; null elsewhere. */
   lakes: LakeSites | null;
+  /** Goal sites of the bridges globe; null elsewhere. */
+  bridges: BridgeSites | null;
+  /** Narrow ways rules may close (bridge entrances, ramps, doors, goal sites). */
+  chokepoints: readonly Chokepoint[];
+  /** Tiles that goals turn into floor later (the broken bridge's gaps): not walkable yet. */
+  laterFloor: readonly number[];
   /** Walkable terraces, ramps and the abyss (globe 3); null = the flat floor of the older globes. */
   heights: HeightMap | null;
   /** True when every seed failed validation and the hand-made layout is used. */

@@ -153,6 +153,23 @@ function finish(d: Draft, seed: number, fallback: boolean): WorldData {
     props: d.props,
     sites: null,
     lakes: d.lakes,
+    bridges: null,
+    // The star's points: the pattern needs every one of them.
+    chokepoints: d.lakes.star.points.map((p) => {
+      const dx = p.x - d.lakes.star.x;
+      const dz = p.z - d.lakes.star.z;
+      const len = Math.hypot(dx, dz) || 1;
+      return {
+        kind: 'site' as const,
+        x: p.x,
+        z: p.z,
+        tile: d.grid.worldToIndex(p.x, p.z),
+        dirX: -dx / len,
+        dirZ: -dz / len,
+        guards: ['star'],
+      };
+    }),
+    laterFloor: [],
     heights: null,
     fallback,
   };
