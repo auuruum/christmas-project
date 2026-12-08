@@ -209,6 +209,9 @@ const SHAKE_MESSAGES: Record<string, StringKey> = {
   'blocks-slide': 'hud.blocksMoved',
   'star-melt': 'hud.starMelted',
   'letter-away': 'hud.letterBlown',
+  'plank-slide': 'hud.plankSlide',
+  'span-collapse': 'hud.spanCollapse',
+  'far-letter-away': 'hud.farLetterAway',
 };
 
 /** Short messages for what just happened; returns the unsubscribe functions. */
@@ -256,6 +259,27 @@ function messages(sim: Simulation, say: (text: string) => void): (() => void)[] 
     ev.on('letter:caught', () => {
       say(t('hud.letterCaught'));
       say(`${t('letter.fragment')} ${t('letter.torn')}`);
+    }),
+    ev.on('fragile:crack', () => {
+      say(t('hud.fragileCrack'));
+    }),
+    ev.on('player:fall', () => {
+      say(t('hud.abyssFall'));
+    }),
+    ev.on('plank:pickup', () => {
+      say(t('hud.plankCarried'));
+    }),
+    ev.on('plank:laid', (e) => {
+      say(t('hud.plankLaid', { n: e.n, total: e.total }));
+    }),
+    ev.on('plank:lost', () => {
+      say(t('hud.plankLost'));
+    }),
+    ev.on('beacon:lit', (e) => {
+      say(t('hud.beaconLit', { n: e.lit, total: e.total }));
+    }),
+    ev.on('letter:taken', () => {
+      say(t('letter.fragment2'));
     }),
     ev.on('shake:start', () => {
       say(t('hud.shake'));

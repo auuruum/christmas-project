@@ -140,6 +140,15 @@ export const lt = {
   'hud.letterCaught': 'Pagavai laišką!',
   'letter.fragment': '„Brangus Kalėdų Seneli, ar galėtum vieną kartą…“',
   'letter.torn': 'Toliau laiškas nuplėštas.',
+  'hud.fragileCrack': 'Ledas įtrūko! Nestovėk vietoje.',
+  'hud.abyssFall': 'Šiaudinukas nukrito – grįš ant tvirtos žemės.',
+  'hud.plankCarried': 'Lentą nunešk prie tilto galo.',
+  'hud.plankLaid': 'Lenta paklota ({n}/{total})',
+  'hud.plankLost': 'Lenta grįžo į stovyklą.',
+  'hud.plankSlide': 'Paskutinė lenta nuslydo! Ieškok jos stovykloje.',
+  'hud.spanCollapse': 'Tiltas sugriuvo! Ledas netrukus vėl suaugs.',
+  'hud.beaconLit': 'Žiburys uždegtas ({n}/{total})',
+  'hud.farLetterAway': 'Vėjas nunešė laišką ant kitos uolos!',
   'letter.fragment2':
     '„…atskristi ir pas mane? Mano kalno nėra tavo žemėlapyje, todėl uždegsiu žiburį, kad rastum kelią.“',
   'pause.open': 'Pauzė',
@@ -163,6 +172,13 @@ export const lt = {
     'Pašto ant Ledinio kalno nebuvo, todėl laišką jis atidavė vėjui. Vėjas nunešė jį per užšalusius ežerus.',
   'memory.lakes.line3':
     'Antrosios šukės sušvito ant palangės. Kalėdų Senelis atitraukė stalčių – ir vėl jį uždarė.',
+  'memory.bridges.title': 'Prisiminimas III · Prieš 50 metų',
+  'memory.bridges.line1':
+    'Perskridęs užšalusius ežerus ir ledo tiltus, laiškas nutūpė ant Kalėdų Senelio stalo.',
+  'memory.bridges.line2':
+    'Senelis perskaitė laišką ir pažvelgė į žemėlapį. Ledinio kalno jame nebuvo. Senelis padėjo laišką į stalčių.',
+  'memory.bridges.line3':
+    'Trečiosios šukės sušvito ant palangės. Iš uždaryto stalčiaus kyšojo pageltęs laiško kampelis.',
   'room.globeDone': '{name} – įveiktas! Paspausk, kad žaistum dar kartą.',
   'present.red': 'raudoną',
   'present.blue': 'mėlyną',

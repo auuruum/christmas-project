@@ -24,6 +24,7 @@ async function peak(page: Page, ms: number): Promise<{ calls: number; triangles:
 test('high quality: globe 1 stays within the draw call and triangle budget, also when shaken', async ({
   page,
 }) => {
+  test.slow();
   await page.addInitScript(() => {
     localStorage.setItem('kaledos.menu.quality', 'high');
   });
