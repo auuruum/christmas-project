@@ -95,6 +95,7 @@ export class BridgesView {
   private readonly decks = new Map<Deck, THREE.InstancedMesh>();
   private readonly planks: THREE.Group[];
   private readonly fire: THREE.Object3D | undefined;
+  private readonly fireScaleY: number;
   private readonly fires: (THREE.Object3D | undefined)[];
   private readonly beams: THREE.Mesh[];
   private readonly letter: THREE.Group;
@@ -147,26 +148,32 @@ export class BridgesView {
     const camp = this.sites.fire;
     fire.position.set(camp.x, 0, camp.z);
     this.fire = fire.getObjectByName('Campfire_Flame');
+    this.fireScaleY = this.fire?.scale.y ?? 1;
     this.root.add(fire);
     const warmth = new THREE.PointLight(PALETTE.warm, 7, 5);
     warmth.position.set(camp.x, 0.8, camp.z);
     this.root.add(warmth);
-    const decor = new THREE.Group();
+    const decor = new Map<string, THREE.Matrix4[]>();
+    const place = (name: string, x: number, y: number, z: number, yaw: number, scale = 1): void => {
+      const list = decor.get(name) ?? [];
+      const matrix = new THREE.Matrix4().makeRotationY(yaw);
+      matrix.scale(new THREE.Vector3().setScalar(scale)).setPosition(x, y, z);
+      list.push(matrix);
+      decor.set(name, list);
+    };
     for (const p of world.props) {
-      if (p.kind !== 'logs') continue;
-      const logs = kit.compact('Logs');
-      logs.position.set(p.x, 0, p.z);
-      logs.rotation.y = p.rotY;
-      logs.scale.setScalar(p.scale);
-      decor.add(logs);
+      if (p.kind === 'logs') place('Logs', p.x, 0, p.z, p.rotY, p.scale);
     }
     const rng = createRng(world.seed).fork('cliff-decoration');
     for (const p of this.sites.pillars) {
-      const rock = kit.compact(rng.chance(0.5) ? 'Ice_Spire' : 'Cliff_Rock');
-      rock.position.set(p.x0 - grid.radius - 0.32, p.level - 1.2, p.z0 - grid.radius - 0.27);
-      rock.rotation.y = rng.range(0, Math.PI * 2);
-      rock.scale.setScalar(rng.range(1.25, 2));
-      decor.add(rock);
+      place(
+        rng.chance(0.5) ? 'Ice_Spire' : 'Cliff_Rock',
+        p.x0 - grid.radius - 0.32,
+        p.level - 1.2,
+        p.z0 - grid.radius - 0.27,
+        rng.range(0, Math.PI * 2),
+        rng.range(1.25, 2),
+      );
     }
     const limit = this.sites.bridges.reduce((n, b) => n + b.tiles.length, 2);
     for (const name of DECKS) {
@@ -184,19 +191,30 @@ export class BridgesView {
         const c = grid.tileCenter(t.x, t.z);
         const end = i === b.tiles[0] ? -0.49 : 0.49;
         for (const side of [-0.46, 0.46]) {
-          const post = kit.compact('Bridge_Post');
-          post.position.set(
+          place(
+            'Bridge_Post',
             c.x + b.dirX * end + b.dirZ * side,
             b.level,
             c.z + b.dirZ * end - b.dirX * side,
+            angle,
           );
-          post.rotation.y = angle;
-          decor.add(post);
         }
       }
     }
-    kit.bake(decor);
-    this.root.add(decor);
+    for (const [name, list] of decor) {
+      const mesh = new THREE.InstancedMesh(
+        kit.instanced(name).body,
+        kit.vertexColorMaterial,
+        list.length,
+      );
+      mesh.name = name;
+      list.forEach((m, i) => {
+        mesh.setMatrixAt(i, m);
+      });
+      mesh.computeBoundingSphere();
+      mesh.receiveShadow = true;
+      this.root.add(mesh);
+    }
     this.planks = this.sites.planks.map(() => kit.compact('Ice_Plank'));
     this.root.add(...this.planks);
     this.fires = this.sites.beacons.map((b) => {
@@ -247,10 +265,23 @@ export class BridgesView {
     this.sites.bridges.forEach((b, n) => {
       const angle = Math.atan2(b.dirX, b.dirZ);
       b.tiles.forEach((i, k) => {
-        if (this.sim.isHole(i)) return;
+        const icy = b.fragile || this.sites.gaps.includes(i);
+        const damage = this.sim.fragile.tiles.get(i);
+        if (this.sim.isHole(i)) {
+          if (damage?.stage === 'broken') {
+            const age = Math.max(0, this.sim.clock.tick - damage.since) / 60;
+            if (age < 0.8)
+              put(
+                icy ? 'Bridge_Ice' : 'Bridge_Plank',
+                i,
+                b.level - 12 * age ** 2,
+                angle + age * 0.8,
+              );
+          }
+          return;
+        }
         const next = b.tiles[k + 1];
         const torn = n === 0 && next !== undefined && this.sim.isHole(next);
-        const icy = b.fragile || this.sites.gaps.includes(i);
         put(torn ? 'Bridge_Broken' : icy ? 'Bridge_Ice' : 'Bridge_Plank', i, b.level, angle);
         if (this.sim.fragile.stage(i) === 'cracked')
           put('Bridge_Ice_Crack', i, b.level + 0.015, angle);
@@ -267,7 +298,7 @@ export class BridgesView {
     this.updateDeck();
     this.wisps.visible = !cheap;
     this.wisps.position.y = -((this.time * 0.3) % 1.7);
-    if (this.fire) this.fire.scale.y = 1 + Math.sin(this.time * 11) * 0.1;
+    if (this.fire) this.fire.scale.y = this.fireScaleY * (1 + Math.sin(this.time * 11) * 0.1);
     const repair = this.sim.goals?.repair()?.state;
     this.planks.forEach((obj, k) => {
       const p = repair?.planks[k];

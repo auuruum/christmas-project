@@ -33,12 +33,12 @@ export class Interactions {
   }
 
   /** The nearest enabled interactable in reach; ties go to the one added first. */
-  nearest(x: number, z: number): Interactable | null {
+  nearest(x: number, z: number, inReach?: (item: Interactable) => boolean): Interactable | null {
     let best: Interactable | null = null;
     let bestD = Infinity;
     for (const it of this.items.values()) {
       const d = Math.hypot(it.x - x, it.z - z);
-      if (d <= it.radius && d < bestD && it.enabled()) {
+      if (d <= it.radius && d < bestD && it.enabled() && (!inReach || inReach(it))) {
         best = it;
         bestD = d;
       }

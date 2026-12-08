@@ -14,8 +14,8 @@ Pradžioje – stovykla su laužu ant žemiausios plokštumos. Šalia – tiltas
 lentų. Už jo – 5–7 uolų stulpai, sujungti virviniais tiltais; kai kurių stulpų viršūnes pasieksi
 užlipęs rampa. Palei stiklą žemė kyla į neįveikiamus šlaitus.
 
-Kietos uolos skiriasi nuo trapaus ledo: vietoje išstovėjus 0,8 s ledas įtrūksta, po dar 1,2 s
-lūžta, o po 6 s vėl užšąla. Tiltą pereik nesustojęs. Įkritęs į bedugnę Šiaudinukas po 1,2 s
+Kietos uolos skiriasi nuo trapaus ledo: užlipus po 0,8 s ledas įtrūksta, po 1,2 s lūžta,
+o po lūžio praėjus 6 s vėl užšąla. Tiltą pereik nesustojęs. Įkritęs į bedugnę Šiaudinukas po 1,2 s
 grįžta į paskutinę saugią vietą: nešama lenta grįžta ten, kur gulėjo, o šukės ir įvykdytos užduotys
 lieka. Iš pauzės visada galima grįžti prie laužo.
 

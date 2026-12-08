@@ -17,6 +17,8 @@ export interface FragileTile {
   stage: FragileStage;
   /** Tick the stage began. */
   since: number;
+  /** A shake collapsed the deck, independent of temporary fragile zones. */
+  collapsed: boolean;
   /** Tick it ends: a crack breaks, a hole freezes over again. */
   until: number;
 }
@@ -32,7 +34,7 @@ interface FragileHost {
 /**
  * Fragile ice (core, docs/PLAN.md §6 row 20): a tile with `TileFlag.Fragile`, or under a zone
  * tagged 'fragile' and not 'fragile-safe', cracks once the elf has stood on it for
- * `fragile.crackTime` s, breaks `fragile.breakTime` s later (a hole: he falls if still there) and
+ * `fragile.crackTime` s and breaks at `fragile.breakTime` s from that same entry, then
  * freezes over again after `fragile.regrowTime` s. Walking across without stopping is safe.
  */
 export class FragileIce {
@@ -54,11 +56,12 @@ export class FragileIce {
   }
 
   isBroken(idx: number): boolean {
-    return this.tiles.get(idx)?.stage === 'broken';
+    return this.stage(idx) === 'broken';
   }
 
   stage(idx: number): FragileStage | null {
-    return this.tiles.get(idx)?.stage ?? null;
+    const tile = this.tiles.get(idx);
+    return tile && (tile.collapsed || this.isFragile(idx)) ? tile.stage : null;
   }
 
   /**
@@ -66,44 +69,54 @@ export class FragileIce {
    * They freeze over again after `fragile.regrowTime`.
    */
   collapse(tiles: readonly number[]): void {
-    for (const i of tiles) this.breakTile(i);
+    for (const i of tiles) this.breakTile(i, true);
+  }
+
+  leave(): void {
+    this.standTile = -1;
+    this.standTicks = 0;
   }
 
   /** One tick, after the elf moved; `playerTile` is under his centre (-1 while he falls). */
   update(playerTile: number): void {
     const now = this.host.clock.tick;
     for (const [i, t] of this.tiles) {
-      if (now < t.until) continue;
-      if (t.stage === 'cracked') this.breakTile(i);
-      else {
+      if (!t.collapsed && !this.isFragile(i)) {
         this.tiles.delete(i);
-        this.emit('fragile:regrow', i);
+        if (t.stage === 'broken') this.emit('fragile:regrow', i);
+      } else if (now >= t.until) {
+        if (t.stage === 'cracked') this.breakTile(i, false);
+        else {
+          this.tiles.delete(i);
+          this.emit('fragile:regrow', i);
+        }
       }
     }
     if (playerTile < 0 || this.tiles.has(playerTile) || !this.isFragile(playerTile)) {
-      this.standTile = -1;
-      this.standTicks = 0;
+      this.leave();
       return;
     }
     this.standTicks = playerTile === this.standTile ? this.standTicks + 1 : 1;
     this.standTile = playerTile;
     if (this.standTicks < this.ticks('fragile.crackTime')) return;
-    this.standTile = -1;
-    this.standTicks = 0;
+    const left = this.ticks('fragile.breakTime') - this.standTicks;
+    this.leave();
     this.tiles.set(playerTile, {
       stage: 'cracked',
       since: now,
-      until: now + this.ticks('fragile.breakTime'),
+      until: now + Math.max(1, left),
+      collapsed: false,
     });
     this.emit('fragile:crack', playerTile);
   }
 
-  private breakTile(i: number): void {
+  private breakTile(i: number, collapsed: boolean): void {
     const now = this.host.clock.tick;
     this.tiles.set(i, {
       stage: 'broken',
       since: now,
       until: now + this.ticks('fragile.regrowTime'),
+      collapsed,
     });
     this.emit('fragile:break', i);
   }

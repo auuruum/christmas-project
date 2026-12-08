@@ -53,7 +53,7 @@ export const BRIDGES = {
 } as const;
 
 const MAX_LEVEL = 3;
-const RIM_LEVEL = 4;
+const RIM_LEVEL = MAX_LEVEL;
 const LETTER_GOAL = 'letter';
 const BEACON_GOAL = 'beacons';
 /** Seed of the hand-made layout used when every seed fails validation. */
@@ -501,10 +501,12 @@ function pickGoals(d: Draft, rng: Rng): void {
   };
   const rest = d.pillars.map((_, k) => k).filter((k) => k >= 2);
   const letter = [...rest].sort((a, b) => far(b) - far(a) || a - b)[0];
-  if (letter === undefined) throw new GenError('no pillar for the letter');
+  if (letter === undefined || (d.pillars[letter]?.depth ?? 0) < 3) {
+    throw new GenError('no long route for the letter');
+  }
   d.letterPillar = letter;
   const summits = rest
-    .filter((k) => k !== letter)
+    .filter((k) => k !== letter && (d.pillars[k]?.top ?? 0) > 0)
     .map((k) => ({ k, s: rng.next() }))
     .sort((a, b) => {
       const pa = d.pillars[a.k] as Pillar;
@@ -523,6 +525,8 @@ function pickFragile(d: Draft, rng: Rng): void {
     const toLetter = under(d, d.letterPillar, b.to);
     b.fragile = toLetter || rng.chance(BRIDGES.fragileChance);
   }
+  const offLetterWay = d.bridges.slice(1).filter((b) => !under(d, d.letterPillar, b.to));
+  if (offLetterWay.length === 0) throw new GenError('no branch for a solid span');
   const onSummitWay = d.bridges.some(
     (b, k) => k > 0 && b.fragile && d.beaconPillars.some((s) => under(d, s, b.to)),
   );
@@ -532,6 +536,14 @@ function pickFragile(d: Draft, rng: Rng): void {
     )[0];
     const into = d.bridges.find((b) => b.to === deepest);
     if (into && into !== d.bridges[0]) into.fragile = true;
+  }
+  if (offLetterWay.every((b) => b.fragile)) {
+    const solid =
+      offLetterWay.find((b) => !d.beaconPillars.some((s) => under(d, s, b.to))) ?? offLetterWay[0];
+    if (solid) solid.fragile = false;
+  }
+  if (!d.bridges.some((b) => b.fragile && d.beaconPillars.some((s) => under(d, s, b.to)))) {
+    throw new GenError('no fragile bridge on the route to a summit');
   }
   for (const b of d.bridges) {
     if (b.fragile) for (const i of b.tiles) d.grid.setFlag(i, TileFlag.Fragile, true);

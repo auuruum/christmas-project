@@ -69,8 +69,10 @@ export function solveGoal(sim: Simulation, goalId: string): void {
   } else if (st.kind === 'repair') {
     // One plank at a time from the camp to the end of the bridge; a shake may slide one back.
     for (let i = 0; i < 12 && st.laid < st.planks.length; i++) {
-      const k = st.planks.findIndex((p) => p.state === 'ground');
-      if (k < 0 || !useAt(sim, `${goalId}/plank:${k}`)) continue;
+      if (!st.planks.some((p) => p.state === 'carried')) {
+        const k = st.planks.findIndex((p) => p.state === 'ground');
+        if (k < 0 || !useAt(sim, `${goalId}/plank:${k}`)) continue;
+      }
       useAt(sim, `${goalId}/gap`);
     }
   } else if (st.kind === 'beacons') {

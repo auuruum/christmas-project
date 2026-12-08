@@ -199,22 +199,33 @@ export class Simulation {
     if (this.stunTicks > 0) this.stunTicks--;
     if (this.fall) this.falling();
     else this.move(locked ? IDLE : this.input);
-    this.focus = this.fall ? null : this.interactions.nearest(this.player.x, this.player.z);
+    const underfoot = this.world.grid.worldToIndex(this.player.x, this.player.z);
+    this.fragile.update(this.fall ? -1 : underfoot);
+    if (!this.fall && this.fragile.isBroken(underfoot)) this.checkGround();
+    this.focus = this.fall ? null : this.nearbyAction();
     if (wasPressed(this.input, 'interact') && !locked && this.focus) {
       const used = this.focus;
       used.act();
       this.events.emit('interact:done', { id: used.id });
-      this.focus = this.interactions.nearest(this.player.x, this.player.z);
+      this.focus = this.nearbyAction();
     }
-    this.fragile.update(
-      this.fall ? -1 : this.world.grid.worldToIndex(this.player.x, this.player.z),
-    );
     this.goals?.update();
     this.shake.update();
     this.trackZones();
     this.runTick('post');
     this.clock.tick++;
     this.events.flush();
+  }
+
+  private nearbyAction(): Interactable | null {
+    const { x, y, z } = this.player;
+    if (!this.world.heights) return this.interactions.nearest(x, z);
+    // Objects a full terrace above or below the elf cannot be reached across a cliff.
+    return this.interactions.nearest(
+      x,
+      z,
+      (item) => Math.abs(heightAt(this.world, item.x, item.z) - y) < 0.6,
+    );
   }
 
   advance(n: number, input: InputFrame = IDLE): void {
@@ -230,6 +241,7 @@ export class Simulation {
     p.pushX = p.pushZ = 0;
     p.vx = p.vz = 0;
     this.touching.clear();
+    this.fragile.leave();
     this.stunTicks = 0;
     this.fall = null;
     this.home = -1;

@@ -93,6 +93,26 @@ describe('walkable height (globe 3 core)', () => {
     expect(sim.player.y).toBe(0);
   });
 
+  it('does not use a target on the ledge above, even if it is in horizontal reach', () => {
+    const sim = new Simulation({ seed: 1, world: heightWorld() });
+    const start = at(4, 9);
+    sim.teleport(start.x, start.z);
+    let used = false;
+    sim.interactions.add({
+      id: 'top',
+      ...at(4, 10),
+      radius: 1.35,
+      verb: 'act.light',
+      enabled: () => true,
+      act: () => {
+        used = true;
+      },
+    });
+    sim.tick({ moveX: 0, moveZ: 0, pressed: new Set(['interact']) });
+    expect(sim.focus).toBeNull();
+    expect(used).toBe(false);
+  });
+
   it('the sides of a ramp and the rope rails of a bridge are walls', () => {
     const sim = new Simulation({ seed: 1, world: heightWorld() });
     const side = at(6, 8);

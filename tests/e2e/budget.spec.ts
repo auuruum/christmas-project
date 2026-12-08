@@ -21,31 +21,36 @@ async function peak(page: Page, ms: number): Promise<{ calls: number; triangles:
   }, ms);
 }
 
-test('high quality: globe 1 stays within the draw call and triangle budget, also when shaken', async ({
-  page,
-}) => {
-  test.slow();
-  await page.addInitScript(() => {
-    localStorage.setItem('kaledos.menu.quality', 'high');
-  });
-  await page.goto('./?seed=12345&debug=1');
-  await page.waitForFunction(() => window.__game?.roomReady === true);
-  await page.getByRole('button', { name: 'Žaisti' }).click();
-  await page.waitForFunction(() => window.__game?.state === 'Playing');
-  test.expect(await page.evaluate(() => window.__game?.renderInfo().quality)).toBe('high');
+for (const globe of [1, 3]) {
+  test(`high quality: globe ${globe} stays within the draw call and triangle budget`, async ({
+    page,
+  }) => {
+    test.slow();
+    await page.addInitScript(() => {
+      localStorage.setItem('kaledos.menu.quality', 'high');
+    });
+    await page.goto(`./?seed=12345&debug=1&globe=${globe}`);
+    await page.waitForFunction(() => window.__game?.roomReady === true);
+    await page.getByRole('button', { name: 'Žaisti' }).click();
+    await page.waitForFunction(() => window.__game?.state === 'Playing');
+    test.expect(await page.evaluate(() => window.__game?.renderInfo().quality)).toBe('high');
 
-  const play = await peak(page, 1500);
-  test.expect(play.calls).toBeGreaterThan(20);
-  test.expect(play.calls).toBeLessThanOrEqual(MAX_CALLS);
-  test.expect(play.triangles).toBeLessThanOrEqual(MAX_TRIANGLES);
+    const play = await peak(page, 1500);
+    test.expect(play.calls).toBeGreaterThan(20);
+    test.expect(play.calls).toBeLessThanOrEqual(MAX_CALLS);
+    test.expect(play.triangles).toBeLessThanOrEqual(MAX_TRIANGLES);
 
-  await page.evaluate(() => {
-    window.__game?.debug.forceShake('elf-tumble');
+    await page.evaluate(
+      (event) => {
+        window.__game?.debug.forceShake(event);
+      },
+      globe === 3 ? 'span-collapse' : 'elf-tumble',
+    );
+    const shake = await peak(page, 2000);
+    test.expect(shake.calls).toBeLessThanOrEqual(MAX_CALLS);
+    test.expect(shake.triangles).toBeLessThanOrEqual(MAX_TRIANGLES);
   });
-  const shake = await peak(page, 2000);
-  test.expect(shake.calls).toBeLessThanOrEqual(MAX_CALLS);
-  test.expect(shake.triangles).toBeLessThanOrEqual(MAX_TRIANGLES);
-});
+}
 
 test('medium quality: the menu room stays within its draw call budget', async ({ page }) => {
   await page.addInitScript(() => {

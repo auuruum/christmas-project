@@ -20,7 +20,7 @@ function fragileSim(): { sim: Simulation; strip: number[] } {
 const IDLE = { moveX: 0, moveZ: 0 };
 
 describe('fragile ice (core)', () => {
-  it('cracks after exactly 0.8 s of standing, breaks 1.2 s later, freezes over after 6 s', () => {
+  it('cracks after exactly 0.8 s of standing, breaks at 1.2 s, freezes over after 6 s', () => {
     const { sim, strip } = fragileSim();
     const tile = strip[2] as number;
     const log: string[] = [];
@@ -37,12 +37,11 @@ describe('fragile ice (core)', () => {
     expect(sim.fragile.stage(tile)).toBe('cracked');
     // Events are delivered at the end of the tick, after the clock moved on.
     expect(log).toEqual([`crack:${tile}@${start + 48}`]);
-    sim.advance(71, IDLE);
+    sim.advance(23, IDLE);
     expect(sim.fragile.stage(tile)).toBe('cracked');
     sim.advance(1, IDLE);
     expect(sim.fragile.isBroken(tile)).toBe(true);
-    // Still standing there: the next tick he drops through, 1.2 s later he is back on safe snow.
-    sim.advance(1, IDLE);
+    // Still standing there: he drops right through and is back on safe snow 1.2 s later.
     expect(sim.fall).not.toBeNull();
     sim.advance(72, IDLE);
     expect(sim.fall).toBeNull();
@@ -51,12 +50,12 @@ describe('fragile ice (core)', () => {
     expect(sim.fragile.isFragile(back)).toBe(false);
     sim.advance(360, IDLE);
     expect(sim.fragile.stage(tile)).toBeNull();
-    const broke = start + 48 + 72;
+    const broke = start + 72;
     expect(log).toEqual([
       `crack:${tile}@${start + 48}`,
       `break:${tile}@${broke}`,
-      `fall@${broke + 1}`,
-      `respawn:fell@${broke + 73}`,
+      `fall@${broke}`,
+      `respawn:fell@${broke + 72}`,
       `regrow:${tile}@${broke + 360}`,
     ]);
   });
@@ -118,6 +117,23 @@ describe('fragile ice (core)', () => {
     expect(sim.fragile.stage(prints)).toBeNull();
     sim.zones.remove(safe.id);
     expect(sim.fragile.isFragile(prints)).toBe(true);
+  });
+
+  it('removing a fragile zone clears a hole it made', () => {
+    const sim = new Simulation({ seed: 4, world: createFlatWorld(4) });
+    const i = sim.world.grid.worldToIndex(-3, -4);
+    const zone = sim.zones.add({
+      tags: [FRAGILE_TAG],
+      shape: { kind: 'tiles', tiles: [i] },
+      source: 'test',
+    });
+    sim.teleport(-3, -4);
+    sim.advance(72);
+    expect(sim.isHole(i)).toBe(true);
+    sim.zones.remove(zone.id);
+    expect(sim.isHole(i)).toBe(false);
+    sim.advance(1);
+    expect(sim.fragile.tiles.has(i)).toBe(false);
   });
 
   it('a collapse breaks tiles at once and they freeze over after 6 s', () => {

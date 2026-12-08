@@ -145,7 +145,7 @@ const farLetterAway: ShakeEventDef = {
   id: 'far-letter-away',
   weight: (sim) => {
     const l = sim.goals?.farLetter();
-    return l && sim.goals?.isActive('letter') && !l.state.taken && !l.state.flight ? 3 : 0;
+    return l && sim.goals?.isActive('letter') && l.canBlowAway() ? 3 : 0;
   },
   apply: (sim, rng) => {
     sim.goals?.farLetter()?.blowAway(rng);

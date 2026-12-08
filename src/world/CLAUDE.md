@@ -50,8 +50,9 @@ validate`. Taisyklės įsiterpia etape `rules` (pagal taisyklės id) per `WorldG
   (auksinės maišos `src/sim/height.test.ts`).
 - `TileFlag.Fragile` arba zona su žyma `fragile` (be `fragile-safe`) – trapus ledas
   (`src/sim/fragile.ts`, bet kuriame gaublyje): pastovėjus `fragile.crackTime` s įtrūksta
-  (`fragile:crack`), po `fragile.breakTime` s lūžta (`fragile:break`, skylė – elfas krenta), po
-  `fragile.regrowTime` s vėl užšąla (`fragile:regrow`). Pereiti nesustojant saugu.
+  (`fragile:crack`), nuo užlipimo praėjus `fragile.breakTime` s lūžta (`fragile:break`, skylė –
+  elfas krenta), po lūžio praėjus `fragile.regrowTime` s vėl užšąla (`fragile:regrow`). Pereiti
+  nesustojant saugu. Pašalinus trapią zoną ar pridėjus saugią, jos padarytos skylės nelieka.
   `sim.fragile.collapse(tiles)` – tilto tarpatramis griūva iškart (purtymas).
 - `WorldData.sites` – tikslų vietos (žibintai, dovanos ir jų atsarginės vietos, varpai, akmuo,
   aptvaras, elnias, tvenkinys). Plokščiame pasaulyje – `null`.

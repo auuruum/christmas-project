@@ -190,6 +190,13 @@ describe('globe 3 goals', () => {
     expect(s.goals?.get('letter')?.status).toBe('solved');
   });
 
+  it('debug autoplay can start after picking up a plank', () => {
+    const s = sim(19);
+    expect(useAt(s, 'bridge/plank:0')).toBe(true);
+    solveAll(s);
+    expect(s.goals?.complete).toBe(true);
+  });
+
   it('debug autoplay finishes globe 3 for many seeds', () => {
     for (let seed = 0; seed < 25; seed++) {
       const s = sim(seed);
