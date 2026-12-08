@@ -1,5 +1,6 @@
 import { isoAzimuth, mirrorScreenX } from '../../input/iso';
 import type { RuleDef } from '../../rules/rule';
+import { heightAt } from '../../world/height';
 import { SignSwap, placeSigns } from './logic';
 import { setupSignView } from './view';
 
@@ -39,9 +40,16 @@ const apverstiZenklai: RuleDef = {
     });
 
     if (ctx.view) {
-      setupSignView(ctx.view, signs, swap, ctx.clock, (fn) => {
-        ctx.own(fn);
-      });
+      setupSignView(
+        ctx.view,
+        signs,
+        swap,
+        ctx.clock,
+        (cleanup) => {
+          ctx.own(cleanup);
+        },
+        (x, z) => heightAt(ctx.world, x, z),
+      );
     }
   },
 };

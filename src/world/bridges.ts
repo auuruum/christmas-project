@@ -689,7 +689,7 @@ function protectedTiles(d: Draft, s: BridgeSites): Set<number> {
     if (i >= 0) out.add(i);
   };
   for (const p of [d.spawn, s.fire, ...s.planks, ...s.beacons, s.letter, ...s.letterSpots]) at(p);
-  for (const p of [s.bridgeShard, s.beamShard, ...s.pillars.map((q) => q.safe)]) at(p);
+  for (const p of [s.bridgeShard, s.beamShard]) at(p);
   for (const b of s.bridges) for (const i of b.tiles) out.add(i);
   for (const p of s.pillars) if (p.ramp >= 0) out.add(p.ramp);
   for (const tiles of d.tiles) {

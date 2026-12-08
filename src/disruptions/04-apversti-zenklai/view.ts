@@ -15,6 +15,7 @@ export function setupSignView(
   swap: SignSwap,
   clock: SimClock,
   own: (dispose: () => void) => void,
+  height: (x: number, z: number) => number = () => 0,
 ): void {
   const track = <T extends THREE.BufferGeometry | THREE.Material>(res: T): T => {
     own(() => {
@@ -42,7 +43,7 @@ export function setupSignView(
   const heads: THREE.Group[] = [];
   for (const s of signs) {
     const root = new THREE.Group();
-    root.position.set(s.x, 0, s.z);
+    root.position.set(s.x, height(s.x, s.z), s.z);
     root.scale.setScalar(SCALE);
     const post = new THREE.Mesh(postGeo, wood);
     post.position.y = POST_H / 2;

@@ -1,4 +1,5 @@
 import type { RuleDef } from '../../rules/rule';
+import { heightAt } from '../../world/height';
 import { CoalRain, DARK_DEPTH } from './logic';
 import { setupCoalView } from './view';
 
@@ -29,9 +30,15 @@ const angliuLietus: RuleDef = {
     });
 
     if (ctx.view) {
-      setupCoalView(ctx.view, rain, ctx.clock, (fn) => {
-        ctx.own(fn);
-      });
+      setupCoalView(
+        ctx.view,
+        rain,
+        ctx.clock,
+        (cleanup) => {
+          ctx.own(cleanup);
+        },
+        (x, z) => heightAt(ctx.world, x, z),
+      );
     }
   },
 };

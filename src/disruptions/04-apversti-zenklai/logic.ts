@@ -21,10 +21,11 @@ export interface Sign {
 export function placeSigns(world: WorldData, rng: Rng, count = SIGN_COUNT): Sign[] {
   const { grid } = world;
   const near = new Set<number>();
+  const margin = world.heights ? 0 : 1;
   for (const idx of world.protectedTiles) {
     const p = grid.pos(idx);
-    for (let dz = -1; dz <= 1; dz++) {
-      for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -margin; dz <= margin; dz++) {
+      for (let dx = -margin; dx <= margin; dx++) {
         if (grid.inGlobe(p.x + dx, p.z + dz)) near.add(grid.idx(p.x + dx, p.z + dz));
       }
     }
