@@ -48,6 +48,14 @@ export const PALETTE = {
   shard: 0xfff4d6,
   grinch: 0x6b8f3a,
   grinchDark: 0x4a6a24,
+  /** Globe 3: cold teal-violet rock, rope, bridge ice, the abyss and its mist. */
+  rockCold: 0x4a5472,
+  rockColdLight: 0x6a7795,
+  rockViolet: 0x4b4468,
+  rope: 0xb5976a,
+  iceBridge: 0xa8d2ea,
+  abyss: 0x080c1c,
+  mist: 0x7d8cb8,
 } as const;
 
 export type PaletteName = keyof typeof PALETTE;

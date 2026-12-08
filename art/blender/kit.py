@@ -15,6 +15,12 @@ Every asset is a top-level object at the origin, standing on z = 0 with its fron
 Globe 2, the frozen lakes:
   Ice_Block (+ Ice_Crack_1, Ice_Crack_2: shown after weak hits; the present inside is the game's)
   Shelter (lean-to, open side to -y), Campfire (+ Campfire_Flame), Reeds, Boat, Letter
+Globe 3, the crumbling ice bridges (a bridge tile runs along y, its deck top at z = 0):
+  Bridge_Plank (rope bridge tile), Bridge_Ice (fragile ice tile), Bridge_Ice_Crack (cracks laid
+  over a cracked tile), Bridge_Post (rope post at a bridge's end), Bridge_Broken (torn end hanging
+  into the abyss, the gap towards -y), Ice_Plank (the plank the elf carries), Beacon (+ Beacon_Fire:
+  hidden until lit), Cliff_Rock, Ice_Spire, Gate (+ Gate_Door: hinge at its left edge) and
+  Key_Part_1..3 (trukdis #5)
 """
 
 import math
@@ -654,6 +660,146 @@ def lakes_props():
     asset(lp.join("Letter", [sheet, seal, *lines]))
 
 
+def bridge_deck(name, slat, rng, broken=False):
+    """One bridge tile: four slats across, two stringers, hand ropes on both sides."""
+    parts = []
+    for k, y in enumerate((-0.375, -0.125, 0.125, 0.375)):
+        if broken and k == 0:
+            continue
+        w = 0.92 - rng.uniform(0, 0.05)
+        tilt = (0, rng.uniform(-0.03, 0.03), rng.uniform(-0.04, 0.04))
+        parts.append(lp.box(f"{name}_s{k}", slat, (w, 0.2, 0.07), loc=(0, y, -0.07), rot=tilt))
+    length = 0.75 if broken else 1.0
+    y0 = 0.125 if broken else 0.0
+    for x in (-0.42, 0.42):
+        parts.append(lp.box(f"{name}_str{x}", "woodDark", (0.07, length, 0.07),
+                            loc=(x, y0, -0.15)))
+        parts.append(lp.box(f"{name}_rope{x}", "rope", (0.035, length, 0.035),
+                            loc=(x * 1.12, y0, 0.55)))
+        for y in ((0.0,) if not broken else (0.25,)):
+            parts.append(lp.box(f"{name}_hang{x}{y}", "rope", (0.025, 0.025, 0.6),
+                                loc=(x * 1.08, y, -0.06)))
+    return parts
+
+
+def bridges_props():
+    rng = lp.rng_for("bridges")
+    asset(lp.join("Bridge_Plank", bridge_deck("BP", "wood", rng)))
+    ice = bridge_deck("BI", "iceBridge", rng)
+    ice.append(lp.ico("BI_frost", "snow", 0.16, 1, loc=(0.22, 0.3, 0.0), scale=(1.3, 0.8, 0.18),
+                      rng=rng, jit=0.02))
+    asset(lp.join("Bridge_Ice", ice))
+    cracks = []
+    for k, (x, y, a, ln) in enumerate(((-0.2, -0.3, 0.5, 0.5), (0.15, 0.05, -0.7, 0.6),
+                                       (0.05, 0.32, 0.2, 0.42), (-0.25, 0.12, 1.2, 0.3))):
+        cracks.append(lp.box(f"BC{k}", "iceCrack", (0.02, ln, 0.006), loc=(x, y, 0.001),
+                             rot=(0, 0, a)))
+    asset(lp.join("Bridge_Ice_Crack", cracks))
+
+    post = [lp.cone("BPo_post", "woodDark", 0.08, 0.065, 0.78, sides=6),
+            lp.torus("BPo_knot", "rope", 0.085, 0.03, seg=10, sides=4, loc=(0, 0, 0.55)),
+            lp.ico("BPo_snow", "snow", 0.08, 1, loc=(0, 0, 0.78), scale=(1.1, 1.1, 0.5),
+                   rng=rng, jit=0.01)]
+    asset(lp.join("Bridge_Post", post))
+
+    # A torn end: a stub of deck and ropes hanging down into the abyss on the -y side.
+    torn = bridge_deck("BB", "wood", rng, broken=True)
+    for k, (x, ln, ang) in enumerate(((-0.46, 1.4, 0.15), (0.46, 1.1, -0.2), (-0.1, 0.9, 0.3))):
+        torn.append(lp.box(f"BB_dangle{k}", "rope", (0.03, 0.03, ln), loc=(x, -0.25, -ln),
+                           rot=(ang, 0, 0)))
+    torn.append(lp.box("BB_slat_hang", "wood", (0.6, 0.07, 0.2), loc=(0.2, -0.3, -0.95),
+                       rot=(0.3, 0.2, 0.15)))
+    torn.append(lp.box("BB_splinter", "woodLight", (0.12, 0.18, 0.05), loc=(-0.3, -0.05, -0.06),
+                       rot=(0, 0, 0.6)))
+    asset(lp.join("Bridge_Broken", torn))
+
+    plank = []
+    for k, z in enumerate((0.0, 0.075)):
+        plank.append(lp.box(f"IP_{k}", "iceBridge", (0.95, 0.24, 0.07),
+                            loc=(0.02 * k, 0.01 * k, z), rot=(0, 0, 0.04 * k)))
+    for x in (-0.3, 0.3):
+        plank.append(lp.box(f"IP_rope{x}", "rope", (0.05, 0.27, 0.17), loc=(x, 0, -0.01)))
+    asset(lp.join("Ice_Plank", plank))
+
+    beacon = [
+        lp.lathe("BE_base", "rockColdLight", [(0.34, 0), (0.36, 0.12), (0.28, 0.2), (0.22, 0.62),
+                                               (0.27, 0.68)], sides=7),
+        lp.lathe("BE_bowl", "iron", [(0.12, 0.66), (0.3, 0.76), (0.36, 0.92), (0.33, 0.95),
+                                     (0.27, 0.8), (0.1, 0.74)], sides=10, cap=False),
+        lp.ico("BE_snow", "snow", 0.2, 1, loc=(0.18, -0.12, 0.12), scale=(1.2, 1.0, 0.35),
+               rng=rng, jit=0.02),
+    ]
+    for k in range(4):
+        a = k * math.pi / 2 + 0.4
+        beacon.append(lp.box(f"BE_log{k}", "woodDark", (0.08, 0.36, 0.08),
+                             loc=(math.cos(a) * 0.08, math.sin(a) * 0.08, 0.8),
+                             rot=(0.55, 0, a)))
+    base = lp.join("Beacon", beacon)
+    fire = lp.join("Beacon_Fire", [
+        lp.cone("BF_a", "flame_glow", 0.2, 0.0, 0.55, sides=6, loc=(0, 0, 0.85)),
+        lp.cone("BF_b", "warm_glow", 0.11, 0.0, 0.38, sides=5, loc=(0.05, 0.03, 0.88)),
+        lp.cone("BF_c", "flame_glow", 0.1, 0.0, 0.32, sides=5, loc=(-0.1, -0.06, 0.86)),
+    ])
+    lp.parent(fire, base)
+    asset(base)
+
+    rock = lp.ico("Cliff_Rock", "rockCold", 0.45, 1, loc=(0, 0, 0.25), scale=(1.2, 0.9, 0.8),
+                  rng=rng, jit=0.12)
+    cap = lp.ico("CR_snow", "snow", 0.32, 1, loc=(0.05, 0, 0.55), scale=(1.2, 1.0, 0.3),
+                 rng=rng, jit=0.04)
+    asset(lp.join("Cliff_Rock", [rock, cap]))
+
+    spires = []
+    for k, (x, y, h, r, tx, ty) in enumerate(((0, 0, 0.9, 0.12, 0, 0), (0.15, 0.08, 0.55, 0.09,
+                                                                        0.25, 0.1),
+                                             (-0.12, 0.1, 0.62, 0.08, -0.3, 0.15),
+                                             (0.04, -0.14, 0.45, 0.07, 0.1, -0.3))):
+        spires.append(lp.cone(f"IS_{k}", "iceBridge", r, 0.0, h, sides=5, loc=(x, y, 0),
+                              rot=(ty, tx, 0)))
+    spires.append(lp.ico("IS_snow", "snow", 0.2, 1, loc=(0, 0, 0), scale=(1.3, 1.2, 0.3),
+                         rng=rng, jit=0.02))
+    asset(lp.join("Ice_Spire", spires))
+
+    # Trukdis #5: a gate across a bridge's end and the three parts of its key.
+    gate = [lp.box("GA_l", "rockCold", (0.22, 0.22, 1.25), loc=(-0.56, 0, 0)),
+            lp.box("GA_r", "rockCold", (0.22, 0.22, 1.25), loc=(0.56, 0, 0)),
+            lp.ico("GA_lsnow", "snow", 0.14, 1, loc=(-0.56, 0, 1.25), scale=(1.1, 1.1, 0.5),
+                   rng=rng, jit=0.01),
+            lp.ico("GA_rsnow", "snow", 0.14, 1, loc=(0.56, 0, 1.25), scale=(1.1, 1.1, 0.5),
+                   rng=rng, jit=0.01),
+            lp.box("GA_arch", "grinchDark", (1.34, 0.12, 0.1), loc=(0, 0, 1.25))]
+    frame = lp.join("Gate", gate)
+    door = [lp.box("GD_top", "iron", (0.9, 0.06, 0.06), loc=(0.45, 0, 1.0)),
+            lp.box("GD_bot", "iron", (0.9, 0.06, 0.06), loc=(0.45, 0, 0.12))]
+    for k in range(5):
+        door.append(lp.box(f"GD_bar{k}", "iron", (0.045, 0.045, 0.95),
+                           loc=(0.08 + k * 0.19, 0, 0.1)))
+    door.append(lp.box("GD_lock", "grinch", (0.2, 0.1, 0.24), loc=(0.82, 0, 0.45)))
+    door.append(lp.box("GD_hole", "coal", (0.05, 0.11, 0.09), loc=(0.82, 0, 0.53)))
+    hinge = lp.join("Gate_Door", door)
+    hinge.location = (-0.45, 0, 0)
+    lp.parent(hinge, frame)
+    asset(frame)
+
+    asset(lp.join("Key_Part_1", [
+        lp.torus("KP1_ring", "gold", 0.13, 0.035, seg=12, sides=5, rot=(math.pi / 2, 0, 0),
+                 loc=(0, 0, 0.17)),
+        lp.ico("KP1_gem", "grinch", 0.04, 1, loc=(0, 0, 0.17)),
+    ]))
+    asset(lp.join("Key_Part_2", [
+        lp.cone("KP2_shaft", "gold", 0.035, 0.035, 0.34, sides=6, rot=(math.pi / 2, 0, 0),
+                loc=(0, 0.17, 0.05)),
+        lp.cone("KP2_collar", "gold", 0.055, 0.055, 0.04, sides=6, rot=(math.pi / 2, 0, 0),
+                loc=(0, 0.15, 0.05)),
+    ]))
+    asset(lp.join("Key_Part_3", [
+        lp.box("KP3_spine", "gold", (0.05, 0.2, 0.05), loc=(0, 0, 0.03)),
+        lp.box("KP3_tooth1", "gold", (0.1, 0.05, 0.05), loc=(0.06, -0.06, 0.03)),
+        lp.box("KP3_tooth2", "gold", (0.07, 0.05, 0.05), loc=(0.045, 0.02, 0.03)),
+        lp.box("KP3_tooth3", "gold", (0.12, 0.04, 0.05), loc=(0.07, 0.08, 0.03)),
+    ]))
+
+
 def grinch_hand():
     rng = lp.rng_for("grinch")
     palm = lp.ico("Grinch_Hand", "grinch", 0.55, 1, loc=(0, 0, 0), scale=(1.0, 0.45, 1.1),
@@ -700,6 +846,7 @@ def build():
     rocks()
     small_props()
     lakes_props()
+    bridges_props()
     grinch_hand()
     for ob in bpy.data.objects:
         if ob.type == "MESH" and ob.parent is None and ob not in TOP:
