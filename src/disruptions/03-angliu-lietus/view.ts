@@ -25,6 +25,7 @@ export function setupCoalView(
   rain: CoalRain,
   clock: SimClock,
   own: (dispose: () => void) => void,
+  height: (x: number, z: number) => number = () => 0,
 ): void {
   const track = <T extends THREE.BufferGeometry | THREE.Material | THREE.InstancedMesh>(
     res: T,
@@ -114,11 +115,12 @@ export function setupCoalView(
       const ticks = c.t + alpha;
       const pos = lumpPosition(c, ticks);
       q.setFromAxisAngle(axis, ticks * 0.25);
-      lumps.setMatrixAt(i, m.compose(p.set(pos.x, pos.y, pos.z), q, s.set(1, 1, 1)));
+      const ground = height(c.x, c.z);
       const k = Math.min(1, ticks / FLIGHT_TICKS);
+      lumps.setMatrixAt(i, m.compose(p.set(pos.x, pos.y + ground * k, pos.z), q, s.set(1, 1, 1)));
       const r = 0.3 + 0.7 * k;
       q.identity();
-      markers.setMatrixAt(i, m.compose(p.set(c.x, 0.025, c.z), q, s.set(r, 1, r)));
+      markers.setMatrixAt(i, m.compose(p.set(c.x, ground + 0.025, c.z), q, s.set(r, 1, r)));
     }
     if (flying || wasFlying) {
       lumps.instanceMatrix.needsUpdate = true;
@@ -148,7 +150,7 @@ export function setupCoalView(
       const y = Math.max(0.03, 4 * fly * (BIT_FLY - fly) * 2.2);
       p.set(
         (bitData[o] ?? 0) + (bitData[o + 2] ?? 0) * fly,
-        y,
+        y + height(bitData[o] ?? 0, bitData[o + 1] ?? 0),
         (bitData[o + 1] ?? 0) + (bitData[o + 3] ?? 0) * fly,
       );
       q.setFromAxisAngle(axis, i + fly * 12);
@@ -174,7 +176,9 @@ export function setupCoalView(
       const spread = 1 - (1 - k) ** 3;
       p.set(
         (puffData[o] ?? 0) + (puffData[o + 2] ?? 0) * spread,
-        0.25 + 1.6 * spread * (puffData[o + 4] ?? 1),
+        height(puffData[o] ?? 0, puffData[o + 1] ?? 0) +
+          0.25 +
+          1.6 * spread * (puffData[o + 4] ?? 1),
         (puffData[o + 1] ?? 0) + (puffData[o + 3] ?? 0) * spread,
       );
       q.identity();

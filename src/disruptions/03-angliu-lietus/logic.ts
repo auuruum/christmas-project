@@ -1,5 +1,6 @@
 import type { Rng } from '../../core/rng';
 import type { WorldData } from '../../world/flatWorld';
+import { TileFlag } from '../../world/grid';
 
 /** The Grinch's first volley comes 6 s into the globe, then every 12–18 s. */
 export const FIRST_VOLLEY_TICKS = 6 * 60;
@@ -166,7 +167,12 @@ export class CoalRain {
 
   /** On the snow inside the globe, not inside a house, rock or the tree. */
   canLand(x: number, z: number): boolean {
-    if (Math.hypot(x, z) > this.world.grid.radius - 1) return false;
+    const { grid, heights } = this.world;
+    if (Math.hypot(x, z) > grid.radius - 1) return false;
+    if (heights) {
+      const i = grid.worldToIndex(x, z);
+      if (!grid.has(i, TileFlag.Walkable) || heights.rails[i]) return false;
+    }
     return this.world.obstacles.every((o) => Math.hypot(x - o.x, z - o.z) > o.r + OBSTACLE_MARGIN);
   }
 }

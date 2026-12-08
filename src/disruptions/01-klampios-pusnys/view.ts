@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { heightAt } from '../../world/height';
 import { DT } from '../../core/loop';
 import { t } from '../../i18n';
 import { PALETTE } from '../../render/palette';
@@ -79,7 +80,7 @@ export function setupDriftView(
     tiles.forEach((idx, n) => {
       const tp = world.grid.pos(idx);
       const c = world.grid.tileCenter(tp.x, tp.z);
-      p.set(c.x, MOUND_Y, c.z);
+      p.set(c.x, heightAt(world, c.x, c.z) + MOUND_Y, c.z);
       q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, tileNoise(idx) * Math.PI * 2);
       s.set(1, moundScaleY(idx), 1);
       mounds.setMatrixAt(n, m.compose(p, q, s));
@@ -153,7 +154,7 @@ export function setupDriftView(
       // The analytic mound is near-vertical at its rim; cap the tilt so rim prints don't stand up.
       const tilt = Math.min(1, (2 * e * MAX_PRINT_SLOPE) / (Math.hypot(gx, gz) || 1));
       normal.set(gx * tilt, 2 * e, gz * tilt).normalize();
-      p.set(fp.x, h + PRINT_LIFT, fp.z);
+      p.set(fp.x, heightAt(world, fp.x, fp.z) + h + PRINT_LIFT, fp.z);
       q.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, normal).multiply(
         yaw.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, fp.angle),
       );
@@ -180,7 +181,7 @@ export function setupDriftView(
 
     if (inDrift && !wasInDrift) {
       puffCount++;
-      const baseY = moundHeight(world, tileSet, x, z);
+      const baseY = heightAt(world, x, z) + moundHeight(world, tileSet, x, z);
       for (let k = 0; k < PUFF_PARTICLES; k++) {
         const slot = nextPuff;
         nextPuff = (nextPuff + 1) % PUFF_POOL;
