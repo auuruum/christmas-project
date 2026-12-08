@@ -586,7 +586,12 @@ function boot(app: HTMLElement): void {
         view.render(alpha, frameDt);
         goalHud.update();
         const p = sim.player;
-        gameSound.walk(Math.hypot(p.x - stepFrom.x, p.z - stepFrom.z), sim.onIce(p.x, p.z));
+        const tile = sim.world.grid.worldToIndex(p.x, p.z);
+        gameSound.walk(
+          Math.hypot(p.x - stepFrom.x, p.z - stepFrom.z),
+          sim.onIce(p.x, p.z),
+          !!sim.world.heights?.rails[tile] && !sim.fall,
+        );
         stepFrom = { x: p.x, z: p.z };
         touch.setAction(sim.focus ? t(sim.focus.verb) : null);
         curtain.set(curtain.value - frameDt / CURTAIN_FADE);

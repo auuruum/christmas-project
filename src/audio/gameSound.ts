@@ -11,6 +11,7 @@ export const GLIDE_LENGTH = 1.8;
 const THEMES: Partial<Record<GlobeTheme, string>> = {
   forest: 'forest-theme',
   lakes: 'lakes-theme',
+  bridges: 'bridges-theme',
 };
 
 type Cue =
@@ -36,7 +37,15 @@ type Cue =
   | 'star-4'
   | 'star-melt'
   | 'wind'
-  | 'letter';
+  | 'letter'
+  | 'fragile-crack'
+  | 'fragile-break'
+  | 'plank-lay'
+  | 'plank-fall'
+  | 'rope-creak'
+  | 'beacon-ignite'
+  | 'fall-whoosh'
+  | 'span-collapse';
 
 const GAINS: Record<Cue, number> = {
   shard: 0.7,
@@ -62,6 +71,14 @@ const GAINS: Record<Cue, number> = {
   'star-melt': 0.5,
   wind: 0.45,
   letter: 0.6,
+  'fragile-crack': 0.65,
+  'fragile-break': 0.7,
+  'plank-lay': 0.58,
+  'plank-fall': 0.58,
+  'rope-creak': 0.32,
+  'beacon-ignite': 0.65,
+  'fall-whoosh': 0.66,
+  'span-collapse': 0.7,
 };
 const STAR_CUES = ['star-0', 'star-1', 'star-2', 'star-3', 'star-4'] as const;
 
@@ -72,6 +89,8 @@ const STAR_CUES = ['star-0', 'star-1', 'star-2', 'star-3', 'star-4'] as const;
 export class GameSound {
   private readonly themes = new Map<string, Howl>();
   private theme: Howl;
+  private readonly abyssWind: Howl;
+  private inBridges = false;
   private readonly cues = {} as Record<Cue, Howl>;
   private offs: (() => void)[] = [];
   private playing = false;
@@ -90,6 +109,10 @@ export class GameSound {
       this.themes.set(name, howl);
     }
     this.theme = this.themeFor('forest');
+    this.abyssWind = sound('abyss-wind', 0.17, true);
+    this.abyssWind.on('load', () => {
+      this.syncTheme();
+    });
     for (const cue of Object.keys(GAINS) as Cue[]) this.cues[cue] = sound(cue, GAINS[cue]);
   }
 
@@ -103,14 +126,44 @@ export class GameSound {
   /** Listens to a run's events; the previous run's listeners are dropped. */
   attach(sim: Simulation, globe: GlobeTheme = 'forest'): void {
     for (const off of this.offs) off();
+    this.inBridges = globe === 'bridges';
     const theme = this.themeFor(globe);
     if (theme !== this.theme) {
       this.theme.stop();
       this.theme = theme;
-      this.syncTheme();
     }
+    this.syncTheme();
+    this.walked = 0;
     const ev = sim.events;
+    let lastBreak = -1;
     this.offs = [
+      ev.on('fragile:crack', () => {
+        this.play('fragile-crack');
+      }),
+      ev.on('fragile:break', () => {
+        const tick = sim.clock.tick;
+        if (sim.shake.lastEvent === 'span-collapse' && sim.shake.locked) return;
+        if (tick !== lastBreak) this.play('fragile-break');
+        lastBreak = tick;
+      }),
+      ev.on('plank:laid', () => {
+        this.play('plank-lay');
+      }),
+      ev.on('plank:slid', () => {
+        this.play('plank-fall');
+      }),
+      ev.on('beacon:lit', () => {
+        this.play('beacon-ignite');
+      }),
+      ev.on('player:fall', () => {
+        this.play('fall-whoosh');
+      }),
+      ev.on('letter:taken', () => {
+        this.play('letter');
+      }),
+      ev.on('shake:peak', (e) => {
+        if (e.event === 'span-collapse') this.play('span-collapse');
+      }),
       ev.on('block:cracked', () => {
         this.play('ice-crack');
       }),
@@ -185,18 +238,21 @@ export class GameSound {
    * Called every frame with the distance the elf moved; plays a footstep every stride, or on ice
    * a swish every glide.
    */
-  walk(distance: number, onIce = false): void {
+  walk(distance: number, onIce = false, onBridge = false): void {
     if (distance <= 0 || distance > 1) return;
     this.walked += distance;
-    const stride = onIce ? GLIDE_LENGTH : STEP_LENGTH;
+    const stride = onBridge ? 1.4 : onIce ? GLIDE_LENGTH : STEP_LENGTH;
     if (this.walked < stride) return;
     this.walked -= stride;
     const rate = 0.9 + ((this.walked * 977) % 0.25);
-    this.play(onIce ? 'ice-slide' : 'step', rate);
+    this.play(onBridge ? 'rope-creak' : onIce ? 'ice-slide' : 'step', rate);
   }
 
   private syncTheme(): void {
     const on = this.playing && this.visible && !this.muted;
+    if (on && this.inBridges) {
+      if (this.abyssWind.state() === 'loaded' && !this.abyssWind.playing()) this.abyssWind.play();
+    } else if (this.abyssWind.playing()) this.abyssWind.stop();
     if (on && this.theme.state() === 'loaded' && !this.theme.playing()) {
       this.theme.volume(0);
       this.theme.play();
