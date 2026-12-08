@@ -170,6 +170,18 @@ Mūsų išvados ir atviri klausimai – [paskutiniame skyriuje](#ką-tai-reiški
 
 (Tekstas perduotas užduotyje; tikslus žinutės laikas ir pradžia nežinomi.)
 
+### 2026-12-06 – 5 Grinčo trukdis (🧌grinčo-trukdžiai)
+
+> 5 Grinčo trukdis: Grinčas paslėpė tris rakto dalis. Užduotis: vartai atsidaro tik surinkus visas tris dalis.
+
+### 2026-12-07 – 6 Grinčo trukdis (🧌grinčo-trukdžiai)
+
+> 6 Grinčo trukdis: Grinčas palieka pėdsakus ant ledo. Užduotis: saugu eiti tik žaliais Grinčo pėdsakais, o kitur ledas lūžta.
+
+### 2026-12-08 – 7 Grinčo trukdis (🧌grinčo-trukdžiai)
+
+> 7 Grinčo trukdis: Grinčas sumaišė šukes. Užduotis: paimta netikra šukė pavirsta anglimi, o šalia pasirodo raštelis su užuomina apie tai, kas nutiko prieš 50 metų.
+
 ---
 
 ## Ką tai reiškia projektui
