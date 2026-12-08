@@ -39,10 +39,16 @@ export function forbiddenTiles(world: WorldData): Set<number> {
 }
 
 /** Each drift is a blob of tiles around a seed tile, seeded on roads with probability ROAD_BIAS. */
-export function generateDrifts(world: WorldData, rng: Rng, count: number): number[][] {
+export function generateDrifts(
+  world: WorldData,
+  rng: Rng,
+  count: number,
+  claimed: (i: number) => boolean = () => false,
+): number[][] {
   const { grid } = world;
   const forbidden = forbiddenTiles(world);
-  const allowed = (i: number): boolean => grid.has(i, TileFlag.Walkable) && !forbidden.has(i);
+  const allowed = (i: number): boolean =>
+    grid.has(i, TileFlag.Walkable) && !forbidden.has(i) && !claimed(i);
   const roads = grid.indices((i) => allowed(i) && grid.has(i, TileFlag.Road));
   const anywhere = grid.indices(allowed);
   if (anywhere.length === 0) return [];

@@ -2,6 +2,7 @@ import type { Rng } from '../../core/rng';
 import { EDGE_MARGIN, PLAYER_RADIUS } from '../../sim/simulation';
 import type { WorldData } from '../../world/flatWorld';
 import { TileFlag } from '../../world/grid';
+import { leastClaimed, type Claim } from '../claimed';
 
 export const SIGN_COUNT = 3;
 export const REVERSE_TICKS = 5 * 60;
@@ -18,7 +19,12 @@ export interface Sign {
 }
 
 /** Up to SIGN_COUNT signs on walkable tiles, never on or beside protected tiles, mostly on roads. */
-export function placeSigns(world: WorldData, rng: Rng, count = SIGN_COUNT): Sign[] {
+export function placeSigns(
+  world: WorldData,
+  rng: Rng,
+  count = SIGN_COUNT,
+  claim: (i: number) => Claim = () => 0,
+): Sign[] {
   const { grid } = world;
   const near = new Set<number>();
   const margin = world.heights ? 0 : 1;
@@ -31,7 +37,7 @@ export function placeSigns(world: WorldData, rng: Rng, count = SIGN_COUNT): Sign
     }
   }
   const allowed = (i: number): boolean => {
-    if (!grid.has(i, TileFlag.Walkable) || near.has(i)) return false;
+    if (!grid.has(i, TileFlag.Walkable) || near.has(i) || claim(i) === 2) return false;
     const p = grid.pos(i);
     const c = grid.tileCenter(p.x, p.z);
     if (Math.hypot(c.x - world.spawn.x, c.z - world.spawn.z) < SPAWN_CLEARANCE) return false;
@@ -46,12 +52,15 @@ export function placeSigns(world: WorldData, rng: Rng, count = SIGN_COUNT): Sign
       return Math.abs(q.x - p.x) <= 2 && Math.abs(q.z - p.z) <= 2;
     });
   };
-  const roads = grid.indices((i) => allowed(i) && grid.has(i, TileFlag.Road));
   const anywhere = grid.indices(allowed);
   for (let k = 0; k < count; k++) {
-    const freeRoads = roads.filter((i) => !taken(i));
-    const free = anywhere.filter((i) => !taken(i));
+    // Off other curses' things; onto a drift only when nowhere else is left.
+    const free = leastClaimed(
+      anywhere.filter((i) => !taken(i)),
+      claim,
+    );
     if (free.length === 0) break;
+    const freeRoads = free.filter((i) => grid.has(i, TileFlag.Road));
     const tile =
       freeRoads.length > 0 && rng.chance(ROAD_BIAS) ? rng.pick(freeRoads) : rng.pick(free);
     const p = grid.pos(tile);

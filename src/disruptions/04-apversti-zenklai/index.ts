@@ -1,6 +1,7 @@
 import { isoAzimuth, mirrorScreenX } from '../../input/iso';
 import type { RuleDef } from '../../rules/rule';
 import { heightAt } from '../../world/height';
+import { claimOf } from '../claimed';
 import { SignSwap, placeSigns } from './logic';
 import { setupSignView } from './view';
 
@@ -16,7 +17,9 @@ const apverstiZenklai: RuleDef = {
   task: 'rules.trukdis04.task',
   activation: { fromGlobe: 1 },
   setup(ctx) {
-    const signs = placeSigns(ctx.world, ctx.rng);
+    const signs = placeSigns(ctx.world, ctx.rng, undefined, (i) =>
+      claimOf(ctx.world, ctx.zones, i),
+    );
     const zoneSign = new Map<string, number>();
     signs.forEach((s, i) => {
       const zone = ctx.zones.add({ tags: [SIGN_TAG], shape: { kind: 'tiles', tiles: [s.tile] } });

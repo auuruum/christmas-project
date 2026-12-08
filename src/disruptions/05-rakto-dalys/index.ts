@@ -1,4 +1,5 @@
 import type { RuleDef } from '../../rules/rule';
+import { claimOf } from '../claimed';
 import { KEY_PARTS, KEY_REACH, layOutGate, UNLOCK_REACH, UNLOCK_TIME } from './logic';
 import { showGate, type GateState } from './view';
 
@@ -12,12 +13,19 @@ const raktoDalys: RuleDef = {
   task: 'rules.trukdis05.task',
   activation: { fromGlobe: 3 },
   setup(ctx) {
-    const layout = layOutGate(ctx.world, ctx.rng, ctx.player);
+    const layout = layOutGate(ctx.world, ctx.rng, ctx.player, (i) =>
+      claimOf(ctx.world, ctx.zones, i, true),
+    );
     if (!layout) return;
     const { x, z, r, dirX, dirZ } = layout.gate;
     const open = ctx.addObstacle({ x, z, r });
     const state: GateState = { held: new Set(), taken: new Map(), unlockedAt: null, side: 1 };
     layout.parts.forEach((p, i) => {
+      // Claim the part's tile, so a curse set up later keeps its signs and drifts off it.
+      ctx.zones.add({
+        tags: ['key-part'],
+        shape: { kind: 'tiles', tiles: [ctx.world.grid.worldToIndex(p.x, p.z)] },
+      });
       ctx.interact({
         ...p,
         id: `key:${i}`,

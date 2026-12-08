@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../core/rng';
-import { solveAll } from '../debug/autoplay';
+import { solveAll, solveGoal, useAt } from '../debug/autoplay';
 import { Simulation } from '../sim/simulation';
 import { TileFlag } from '../world/grid';
+import { bridgesReach } from '../world/bridges';
 import { heightAt } from '../world/height';
 import { CoalRain, FLIGHT_TICKS } from './03-angliu-lietus/logic';
 import { DISRUPTIONS } from '.';
@@ -80,5 +81,50 @@ describe('curses on the bridges', () => {
       solveAll(sim);
       expect(sim.goals?.complete, `seed ${seed}`).toBe(true);
     }
+  });
+
+  it('keeps three reachable parts clear of signs, whichever curse comes first', () => {
+    const tileOf = (s: Simulation, x: number, z: number): number => s.world.grid.worldToIndex(x, z);
+    const tilesOf = (s: Simulation, tag: string): Set<number> =>
+      new Set(
+        s.zones.all(tag).flatMap((z) => (z.shape.kind === 'tiles' ? [...z.shape.tiles] : [])),
+      );
+    for (let seed = 0; seed < 150; seed++) {
+      for (const order of [
+        [...CURSES, 'trukdis-05'],
+        ['trukdis-05', ...CURSES],
+      ]) {
+        const s = new Simulation({ seed, globeIndex: 3, rules: DISRUPTIONS, activeRules: [] });
+        for (const id of order) s.rules.activate(id);
+        const keys = [...s.interactions.all()].filter((it) => it.id.startsWith('trukdis-05/key:'));
+        expect(keys, `seed ${seed}`).toHaveLength(3);
+        const signs = tilesOf(s, 'reversed-sign');
+        const drifts = tilesOf(s, 'drift');
+        const before = bridgesReach(s.world, false);
+        const after = bridgesReach(s.world, true);
+        const finish = s.world.bridges?.bridgeShard;
+        if (!finish) throw new Error('No bridge repair finish');
+        const canRepair = after[tileOf(s, finish.x, finish.z)] === 1;
+        const reachable = canRepair ? after : before;
+        for (const k of keys) {
+          const tile = tileOf(s, k.x, k.z);
+          expect(reachable[tile], `seed ${seed}: blocked key`).toBe(1);
+          expect(signs.has(tile), `seed ${seed}: key in a sign`).toBe(false);
+          if (order[0] === 'trukdis-05') expect(drifts.has(tile)).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('uses the repaired bridge to spread the key search beyond the camp', () => {
+    const s = new Simulation({ seed: 57, globeIndex: 3, rules: DISRUPTIONS });
+    const before = bridgesReach(s.world, false);
+    const parts = [...s.interactions.all()].filter((it) => it.id.startsWith('trukdis-05/key:'));
+    expect(parts).toHaveLength(3);
+    expect(parts.some((p) => !before[s.world.grid.worldToIndex(p.x, p.z)])).toBe(true);
+    solveGoal(s, 'bridge');
+    expect(s.goals?.get('bridge')?.status).toBe('done');
+    for (const part of parts) expect(useAt(s, part.id)).toBe(true);
+    expect(useAt(s, 'trukdis-05/gate')).toBe(true);
   });
 });

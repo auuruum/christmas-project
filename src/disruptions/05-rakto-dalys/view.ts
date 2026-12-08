@@ -118,7 +118,7 @@ export function showGate(ctx: RuleContext, layout: GateLayout, state: GateState)
       root.worldToLocal(lockAt);
       layout.parts.forEach((p, i) => {
         const part = kit.compact(`Key_Part_${i + 1}`);
-        part.position.set(p.x, ground(p.x, p.z) + 0.12, p.z);
+        part.position.set(p.x, partHeight(p.x, p.z), p.z);
         part.scale.setScalar(PART_SCALE);
         parts.push(part);
         root.add(part);
@@ -158,12 +158,17 @@ export function showGate(ctx: RuleContext, layout: GateLayout, state: GateState)
     }
   });
 
+  // Tight layouts can leave a part on a drift; keep it visible above the mound.
+  function partHeight(x: number, z: number): number {
+    return ground(x, z) + (ctx.zones.any(x, z, 'drift') ? 0.45 : 0.12);
+  }
+
   /** Waiting parts spin in place; a picked one hops up into the elf and is gone. */
   function updatePart(part: THREE.Group, i: number, now: number): void {
     const p = layout.parts[i];
     if (!p) return;
     const takenAt = state.taken.get(i);
-    const base = ground(p.x, p.z) + 0.12;
+    const base = partHeight(p.x, p.z);
     if (takenAt === undefined || !state.held.has(i)) {
       part.visible = true;
       part.position.set(p.x, base + Math.sin(now * 3 + i) * 0.05, p.z);
