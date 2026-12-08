@@ -71,6 +71,7 @@ export const lt = {
   'act.ring': 'Skambinti',
   'act.read': 'Skaityti',
   'act.lay': 'Pakloti',
+  'act.unlock': 'Atrakinti',
   'act.keyHint': 'Tarpas',
   'act.none': 'Veiksmas',
   'goal.lights.title': 'Žiburių kelias',
@@ -207,10 +208,11 @@ export const lt = {
     'Grinčas apsuko kelio rodykles į priešingą pusę. Užduotis: veikėjui palietus apverstą ženklą, valdymas kelioms sekundėms susikeičia: kairė tampa dešine, o dešinė – kaire.',
   'rules.trukdis05.name': 'Trys rakto dalys',
   'rules.trukdis05.description':
-    'Grinčas užrakino vartus pakeliui į šukę. Surask tris auksines rakto dalis – vartai atsivers savaime.',
+    'Grinčas užrakino vartus pakeliui į šukę. Surask tris auksines rakto dalis, nueik prie vartų ir juos atrakink.',
   'rules.trukdis05.task':
     '5 Grinčo trukdis: Grinčas paslėpė tris rakto dalis. Užduotis: vartai atsidaro tik surinkus visas tris dalis.',
   'hud.keyParts': 'Rakto dalys: {n}/{total}',
+  'hud.keyGateGo': 'Raktas surinktas – atrakink vartus!',
   'hud.keyGateOpen': 'Vartai atverti!',
 } as const;
 

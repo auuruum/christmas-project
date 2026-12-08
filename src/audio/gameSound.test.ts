@@ -119,6 +119,20 @@ describe('GameSound', () => {
     expect(count('paper')).toBe(paper + 1);
   });
 
+  it('chimes for a key part and creaks the gate open (trukdis #5)', () => {
+    const sound = new GameSound('/');
+    const sim = new Simulation({ seed: 4, globeIndex: 3, activeRules: [] });
+    sound.attach(sim, 'bridges');
+    sound.setPlaying(true);
+    const parts = count('key-part');
+    const gates = count('gate-unlock');
+    sim.events.emit('key:part', { index: 0, n: 1, total: 3 });
+    sim.events.emit('gate:unlocked', { x: 0, z: 0 });
+    sim.tick({ moveX: 0, moveZ: 0 });
+    expect(count('key-part')).toBe(parts + 1);
+    expect(count('gate-unlock')).toBe(gates + 1);
+  });
+
   it('swishes once per glide on ice instead of stepping', () => {
     const sound = new GameSound('/');
     sound.setPlaying(true);

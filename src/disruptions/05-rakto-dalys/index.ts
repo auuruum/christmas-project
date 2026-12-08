@@ -1,6 +1,6 @@
 import type { RuleDef } from '../../rules/rule';
-import { KEY_PARTS, KEY_REACH, layOutGate } from './logic';
-import { showGate } from './view';
+import { KEY_PARTS, KEY_REACH, layOutGate, UNLOCK_REACH, UNLOCK_TIME } from './logic';
+import { showGate, type GateState } from './view';
 
 const raktoDalys: RuleDef = {
   id: 'trukdis-05',
@@ -14,9 +14,9 @@ const raktoDalys: RuleDef = {
   setup(ctx) {
     const layout = layOutGate(ctx.world, ctx.rng, ctx.player);
     if (!layout) return;
-    const { x, z, r } = layout.gate;
+    const { x, z, r, dirX, dirZ } = layout.gate;
     const open = ctx.addObstacle({ x, z, r });
-    const held = new Set<number>();
+    const state: GateState = { held: new Set(), taken: new Map(), unlockedAt: null, side: 1 };
     layout.parts.forEach((p, i) => {
       ctx.interact({
         ...p,
@@ -24,19 +24,30 @@ const raktoDalys: RuleDef = {
         verb: 'act.pickup',
         radius: KEY_REACH,
         marker: false,
-        enabled: () => !held.has(i),
+        enabled: () => !state.held.has(i),
         act: () => {
-          held.add(i);
-          if (held.size === KEY_PARTS) open();
+          state.held.add(i);
+          state.taken.set(i, ctx.clock.time);
+          ctx.events.emit('key:part', { index: i, n: state.held.size, total: KEY_PARTS });
         },
       });
     });
-    showGate(
-      ctx,
-      layout,
-      (i) => held.has(i),
-      () => held.size,
-    );
+    // The whole key does nothing from afar: the elf walks to the gate and turns it in the lock.
+    ctx.interact({
+      ...layout.unlock,
+      id: 'gate',
+      verb: 'act.unlock',
+      radius: UNLOCK_REACH,
+      enabled: () => state.held.size === KEY_PARTS && state.unlockedAt === null,
+      act: () => {
+        state.unlockedAt = ctx.clock.time;
+        // The leaves swing away from the elf: +1 when he stands on the gate's -dir side.
+        state.side = (ctx.player.x - x) * dirX + (ctx.player.z - z) * dirZ <= 0 ? 1 : -1;
+        ctx.events.emit('gate:unlocked', { x, z });
+        ctx.scheduler.after(UNLOCK_TIME, open);
+      },
+    });
+    showGate(ctx, layout, state);
   },
 };
 

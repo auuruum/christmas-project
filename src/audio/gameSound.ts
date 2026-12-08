@@ -46,6 +46,8 @@ type Cue =
   | 'beacon-ignite'
   | 'fall-whoosh'
   | 'span-collapse'
+  | 'key-part'
+  | 'gate-unlock'
   | 'bridge-step'
   | 'paper';
 
@@ -81,6 +83,8 @@ const GAINS: Record<Cue, number> = {
   'beacon-ignite': 0.65,
   'fall-whoosh': 0.66,
   'span-collapse': 0.7,
+  'key-part': 0.7,
+  'gate-unlock': 0.7,
   'bridge-step': 0.12,
   paper: 0.7,
 };
@@ -154,6 +158,12 @@ export class GameSound {
         if (sim.shake.lastEvent === 'span-collapse' && sim.shake.locked) return;
         if (tick !== lastBreak) this.play('fragile-break');
         lastBreak = tick;
+      }),
+      ev.on('key:part', () => {
+        this.play('key-part');
+      }),
+      ev.on('gate:unlocked', () => {
+        this.play('gate-unlock');
       }),
       ev.on('plank:laid', () => {
         this.play('plank-lay');

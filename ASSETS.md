@@ -59,7 +59,7 @@ tik CC0 / CC-BY arba savi / DI sugeneruoti ištekliai (įrankis ir užklausa nur
 | `audio/paper.mp3`         | Paimtas laiškas: [„100 CC0 SFX“](https://opengameart.org/content/100-cc0-sfx) (OpenGameArt), `paper_02`                                                                                                                                           | rubberduck               | CC0            | Mono MP3 (`art/audio/foley.py`)                                                                                        |
 
 Tiltų modeliai (`art/blender/kit.py`): virvinių tiltų dalys, ledinės uolos, žiburiai ir medinės lentos,
-trukdžio vartai bei trys rakto dalys. Sukurta procedūriškai žemų poligonų stiliumi.
+trukdžio vartai su varstomomis durimis ir spyna bei trys rakto dalys. Sukurta procedūriškai žemų poligonų stiliumi.
 
 3-iojo gaublio melodiją, bedugnės vėją, įsiliepsnojantį žiburį ir elfo kritimą atkuria
 `python3 art/audio/globe3.py` su FFmpeg. Užklausa: naktinė styginių melodija (D-moll), bedugnės

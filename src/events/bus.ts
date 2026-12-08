@@ -64,6 +64,9 @@ export type Events = {
   'beacon:lit': { index: number; lit: number; total: number };
   /** The letter on the far pillar was taken. */
   'letter:taken': { x: number; z: number };
+  /** Trukdis #5: a key part picked up (`n` held of `total`) and the gate unlocked at (x, z). */
+  'key:part': { index: number; n: number; total: number };
+  'gate:unlocked': { x: number; z: number };
   cheer: { amount: number; total: number };
   'globe:complete': Record<string, never>;
   'shake:start': { strength: number; dirX: number; dirZ: number };

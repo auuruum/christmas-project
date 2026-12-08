@@ -2,15 +2,24 @@ import type { Rng } from '../../core/rng';
 import { canReach, passableMask, reachable } from '../../nav/reach';
 import { bridgesReach } from '../../world/bridges';
 import { TileFlag } from '../../world/grid';
+import { heightAt } from '../../world/height';
 import type { Chokepoint, Obstacle, Point, WorldData } from '../../world/types';
 
 export const KEY_PARTS = 3;
 export const KEY_REACH = 0.9;
+/** How close to the unlock spot in front of the gate the elf must stand. */
+export const UNLOCK_REACH = 0.8;
+/** Seconds from turning the key to the way being clear: the leaves swing open first. */
+export const UNLOCK_TIME = 1.4;
+/** The unlock spot lies this far beyond the gate's footprint. */
+const UNLOCK_STAND = 0.45;
 const GOAL_REACH = 1.2;
 
 export interface GateLayout {
   gate: Chokepoint & Obstacle;
   parts: Point[];
+  /** Where the elf stands to unlock the gate: on the side he can reach with it closed. */
+  unlock: Point;
 }
 
 const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
@@ -112,6 +121,27 @@ function keySpots(world: WorldData, gate: Point, reach: Uint8Array, rng: Rng): P
   return parts;
 }
 
+/** A spot in front of the gate, on a tile the elf reaches with the gate still shut. */
+function unlockSpot(world: WorldData, gate: GateLayout['gate'], reach: Uint8Array): Point | null {
+  const level = world.heights ? heightAt(world, gate.x, gate.z) : 0;
+  for (const extra of [0, 0.25, 0.5]) {
+    for (const side of [-1, 1]) {
+      const d = side * (gate.r + UNLOCK_STAND + extra);
+      const p = { x: gate.x + gate.dirX * d, z: gate.z + gate.dirZ * d };
+      if (world.heights) {
+        // Terraces: the spot's own tile, on the gate's level (not a ledge above or below).
+        const i = world.grid.worldToIndex(p.x, p.z);
+        if (i < 0 || !reach[i] || Math.abs(heightAt(world, p.x, p.z) - level) > 0.01) continue;
+      } else if (!canReach(world.grid, reach, p, UNLOCK_REACH / 2)) {
+        // Flat globes: a free tile centre close enough to stand on and still reach the lock.
+        continue;
+      }
+      return p;
+    }
+  }
+  return null;
+}
+
 /** Try alternate entrances rather than put a gate on the elf or hide a key behind it. */
 export function layOutGate(world: WorldData, rng: Rng, avoid = world.spawn): GateLayout | null {
   const candidates = world.chokepoints.length ? world.chokepoints : fallbackChokepoints(world);
@@ -139,8 +169,10 @@ export function layOutGate(world: WorldData, rng: Rng, avoid = world.spawn): Gat
     const shard = world.bridges?.bridgeShard;
     const canMend = !shard || canReach(world.grid, closed, shard, 0.9);
     const reachableKeys = canMend ? closed : floorReach(world, obstacles, false);
+    const unlock = unlockSpot(world, gate, reachableKeys);
+    if (!unlock) continue;
     const parts = keySpots(world, gate, reachableKeys, rng.fork(`parts:${gate.tile}`));
-    if (parts.length === KEY_PARTS) return { gate, parts };
+    if (parts.length === KEY_PARTS) return { gate, parts, unlock };
   }
   return null;
 }
