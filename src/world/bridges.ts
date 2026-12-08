@@ -37,7 +37,7 @@ export const BRIDGES = {
   margin: 1.3,
   /** Rock pillars besides the camp. */
   pillars: { min: 5, max: 7 },
-  /** Gaps of the broken bridge: one ice plank each. */
+  /** Gaps of the broken bridge: one wooden plank each. */
   gaps: 3,
   bridgeLength: { min: 2, max: 4 },
   fireRadius: 0.35,

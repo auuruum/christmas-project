@@ -226,7 +226,7 @@ export class BridgesView {
       mesh.receiveShadow = true;
       this.root.add(mesh);
     }
-    this.planks = this.sites.planks.map(() => kit.compact('Ice_Plank'));
+    this.planks = this.sites.planks.map(() => kit.compact('Plank'));
     this.root.add(...this.planks);
     this.fires = this.sites.beacons.map((b) => {
       const obj = kit.compact('Beacon', ['Beacon_Fire']);
@@ -276,7 +276,8 @@ export class BridgesView {
     this.sites.bridges.forEach((b, n) => {
       const angle = Math.atan2(b.dirX, b.dirZ);
       b.tiles.forEach((i, k) => {
-        const icy = b.fragile || this.sites.gaps.includes(i);
+        // Only fragile ice is blue: the mended gaps are the camp's wooden planks, safe like the rest.
+        const icy = b.fragile;
         const damage = this.sim.fragile.tiles.get(i);
         if (this.sim.isHole(i)) {
           if (damage?.stage === 'broken') {

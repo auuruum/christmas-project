@@ -59,7 +59,7 @@ export interface LetterGoalDef extends GoalBase {
   kind: 'letter';
 }
 
-/** Carry the ice planks from the camp and lay them into the broken bridge's gaps (globe 3). */
+/** Carry the wooden planks from the camp and lay them into the broken bridge's gaps (globe 3). */
 export interface RepairGoalDef extends GoalBase {
   kind: 'repair';
 }

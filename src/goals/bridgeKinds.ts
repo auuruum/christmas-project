@@ -27,7 +27,7 @@ export interface RepairRuntime extends GoalRuntime {
 }
 
 /**
- * Pataisyk tiltą (the tutorial): three ice planks lie on the camp; carried one at a time to the
+ * Pataisyk tiltą (the tutorial): three wooden planks lie on the camp; carried one at a time to the
  * broken bridge's end, each fills the next gap. The mended bridge leads to the shard. A plank
  * dropped into the abyss (the elf fell) is back where it lay.
  */

@@ -19,7 +19,7 @@ it('the kit has the bridges globe models (art/blender/kit.py)', () => {
     'Bridge_Ice_Crack',
     'Bridge_Post',
     'Bridge_Broken',
-    'Ice_Plank',
+    'Plank',
     'Beacon',
     'Beacon_Fire',
     'Cliff_Rock',

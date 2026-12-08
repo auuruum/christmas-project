@@ -16,7 +16,7 @@ for (const [name, size] of [
     await page.waitForFunction(() => window.__game?.roomReady === true);
     await page.getByRole('button', { name: 'Žaisti' }).tap();
     await page.waitForFunction(() => window.__game?.state === 'Playing');
-    await expect(page.getByText('Nešk ledo lentas prie tilto ir užpildyk tarpus.')).toBeInViewport({
+    await expect(page.getByText('Nešk lentas prie tilto ir užpildyk tarpus.')).toBeInViewport({
       ratio: 1,
     });
     await standAt(page, 'bridge/plank:0');

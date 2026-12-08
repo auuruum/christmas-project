@@ -896,7 +896,7 @@ Taisyklės gali registruoti naujus tikslų tipus.
 
 **3-iasis gaublys (12-08)** – `src/goals/globe3.ts`, rūšys `src/goals/bridgeKinds.ts`:
 
-- `repair` – „Pataisyk tiltą“ (mokomasis): 3 ledo lentos stovykloje, nešama po vieną; kiekviena
+- `repair` – „Pataisyk tiltą“ (mokomasis): 3 lentos stovykloje, nešama po vieną; kiekviena
   užpildo kitą sugriuvusio tilto tarpą (plytelė tampa grindimis). Įkritus su lenta ji grįžta į
   vietą; pataisytu tiltu – prie šukės ant pirmojo stulpo.
 - `beacons` – „Signaliniai žiburiai“: 3 žiburiai ant viršūnių; uždegus visus spinduliai susikerta
