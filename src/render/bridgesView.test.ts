@@ -4,7 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { globeShape } from '../globe/gameGlobe';
-import { Simulation } from '../sim/simulation';
+import { solveGoal } from '../debug/autoplay';
+import { IDLE, Simulation } from '../sim/simulation';
 import { generateBridges } from '../world/bridges';
 import { BridgesView } from './bridgesView';
 import { disposeTree } from './dispose';
@@ -57,5 +58,30 @@ describe('the bridges level inside its snow globe', () => {
       disposeTree(view.root);
       expect(worst, `seed ${seed}`).toEqual({ out: 0, below: 0, name: '' });
     }
+  });
+
+  it('the taken letter hops up into the elf, then is gone', () => {
+    const sim = new Simulation({ seed: 13, globeIndex: 3, rules: [] });
+    const sites = sim.world.bridges;
+    if (!sites) throw new Error('no bridges');
+    const view = new BridgesView(sim, kit);
+    const letter = view.root.getObjectByName('Letter');
+    if (!letter) throw new Error('no letter');
+    solveGoal(sim, 'bridge');
+    view.update(0.1, false);
+    expect(letter.visible).toBe(true);
+    const elf = new THREE.Object3D();
+    sim.teleport(sites.letter.x, sites.letter.z);
+    sim.tick(IDLE);
+    sim.tick(IDLE);
+    elf.position.set(sim.player.x, sim.player.y, sim.player.z);
+    const from = letter.position.clone();
+    view.update(0.3, false, undefined, elf);
+    // Half way: still there, higher than where it lay, on its way up to the elf.
+    expect(letter.visible).toBe(true);
+    expect(letter.position.y).toBeGreaterThan(from.y);
+    view.update(0.4, false, undefined, elf);
+    expect(letter.visible).toBe(false);
+    disposeTree(view.root);
   });
 });

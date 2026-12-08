@@ -89,6 +89,10 @@ function terrain(world: WorldData, { tiles, rim = false }: TerrainOptions) {
   return mesh;
 }
 
+const LETTER_SCALE = 2.2;
+/** Seconds the taken letter flies up into the elf. */
+const LETTER_PICKUP_TIME = 0.6;
+
 const DECKS = ['Bridge_Plank', 'Bridge_Ice', 'Bridge_Ice_Crack', 'Bridge_Broken'] as const;
 type Deck = (typeof DECKS)[number];
 
@@ -111,6 +115,10 @@ export class BridgesView {
   private readonly ray = new THREE.Ray();
   private readonly hit = new THREE.Vector3();
   private time = 0;
+  /** View time the letter was taken (-1: still on its pillar). */
+  private letterTakenAt = -1;
+  private readonly letterFrom = new THREE.Vector3();
+  private readonly letterTo = new THREE.Vector3();
 
   constructor(
     private readonly sim: Simulation,
@@ -256,7 +264,7 @@ export class BridgesView {
       return beam;
     });
     this.letter = kit.compact('Letter');
-    this.letter.scale.setScalar(2.2);
+    this.letter.scale.setScalar(LETTER_SCALE);
     this.root.add(this.letter);
     this.update(0, false);
   }
@@ -336,7 +344,11 @@ export class BridgesView {
     });
     const letter = this.sim.goals?.farLetter()?.state;
     this.letter.visible = !!letter && !letter.taken && this.sim.goals.isActive('letter');
-    if (letter) {
+    if (letter?.taken) {
+      this.takeLetter(dt, elf);
+    } else if (letter) {
+      this.letterTakenAt = -1;
+      this.letter.scale.setScalar(LETTER_SCALE);
       const f = letter.flight;
       const world = this.sim.world;
       let y = heightAt(world, letter.x, letter.z);
@@ -350,6 +362,26 @@ export class BridgesView {
       this.letter.rotation.y += dt * (f ? 5 : 0.6);
     }
     if (camera && elf) this.fade(camera, elf, dt, cheap);
+  }
+
+  /** The taken letter hops up into the elf's hands, spinning and folding away. */
+  private takeLetter(dt: number, elf?: THREE.Object3D): void {
+    if (this.letterTakenAt < 0) {
+      // Taken during this frame: it has been on its way for this frame's time already.
+      this.letterTakenAt = this.time - dt;
+      this.letterFrom.copy(this.letter.position);
+    }
+    const k = (this.time - this.letterTakenAt) / LETTER_PICKUP_TIME;
+    this.letter.visible = k < 1;
+    if (k >= 1) return;
+    const to = this.letterTo.copy(elf?.position ?? this.letterFrom);
+    to.y += 0.8;
+    const ease = 1 - (1 - k) ** 3;
+    this.letter.position.lerpVectors(this.letterFrom, to, ease);
+    this.letter.position.y += Math.sin(Math.PI * k) * 0.7;
+    this.letter.rotation.y += dt * 16;
+    this.letter.rotation.z = k * Math.PI;
+    this.letter.scale.setScalar(LETTER_SCALE * (1 + 0.4 * Math.sin(Math.PI * k)) * (1 - k * k));
   }
 
   private fade(camera: THREE.Camera, elf: THREE.Object3D, dt: number, cheap: boolean): void {
