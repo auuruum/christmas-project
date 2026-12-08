@@ -722,8 +722,6 @@ function chokepoints(d: Draft): Chokepoint[] {
   };
   const out: Chokepoint[] = [];
   d.bridges.forEach((b, k) => {
-    // The broken bridge is the way to everything (goal 1 mends it): not a place for a gate.
-    if (k === 0) return;
     const first = b.tiles[0] as number;
     out.push({
       kind: 'bridge',
@@ -731,7 +729,7 @@ function chokepoints(d: Draft): Chokepoint[] {
       tile: first,
       dirX: b.dirX,
       dirZ: b.dirZ,
-      guards: guards(b.to, true),
+      guards: k === 0 ? ['bridge', ...guards(b.to, true)] : guards(b.to, true),
     });
   });
   d.pillars.forEach((p, k) => {
@@ -777,18 +775,15 @@ export function bridgesReach(
   obstacles: readonly Obstacle[] = world.obstacles,
 ): Uint8Array {
   const { grid } = world;
-  const later = mended ? world.laterFloor : [];
-  for (const i of later) {
+  const later = mended ? world.laterFloor.map((i) => [i, grid.flags[i] ?? 0] as const) : [];
+  for (const [i] of later) {
     grid.setFlag(i, TileFlag.Chasm, false);
     grid.setFlag(i, TileFlag.Walkable, true);
   }
   try {
     return reachable(grid, passableMask(grid, obstacles), world.spawn, heightStep(world));
   } finally {
-    for (const i of later) {
-      grid.setFlag(i, TileFlag.Walkable, false);
-      grid.setFlag(i, TileFlag.Chasm, true);
-    }
+    for (const [i, flags] of later) grid.flags[i] = flags;
   }
 }
 

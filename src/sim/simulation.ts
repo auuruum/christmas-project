@@ -76,7 +76,7 @@ export interface SimOptions {
   seed: number;
   globeIndex?: number;
   rules?: readonly RuleDef[];
-  /** Rule ids to activate; defaults to every curse unlocked for this globe. */
+  /** Rule ids to activate; defaults to the eligible curses within this globe's limit. */
   activeRules?: readonly string[];
   view?: ViewHost;
   /** A prebuilt world (tests); defaults to the generator for this seed. */
@@ -170,7 +170,7 @@ export class Simulation {
         : null;
     this.shake = new ShakeDirector(this);
     this.rules = new RuleManager(this, opts.rules ?? [], opts.view);
-    for (const id of opts.activeRules ?? this.rules.unlockedFor(this.globeIndex)) {
+    for (const id of opts.activeRules ?? this.rules.defaultActiveFor(this.globeIndex)) {
       this.rules.activate(id);
     }
   }

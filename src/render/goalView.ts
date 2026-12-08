@@ -299,7 +299,7 @@ export class GoalView {
     const bob = Math.sin(this.time * 3) * 0.12;
     for (const it of this.sim.interactions.all()) {
       if (n >= MAX_BEACONS) break;
-      if (it.id.includes('/house:') || !it.enabled()) continue;
+      if (it.marker === false || it.id.includes('/house:') || !it.enabled()) continue;
       m.makeRotationY(this.time * 1.5);
       const ground = heightAt(this.sim.world, it.x, it.z);
       m.setPosition(it.x, ground + BEACON_Y + bob, it.z);

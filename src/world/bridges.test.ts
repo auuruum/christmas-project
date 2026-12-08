@@ -205,7 +205,8 @@ describe('generateBridges', () => {
       const w = generateBridges({ seed });
       const s = sitesOf(w);
       const bridges = w.chokepoints.filter((c) => c.kind === 'bridge');
-      expect(bridges).toHaveLength(s.bridges.length - 1);
+      expect(bridges).toHaveLength(s.bridges.length);
+      expect(bridges[0]?.guards).toContain('bridge');
       expect(bridges.some((c) => c.guards.includes('letter'))).toBe(true);
       expect(bridges.some((c) => c.guards.includes('beacons'))).toBe(true);
       // Closing a chokepoint that guards nothing leaves every goal reachable.

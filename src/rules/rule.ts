@@ -6,7 +6,8 @@ import type { InputFrame, InputTransform } from '../input/actions';
 import type { StringKey } from '../i18n';
 import type { StatModifier } from '../stats/stats';
 import type { Zone, ZoneQuery, ZoneSpec } from '../zones/zones';
-import type { WorldData } from '../world/flatWorld';
+import type { Obstacle, WorldData } from '../world/types';
+import type { Interactable } from '../sim/interact';
 import type { SimClock } from '../sim/clock';
 import type { Scheduler } from '../sim/scheduler';
 
@@ -67,6 +68,10 @@ export interface RuleContext {
     remove(id: string): void;
   };
   readonly view: RuleViewContext | undefined;
+  /** Registers a namespaced action, shared by keyboard and touch. */
+  interact(item: Interactable): void;
+  /** A solid footprint, removed at teardown or by calling the returned function. */
+  addObstacle(obstacle: Obstacle): () => void;
   /** Events are delivered at the end of the tick they were emitted in. */
   readonly events: {
     on<K extends EventKey>(key: K, fn: EventHandler<K>): void;

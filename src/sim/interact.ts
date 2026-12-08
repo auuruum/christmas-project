@@ -9,6 +9,8 @@ export interface Interactable {
   radius: number;
   /** Verb on the prompt and the touch button, e.g. „Uždegti“. */
   verb: StringKey;
+  /** Whether the view should float a navigation marker over this action. */
+  marker?: boolean;
   enabled(): boolean;
   act(): void;
 }
