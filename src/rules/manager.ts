@@ -38,6 +38,15 @@ export class RuleManager {
       .sort();
   }
 
+  /** The newest eligible curses fit into 3/4/5/6 slots; other rules do not use a slot. */
+  defaultActiveFor(globeIndex: number): string[] {
+    const unlocked = this.unlockedFor(globeIndex);
+    const limit = Math.max(3, Math.min(6, globeIndex + 2));
+    const curses = unlocked.filter((id) => this.defs.get(id)?.kind === 'disruption');
+    const sleeping = new Set(curses.slice(0, Math.max(0, curses.length - limit)));
+    return unlocked.filter((id) => !sleeping.has(id));
+  }
+
   activate(id: string): void {
     if (this.active.has(id)) return;
     const def = this.defs.get(id);
@@ -116,6 +125,40 @@ export class RuleManager {
         },
         at: (x, z, tag) => sim.zones.at(x, z, tag),
         any: (x, z, tag) => sim.zones.any(x, z, tag),
+      },
+      interact: (item) => {
+        live();
+        const name = `${id}/${item.id}`;
+        const remove = sim.interactions.add({
+          id: name,
+          get x() {
+            return item.x;
+          },
+          get z() {
+            return item.z;
+          },
+          radius: item.radius,
+          verb: item.verb,
+          ...(item.marker === undefined ? {} : { marker: item.marker }),
+          enabled: () => item.enabled(),
+          act: () => {
+            item.act();
+          },
+        });
+        d.add(() => {
+          remove();
+          if (sim.focus?.id === name) sim.focus = null;
+        });
+      },
+      addObstacle: (obstacle) => {
+        live();
+        const footprint = { ...obstacle };
+        const obstacles = sim.world.obstacles;
+        obstacles.push(footprint);
+        return d.add(() => {
+          const i = obstacles.indexOf(footprint);
+          if (i !== -1) obstacles.splice(i, 1);
+        });
       },
       view: view && {
         addToWorld: (obj) => {

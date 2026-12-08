@@ -37,6 +37,51 @@ describe('RuleManager', () => {
     expect(sim.stats.get('player.moveSpeed')).toBe(2);
   });
 
+  it('owns interactables and removable obstacles', () => {
+    let used = 0;
+    let open = () => {};
+    const r = rule('example', (ctx) => {
+      open = ctx.addObstacle({ x: 2, z: 2, r: 0.6 });
+      ctx.interact({
+        id: 'key',
+        ...ctx.world.spawn,
+        radius: 1,
+        verb: 'act.pickup',
+        enabled: () => true,
+        act: () => {
+          used++;
+        },
+      });
+    });
+    const sim = new Simulation({ seed: 1, rules: [r], activeRules: [] });
+    const original = [...sim.world.obstacles];
+    sim.rules.activate('example');
+    expect(sim.world.obstacles).toHaveLength(original.length + 1);
+    sim.tick({ moveX: 0, moveZ: 0, pressed: new Set(['interact']) });
+    expect(used).toBe(1);
+    expect(sim.focus?.id).toBe('example/key');
+    open();
+    open();
+    expect(sim.world.obstacles).toEqual(original);
+    sim.rules.deactivate('example');
+    expect(sim.interactions.get('example/key')).toBeUndefined();
+    expect(sim.focus).toBeNull();
+    sim.rules.activate('example');
+    sim.rules.deactivate('example');
+    expect(sim.world.obstacles).toEqual(original);
+  });
+
+  it('defaults to at most five eligible curses in globe 3, keeping the newest', () => {
+    const rules: RuleDef[] = Array.from({ length: 7 }, (_, i) => ({
+      ...rule(`curse-${i}`, () => undefined),
+      kind: 'disruption',
+      activation: { fromGlobe: i === 6 ? 4 : 1 },
+    }));
+    const sim = new Simulation({ seed: 0, globeIndex: 3, rules });
+    expect(sim.rules.activeIds()).toEqual(['curse-1', 'curse-2', 'curse-3', 'curse-4', 'curse-5']);
+    expect(sim.rules.unlockedFor(3)).toHaveLength(6);
+  });
+
   it("doesn't let a rule remove another rule's zones", () => {
     let otherZone = '';
     const a = rule('a', (ctx) => {
