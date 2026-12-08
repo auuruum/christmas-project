@@ -45,6 +45,27 @@ export function globeShape(gridRadius: number): GlobeShape {
   };
 }
 
+/** What the level keeps between itself and the inside of the glass, metres. */
+const BOWL_INSET = 0.15;
+
+/**
+ * The lowest point inside the ball above (x, z): the glass bowl, or the cap at the pedestal
+ * collar under its middle. A level that digs below the ground (the abyss of globe 3) must stop
+ * here, or its cliffs would come out through the glass and the stand.
+ */
+export function bowlFloor(shape: GlobeShape, x: number, z: number): number {
+  const r = shape.domeRadius - BOWL_INSET;
+  const d2 = r * r - x * x - z * z;
+  if (d2 <= 0) return shape.domeY;
+  return Math.max(shape.collarY + BOWL_INSET, shape.domeY - Math.sqrt(d2));
+}
+
+/** Radius of the inside of the ball at height y (0 at and beyond its top and bottom). */
+export function bowlRadius(shape: GlobeShape, y: number): number {
+  const r = shape.domeRadius - BOWL_INSET;
+  return Math.sqrt(Math.max(0, r * r - (y - shape.domeY) ** 2));
+}
+
 interface Flake {
   x: number;
   y: number;
