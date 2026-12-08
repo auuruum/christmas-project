@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../../core/rng';
 import { solveGoal, useAt, waitForShake } from '../../debug/autoplay';
-import { reachable, passableMask } from '../../nav/reach';
+import { canReach, reachable, passableMask } from '../../nav/reach';
 import { Simulation } from '../../sim/simulation';
 import { bridgesReach } from '../../world/bridges';
-import { layOutGate } from './logic';
+import { layOutGate, UNLOCK_TIME } from './logic';
 import rule from '.';
 
 const ID = rule.id;
@@ -17,13 +17,23 @@ function run(globeIndex = 3, seed = 12345): Simulation {
 const keyCount = (sim: Simulation): number =>
   [...sim.interactions.all()].filter((it) => it.id.startsWith(KEY) && it.enabled()).length;
 
+const GATE = `${ID}/gate`;
+const canUnlock = (sim: Simulation): boolean => !!sim.interactions.get(GATE)?.enabled();
+
+/** Turns the key in the gate's lock and waits for the leaves to swing open. */
+function unlock(sim: Simulation): void {
+  expect(useAt(sim, GATE)).toBe(true);
+  sim.advance(Math.ceil(UNLOCK_TIME * 60) + 1);
+}
+
 describe('trukdis-05', () => {
-  it('only opens the gate after three distinct parts; parts survive falls, respawns and shakes', () => {
+  it('opens only when the elf turns all three parts in the lock; parts survive falls and shakes', () => {
     const s = run();
     const { obstacles } = s.world;
     const gate = obstacles.at(-1);
     expect(gate).toBeDefined();
     expect(keyCount(s)).toBe(3);
+    expect(canUnlock(s)).toBe(false);
     expect(useAt(s, `${KEY}0`)).toBe(true);
     expect(useAt(s, `${KEY}0`)).toBe(false);
     s.respawn('fell');
@@ -31,13 +41,34 @@ describe('trukdis-05', () => {
     s.shake.force('span-collapse');
     waitForShake(s);
     expect(keyCount(s)).toBe(2);
-    expect(obstacles.at(-1)).toBe(gate);
     expect(useAt(s, `${KEY}2`)).toBe(true);
-    expect(keyCount(s)).toBe(1);
-    expect(obstacles.at(-1)).toBe(gate);
     expect(useAt(s, `${KEY}1`)).toBe(true);
     expect(keyCount(s)).toBe(0);
+    // A whole key does nothing from afar: the gate still stands until the elf unlocks it.
+    s.advance(300);
+    expect(obstacles.at(-1)).toBe(gate);
+    expect(canUnlock(s)).toBe(true);
+    expect(useAt(s, GATE)).toBe(true);
+    expect(canUnlock(s)).toBe(false);
+    // The leaves swing open first; only then is the way clear.
+    s.advance(Math.floor(UNLOCK_TIME * 60) - 2);
+    expect(obstacles.at(-1)).toBe(gate);
+    s.advance(4);
     expect(obstacles.at(-1)).not.toBe(gate);
+  });
+
+  it('the lock can only be turned standing at the gate', () => {
+    const s = run();
+    for (let i = 0; i < 3; i++) expect(useAt(s, `${KEY}${i}`)).toBe(true);
+    const gate = s.interactions.get(GATE);
+    if (!gate) throw new Error('No gate action');
+    s.teleport(s.world.spawn.x, s.world.spawn.z);
+    expect(Math.hypot(gate.x - s.player.x, gate.z - s.player.z)).toBeGreaterThan(gate.radius);
+    const before = s.world.obstacles.length;
+    s.tick({ moveX: 0, moveZ: 0, pressed: new Set(['interact']) });
+    s.advance(Math.ceil(UNLOCK_TIME * 60) + 1);
+    expect(s.world.obstacles).toHaveLength(before);
+    expect(canUnlock(s)).toBe(true);
   });
 
   it('switching off removes the closed gate and all three actions; reactivation starts fresh', () => {
@@ -47,7 +78,7 @@ describe('trukdis-05', () => {
     expect(useAt(s, `${KEY}0`)).toBe(true);
     s.rules.deactivate(ID);
     expect(s.world.obstacles).toHaveLength(withGate - 1);
-    expect([...s.interactions.all()].filter((it) => it.id.startsWith(KEY))).toEqual([]);
+    expect([...s.interactions.all()].filter((it) => it.id.startsWith(`${ID}/`))).toEqual([]);
     s.rules.activate(ID);
     expect(s.world.obstacles).toHaveLength(withGate);
     expect(keyCount(s)).toBe(3);
@@ -69,6 +100,13 @@ describe('trukdis-05', () => {
           if (!part) throw new Error('No key');
           expect(reach[w.grid.worldToIndex(part.x, part.z)]).toBe(1);
         }
+        // The elf can also reach the spot in front of the closed gate to unlock it.
+        const lock = s.interactions.get(GATE);
+        if (!lock) throw new Error('No gate action');
+        const stand = w.heights
+          ? reach[w.grid.worldToIndex(lock.x, lock.z)] === 1
+          : canReach(w.grid, reach, lock, lock.radius / 2);
+        expect(stand, `globe ${globeIndex}, seed ${seed}`).toBe(true);
       }
     }
   });
@@ -93,6 +131,8 @@ describe('trukdis-05', () => {
     };
     expect(walk()).toBeLessThan(0);
     for (let i = 0; i < 3; i++) expect(useAt(live, `${KEY}${i}`)).toBe(true);
+    expect(walk()).toBeLessThan(0);
+    unlock(live);
     expect(walk()).toBeGreaterThan(0.5);
   });
 

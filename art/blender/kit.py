@@ -19,8 +19,8 @@ Globe 3, the crumbling ice bridges (a bridge tile runs along y, its deck top at 
   Bridge_Plank (rope bridge tile), Bridge_Ice (fragile ice tile), Bridge_Ice_Crack (cracks laid
   over a cracked tile), Bridge_Post (rope post at a bridge's end), Bridge_Broken (torn end hanging
   into the abyss, the gap towards -y), Plank (the wooden plank the elf carries), Beacon
-  (+ Beacon_Fire: hidden until lit), Cliff_Rock, Ice_Spire, Gate (+ Gate_Door: hinge at its left
-  edge) and Key_Part_1..3 (trukdis #5)
+  (+ Beacon_Fire: hidden until lit), Cliff_Rock, Ice_Spire, Gate (+ Gate_Door_L / Gate_Door_R:
+  origins at their hinges, Gate_Lock, Gate_Shackle) and Key_Part_1..3 (trukdis #5)
 """
 
 import math
@@ -762,25 +762,83 @@ def bridges_props():
                          rng=rng, jit=0.02))
     asset(lp.join("Ice_Spire", spires))
 
-    # Trukdis #5: a gate across a bridge's end and the three parts of its key.
-    gate = [lp.box("GA_l", "rockCold", (0.22, 0.22, 1.25), loc=(-0.56, 0, 0)),
-            lp.box("GA_r", "rockCold", (0.22, 0.22, 1.25), loc=(0.56, 0, 0)),
-            lp.ico("GA_lsnow", "snow", 0.14, 1, loc=(-0.56, 0, 1.25), scale=(1.1, 1.1, 0.5),
+    # Trukdis #5: the Grinch's gate across a way and the three parts of its key. The frame stays;
+    # the two leaves swing open from their pillars and the padlock with its chain drops away.
+    gate = []
+    for side in (-1, 1):
+        x = side * 0.58
+        gate += [
+            lp.box(f"GA_foot{side}", "rockCold", (0.36, 0.36, 0.14), loc=(x, 0, 0)),
+            lp.box(f"GA_pillar{side}", "rockColdLight", (0.24, 0.24, 1.3), loc=(x, 0, 0.14)),
+            lp.box(f"GA_band{side}", "iron", (0.27, 0.27, 0.06), loc=(x, 0, 0.95)),
+            lp.box(f"GA_band_lo{side}", "iron", (0.27, 0.27, 0.05), loc=(x, 0, 0.3)),
+            lp.cone(f"GA_cap{side}", "rockCold", 0.21, 0.07, 0.16, sides=4, loc=(x, 0, 1.44),
+                    rot=(0, 0, math.pi / 4)),
+            lp.ico(f"GA_snow{side}", "snow", 0.14, 1, loc=(x, 0, 1.6), scale=(1.1, 1.1, 0.4),
                    rng=rng, jit=0.01),
-            lp.ico("GA_rsnow", "snow", 0.14, 1, loc=(0.56, 0, 1.25), scale=(1.1, 1.1, 0.5),
-                   rng=rng, jit=0.01),
-            lp.box("GA_arch", "grinchDark", (1.34, 0.12, 0.1), loc=(0, 0, 1.25))]
+        ]
+        for k in range(3):
+            gate.append(lp.cone(f"GA_icicle{side}{k}", "iceBridge", 0.025, 0.0, 0.16 + 0.05 * k,
+                                sides=4, loc=(x - 0.07 + 0.07 * k, -0.14, 1.28),
+                                rot=(math.pi, 0, 0)))
+    # Iron arch between the pillar tops: a half ring of quads (each a convex prism).
+    n = 8
+    for k in range(n):
+        pts = []
+        for a_, rx, rz in ((k, 0.6, 0.36), (k + 1, 0.6, 0.36), (k + 1, 0.5, 0.27), (k, 0.5, 0.27)):
+            t = math.pi * a_ / n
+            pts.append((-math.cos(t) * rx, 1.42 + math.sin(t) * rz))
+        gate.append(lp.prism(f"GA_arch{k}", "iron" if k % 2 else "grinchDark", pts, 0.1))
+    gate.append(lp.torus("GA_emblem_ring", "gold", 0.1, 0.022, seg=12, sides=4,
+                         rot=(math.pi / 2, 0, 0), loc=(0, 0, 1.86)))
+    gate.append(lp.ico("GA_emblem", "grinch", 0.075, 1, loc=(0, 0, 1.86), scale=(1, 0.6, 1)))
     frame = lp.join("Gate", gate)
-    door = [lp.box("GD_top", "iron", (0.9, 0.06, 0.06), loc=(0.45, 0, 1.0)),
-            lp.box("GD_bot", "iron", (0.9, 0.06, 0.06), loc=(0.45, 0, 0.12))]
-    for k in range(5):
-        door.append(lp.box(f"GD_bar{k}", "iron", (0.045, 0.045, 0.95),
-                           loc=(0.08 + k * 0.19, 0, 0.1)))
-    door.append(lp.box("GD_lock", "grinch", (0.2, 0.1, 0.24), loc=(0.82, 0, 0.45)))
-    door.append(lp.box("GD_hole", "coal", (0.05, 0.11, 0.09), loc=(0.82, 0, 0.53)))
-    hinge = lp.join("Gate_Door", door)
-    hinge.location = (-0.45, 0, 0)
-    lp.parent(hinge, frame)
+
+    def leaf(name, sign):
+        """One door leaf; its hinge (the object's origin) is at its pillar, it reaches to x = 0."""
+        w = 0.46
+        parts = [lp.box(f"{name}_stile", "iron", (0.06, 0.06, 1.1), loc=(sign * 0.03, 0, 0.05)),
+                 lp.box(f"{name}_edge", "iron", (0.06, 0.07, 1.1), loc=(sign * (w - 0.03), 0, 0.05))]
+        for z in (0.08, 0.55, 1.02):
+            parts.append(lp.box(f"{name}_rail{z}", "iron", (w, 0.05, 0.05),
+                                loc=(sign * w / 2, 0, z)))
+        for k in range(3):
+            x = sign * (0.12 + k * 0.11)
+            parts.append(lp.box(f"{name}_bar{k}", "iron", (0.035, 0.035, 1.05), loc=(x, 0, 0.08)))
+            parts.append(lp.cone(f"{name}_tip{k}", "gold", 0.04, 0.0, 0.13, sides=4,
+                                 loc=(x, 0, 1.12)))
+        # A diagonal brace and a curl of iron in the lower panel.
+        parts.append(lp.box(f"{name}_brace", "iron", (0.035, 0.035, 0.62),
+                            loc=(sign * 0.04, 0, 0.1), rot=(0, sign * 0.62, 0)))
+        parts.append(lp.torus(f"{name}_curl", "iron", 0.07, 0.014, seg=10, sides=4,
+                              rot=(math.pi / 2, 0, 0), loc=(sign * 0.23, 0, 0.8)))
+        parts.append(lp.box(f"{name}_plate", "grinchDark", (0.1, 0.09, 0.28),
+                            loc=(sign * (w - 0.06), 0, 0.36)))
+        ob = lp.join(name, parts)
+        ob.location = (-sign * w, 0, 0)
+        lp.parent(ob, frame)
+        return ob
+
+    leaf("Gate_Door_L", 1)
+    leaf("Gate_Door_R", -1)
+
+    # The padlock hangs on a chain across both leaves, with three key slots on each face.
+    lock = [lp.box("GL_body", "gold", (0.26, 0.15, 0.24), loc=(0, 0, 0.36)),
+            lp.box("GL_band", "brass", (0.28, 0.16, 0.04), loc=(0, 0, 0.5))]
+    for face in (-1, 1):
+        for k, (x, z) in enumerate(((-0.07, 0.44), (0.07, 0.44), (0, 0.4))):
+            lock.append(lp.box(f"GL_slot{face}{k}", "coal", (0.04, 0.02, 0.05),
+                               loc=(x, face * 0.075, z)))
+        lock.append(lp.ico(f"GL_gem{face}", "grinch", 0.03, 1, loc=(0, face * 0.08, 0.5)))
+    for k in range(9):
+        x = -0.4 + k * 0.1
+        lock.append(lp.torus(f"GL_link{k}", "iron", 0.045, 0.012, seg=8, sides=4,
+                             loc=(x, 0, 0.56), rot=(math.pi / 2 if k % 2 else 0, 0, 0)))
+    padlock = lp.join("Gate_Lock", lock)
+    lp.parent(padlock, frame)
+    shackle = [lp.torus("GS_ring", "iron", 0.085, 0.022, seg=12, sides=5,
+                        rot=(math.pi / 2, 0, 0), loc=(0, 0, 0.6))]
+    lp.parent(lp.join("Gate_Shackle", shackle), frame)
     asset(frame)
 
     asset(lp.join("Key_Part_1", [
