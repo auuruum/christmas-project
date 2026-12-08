@@ -14,9 +14,9 @@ Būsenos: `planuojama` · `daroma` · `atlikta (plona)` (minimali versija) · `a
 | 2   | 2026-12-03 | Varvekliai       | Veikėjui priartėjus, varveklis sudreba ir po sekundės nukrenta.                                                 | Po uolų iškyšomis kabo varvekliai; priėjus per 1,6 m varveklis dreba lygiai 1,0 s ir krenta; pataikęs apsvaigina 0,5 s ir atmeta                                                      | Nuo 4-ojo gaublio (Grinčo ola); 1-ajame – katalogas → „Išbandyti“; prie uolų              | `src/disruptions/02-varvekliai/`       | [`667160f`](https://github.com/crastinator/christmas-project/commit/667160f) | atlikta (plona) |
 | 3   | 2026-12-04 | Anglių lietus    | Anglis sudūžta ir kelias sekundes ekranas aptemsta.                                                             | Grinčas kas 12–18 s per kupolą meta 1–3 anglis; ≤ 6 m nuo elfo sudužusi anglis pakelia dūmus ir ekranas lygiai 3 s aptemsta (iki 35 % matomumo, niekada juodai)                       | Visi gaubliai, kai prakeiksmas aktyvus; pirmas sviedinys po 6 s, šalia elfo               | `src/disruptions/03-angliu-lietus/`    | [`69ad4c7`](https://github.com/crastinator/christmas-project/commit/69ad4c7) | atlikta (plona) |
 | 4   | 2026-12-05 | Apversti ženklai | Veikėjui palietus apverstą ženklą, valdymas kelioms sekundėms susikeičia: kairė tampa dešine, o dešinė – kaire. | Grinčas gaublyje pastatė 3 kelio rodykles aukštyn kojomis; užlipus ant ženklo ekrano kairė ir dešinė susikeičia lygiai 5 s (aukštyn / žemyn nesikeičia), po to ženklai 3 s nebeveikia | Visi gaubliai, kai prakeiksmas aktyvus; ženklai dažniausiai ant kelių, ≥ 4 m nuo pradžios | `src/disruptions/04-apversti-zenklai/` | [`d6b95dd`](https://github.com/crastinator/christmas-project/commit/d6b95dd) | atlikta (plona) |
-| 5   | 2026-12-06 |                  |                                                                                                                 |                                                                                                                                                                                       |                                                                                           |                                        |                                                                              |                 |
-| 6   | 2026-12-07 |                  |                                                                                                                 |                                                                                                                                                                                       |                                                                                           |                                        |                                                                              |                 |
-| 7   | 2026-12-08 |                  |                                                                                                                 |                                                                                                                                                                                       |                                                                                           |                                        |                                                                              |                 |
+| 5   | 2026-12-06 | Trys rakto dalys | Vartai atsidaro tik surinkus visas tris dalis.                                                                  | Vartai užstoja kelią į užduoties vietą; trys dalys pasiekiamos prieš juos.                                                                                                            | Nuo 3-iojo gaublio; 1-ajame – „Išbandyti“.                                                | `src/disruptions/05-rakto-dalys/`      | –                                                                            | atlikta (plona) |
+| 6   | 2026-12-07 |                  | Saugu eiti tik žaliais Grinčo pėdsakais, o kitur ledas lūžta.                                                   |                                                                                                                                                                                       |                                                                                           |                                        |                                                                              | planuojama      |
+| 7   | 2026-12-08 |                  | Paimta netikra šukė pavirsta anglimi, o šalia pasirodo raštelis su užuomina apie tai, kas nutiko prieš 50 metų. |                                                                                                                                                                                       |                                                                                           |                                        |                                                                              | planuojama      |
 | 8   | 2026-12-09 |                  |                                                                                                                 |                                                                                                                                                                                       |                                                                                           |                                        |                                                                              |                 |
 | 9   | 2026-12-10 |                  |                                                                                                                 |                                                                                                                                                                                       |                                                                                           |                                        |                                                                              |                 |
 | 10  | 2026-12-11 |                  |                                                                                                                 |                                                                                                                                                                                       |                                                                                           |                                        |                                                                              |                 |
@@ -233,3 +233,38 @@ Būsenos: `planuojama` · `daroma` · `atlikta (plona)` (minimali versija) · `a
 - **Būsena:** atlikta (plona)
 - **Gilinti vėliau:** Grinčas per purtymą apsuka ženklus kitur; ženklo girgždesys; ant sniego
   lieka rodyklės pėdsakas; palaiminimas „Kompasas“ ženklus atitaiso.
+
+## #5 – Trys rakto dalys
+
+- **Data:** 2026-12-06
+- **Originali užduotis:**
+  > 5 Grinčo trukdis: Grinčas paslėpė tris rakto dalis. Užduotis: vartai atsidaro tik surinkus visas tris dalis.
+- **Ką reikia padaryti pažodžiui:** rasti tris atskiras rakto dalis; vartai nepraeina, kol trūksta bent vienos.
+- **Mūsų interpretacija:** Grinčas užrakina vartus prie tilto įėjimo, namelio durų arba virš vieno
+  ežero rašto taško. Už vartų lieka bent viena užduočiai būtina vieta. Algoritmas patikrina, kad visos
+  trys dalys pasiekiamos neperėjus pro vartus. Tiltuose dalys išmėtytos ant stulpų; jeigu vartai
+  užtveria pirmąjį tiltą, visos trys dalys randamos stovykloje.
+- **Kur žaidime:** nuo 3-iojo gaublio, kur vartams tinka siauro tilto įėjimas ir lieka vietos
+  trims ankstesniems prakeiksmams. Taip pirmojo gaublio mokomoji dalis lieka neapkrauta ir #1,
+  #3, #4 telpa į jo trijų prakeiksmų ribą. Katalogas → „Išbandyti“ leidžia žaisti tik su šiuo
+  prakeiksmu miške. Vartai ir dalys veikia ir ežeruose, jei prakeiksmas įjungtas derinimui.
+- **Kaip įveikti:** surink auksines dalis klavišu Tarpas / Enter arba bakstelėjęs „Paimti“.
+  Jų neatima nei purtymas, nei kritimas, nei grįžimas prie laužo.
+- **Priėmimo kriterijus:** esant 0, 1 arba 2 dalims vartai tebėra kliūtis; tik paėmus trečią
+  jie atsiveria. Tos pačios dalies negalima paimti dukart. Išjungus taisyklę nelieka nei kliūties,
+  nei dalių. Testai tikrina pasiekiamumą 100 sėklų kiekviename gaublyje, katalogą, klaviatūrą ir lietimą.
+- **Failai:** `src/disruptions/05-rakto-dalys/`, `tests/e2e/trukdis-05.spec.ts`,
+  `tests/e2e/trukdis-05-mobile.spec.ts`, `src/i18n/lt.ts`.
+- **Būsena:** atlikta (plona).
+
+## #6 – 2026-12-07
+
+> 6 Grinčo trukdis: Grinčas palieka pėdsakus ant ledo. Užduotis: saugu eiti tik žaliais Grinčo pėdsakais, o kitur ledas lūžta.
+
+**Būsena:** planuojama.
+
+## #7 – 2026-12-08
+
+> 7 Grinčo trukdis: Grinčas sumaišė šukes. Užduotis: paimta netikra šukė pavirsta anglimi, o šalia pasirodo raštelis su užuomina apie tai, kas nutiko prieš 50 metų.
+
+**Būsena:** planuojama.

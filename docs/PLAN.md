@@ -127,8 +127,8 @@ Kiekvienas atliktas tikslas atveria vieną žvaigždės šukę: 4 gaubliai × 3 
   kiekvieną.
 
 Dabartinė (12-08) versija: žaidžiami pirmi trys gaubliai. „Žaisti“ veda į pirmą neįveiktą,
-įveiktus galima žaisti iš naujo. #1, #3 ir #4 aktyvūs nuo 1-ojo gaublio, #2 „Varvekliai“ – nuo
-4-ojo (Grinčo ola, ledo uolos). Katalogo „Išbandyti“ paleidžia 1-ąjį gaublį tik su tuo prakeiksmu;
+įveiktus galima žaisti iš naujo. #1, #3 ir #4 aktyvūs nuo 1-ojo gaublio, #5 „Trys rakto dalys“ –
+nuo tiltų, #2 „Varvekliai“ – nuo 4-ojo (Grinčo ola, ledo uolos). Katalogo „Išbandyti“ paleidžia 1-ąjį gaublį tik su tuo prakeiksmu;
 `?debug=1&globe=3&curse=trukdis-NN` leidžia pasirinkti tiltus ir vieną prakeiksmą. Bandomasis
 ėjimas progreso nesaugo (žvaigždės ir prisiminimo nėra). Purtymas parodo dar nerodyto aktyvaus
 prakeiksmo kortelę; atrakinimas per purtymus – būsimo `CurseDirector` darbas.

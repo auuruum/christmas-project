@@ -205,6 +205,13 @@ export const lt = {
     'Grinčas apsuko kelio rodykles. Užlipus ant apversto ženklo, penkias sekundes kairė tampa dešine, o dešinė – kaire.',
   'rules.trukdis04.task':
     'Grinčas apsuko kelio rodykles į priešingą pusę. Užduotis: veikėjui palietus apverstą ženklą, valdymas kelioms sekundėms susikeičia: kairė tampa dešine, o dešinė – kaire.',
+  'rules.trukdis05.name': 'Trys rakto dalys',
+  'rules.trukdis05.description':
+    'Grinčas užrakino vartus pakeliui į šukę. Surask tris auksines rakto dalis – vartai atsivers savaime.',
+  'rules.trukdis05.task':
+    '5 Grinčo trukdis: Grinčas paslėpė tris rakto dalis. Užduotis: vartai atsidaro tik surinkus visas tris dalis.',
+  'hud.keyParts': 'Rakto dalys: {n}/{total}',
+  'hud.keyGateOpen': 'Vartai atverti!',
 } as const;
 
 export type StringKey = keyof typeof lt;

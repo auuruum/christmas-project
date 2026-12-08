@@ -1,0 +1,146 @@
+import type { Rng } from '../../core/rng';
+import { canReach, passableMask, reachable } from '../../nav/reach';
+import { bridgesReach } from '../../world/bridges';
+import { TileFlag } from '../../world/grid';
+import type { Chokepoint, Obstacle, Point, WorldData } from '../../world/types';
+
+export const KEY_PARTS = 3;
+export const KEY_REACH = 0.9;
+const GOAL_REACH = 1.2;
+
+export interface GateLayout {
+  gate: Chokepoint & Obstacle;
+  parts: Point[];
+}
+
+const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
+
+function tileCentre(world: WorldData, i: number): Point {
+  const p = world.grid.pos(i);
+  return world.grid.tileCenter(p.x, p.z);
+}
+
+const at = (world: WorldData, p: Point): number => world.grid.worldToIndex(p.x, p.z);
+
+/** A gate at a doorway or at a single necessary stop (e.g. a point of the lakes' pattern). */
+function fallbackChokepoints(world: WorldData): Chokepoint[] {
+  return world.houses.map((h) => {
+    const len = distance(h, h.door) || 1;
+    return {
+      ...h.door,
+      tile: at(world, h.door),
+      dirX: (h.x - h.door.x) / len,
+      dirZ: (h.z - h.door.z) / len,
+      kind: 'door',
+      guards: ['presents'],
+    };
+  });
+}
+
+function floorReach(
+  world: WorldData,
+  obstacles: readonly Obstacle[],
+  repaired: boolean,
+): Uint8Array {
+  const { grid } = world;
+  return world.heights
+    ? bridgesReach(world, repaired, obstacles)
+    : reachable(grid, passableMask(grid, obstacles), world.spawn);
+}
+
+/** Check the effect with the bridge mended: one unsolved goal must really sit beyond the gate. */
+function blocksGoal(world: WorldData, gate: GateLayout['gate'], closed: Uint8Array): boolean {
+  const { bridges, grid, lakes } = world;
+  const reach = (p: Point, radius = GOAL_REACH): boolean => canReach(grid, closed, p, radius);
+  if (bridges) {
+    if (gate.guards.includes('bridge') && !reach(bridges.bridgeShard, 0.9)) return true;
+    if (gate.guards.includes('beacons') && bridges.beacons.some((b) => !reach(b))) return true;
+    return (
+      gate.guards.includes('letter') &&
+      [bridges.letter, ...bridges.letterSpots].every((p) => !reach(p, 0.6))
+    );
+  }
+  if (lakes && gate.kind === 'site') {
+    return lakes.star.points.some((p) => distance(p, gate) < 0.01 && !reach(p, 0.6));
+  }
+  if (gate.kind !== 'door') return false;
+  return world.houses.some((h) => distance(h.door, gate) < 0.01 && !reach(h.door, 1.35));
+}
+
+/** Parts lie on accessible snow away from the gate and from places needed by the goals. */
+function keySpots(world: WorldData, gate: Point, reach: Uint8Array, rng: Rng): Point[] {
+  const { grid } = world;
+  const spots = rng.shuffle(
+    grid
+      .indices((i) => {
+        return (
+          !!reach[i] &&
+          !world.protectedTiles.has(i) &&
+          !grid.has(i, TileFlag.Ice) &&
+          !grid.has(i, TileFlag.Fragile)
+        );
+      })
+      .map((i) => tileCentre(world, i)),
+  );
+  const parts: Point[] = [];
+  const candidates = spots.filter(
+    (p) =>
+      Math.hypot(p.x, p.z) <= grid.radius - 1 &&
+      distance(p, gate) >= 1.5 &&
+      distance(p, world.spawn) >= 0.95,
+  );
+  while (parts.length < KEY_PARTS) {
+    let next: Point | undefined;
+    let best = -Infinity;
+    for (const p of candidates) {
+      const spacing = Math.min(...parts.map((q) => distance(p, q)));
+      if (spacing < (world.heights ? 1 : 1.4)) continue;
+      if (!world.heights) {
+        next = p;
+        break;
+      }
+      // Spread keys among rock pillars rather than putting the whole search beside the campfire.
+      const score = Math.min(spacing, distance(p, world.spawn));
+      if (score > best) {
+        best = score;
+        next = p;
+      }
+    }
+    if (!next) break;
+    parts.push(next);
+  }
+  return parts;
+}
+
+/** Try alternate entrances rather than put a gate on the elf or hide a key behind it. */
+export function layOutGate(world: WorldData, rng: Rng, avoid = world.spawn): GateLayout | null {
+  const candidates = world.chokepoints.length ? world.chokepoints : fallbackChokepoints(world);
+  const ordered = rng.fork('gate').shuffle(candidates.filter((p) => p.guards.length > 0));
+  if (world.heights) {
+    ordered.sort(
+      (a, b) =>
+        Number(b.kind === 'bridge') - Number(a.kind === 'bridge') ||
+        a.guards.length - b.guards.length,
+    );
+  }
+  for (const p of ordered) {
+    // On a bridge the frame stands on the solid lip, not on a plank that can fall away.
+    const inset = p.kind === 'bridge' ? 0.55 : 0;
+    const gate = {
+      ...p,
+      x: p.x - p.dirX * inset,
+      z: p.z - p.dirZ * inset,
+      r: p.kind === 'door' ? 1.08 : p.kind === 'site' ? 0.4 : 0.59,
+    };
+    if (distance(gate, avoid) < gate.r + 0.4) continue;
+    const obstacles = [...world.obstacles, gate];
+    const closed = floorReach(world, obstacles, true);
+    if (!blocksGoal(world, gate, closed)) continue;
+    const shard = world.bridges?.bridgeShard;
+    const canMend = !shard || canReach(world.grid, closed, shard, 0.9);
+    const reachableKeys = canMend ? closed : floorReach(world, obstacles, false);
+    const parts = keySpots(world, gate, reachableKeys, rng.fork(`parts:${gate.tile}`));
+    if (parts.length === KEY_PARTS) return { gate, parts };
+  }
+  return null;
+}

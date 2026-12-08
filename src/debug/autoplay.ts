@@ -131,6 +131,9 @@ export function breakBlock(sim: Simulation, index: number): boolean {
 export function solveAll(sim: Simulation): void {
   const goals = sim.goals;
   if (!goals) return;
+  for (const item of sim.interactions.all()) {
+    if (item.id.startsWith('trukdis-05/key:')) useAt(sim, item.id);
+  }
   for (let round = 0; round < goals.entries.length && !goals.complete; round++) {
     for (const e of goals.entries) solveGoal(sim, e.def.id);
   }
