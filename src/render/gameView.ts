@@ -32,6 +32,11 @@ const TUMBLE_PITCH = 1.35;
 /** Seconds of the landing at the end of the fly-in (docs/ISTORIJA.md K16). */
 export const LANDING_TIME = 1.6;
 const ELF_FADE = 0.18;
+/** A hop down a ledge: m/s up at the start and the gravity that brings him down, m/s². */
+const HOP_UP = 1.6;
+const HOP_GRAVITY = 20;
+/** Size of the snow puff where a hop lands (1 = the landing from the fly-in). */
+const HOP_PUFF = 0.45;
 /** Metres above the bottom of the ball where a falling elf disappears, so none of him crosses it. */
 const ELF_SINK = 0.6;
 /** Seconds the elf drops back onto the ledge after a fall. */
@@ -47,6 +52,10 @@ export class GameView implements ViewHost {
   private elf: ElfRig | null = null;
   private clip: ElfClip = 'idle';
   private readonly camTarget = new THREE.Vector3();
+  /** Metres above the ground while hopping down a ledge, its speed, and the last tick looked at. */
+  private hop = 0;
+  private hopVel = 0;
+  private hopTick = -1;
   private camStep = 0;
   private sim: Simulation | null = null;
   private readonly hemi = new THREE.HemisphereLight(PALETTE.shadowBlue, PALETTE.night, 1.6);
@@ -134,6 +143,8 @@ export class GameView implements ViewHost {
   attach(sim: Simulation, models: Models, globeName: StringKey): void {
     this.detach();
     this.sim = sim;
+    this.hop = 0;
+    this.hopTick = -1;
     const globe = new GameGlobe(
       models.kit,
       sim.world.grid.radius,
@@ -191,6 +202,34 @@ export class GameView implements ViewHost {
       }),
     );
     this.camTarget.set(sim.player.x, sim.player.y, sim.player.z);
+  }
+
+  /**
+   * Hopping down a ledge (globe 3) the sim drops the elf a whole level in one tick; the view
+   * turns that into a short hop: a little up, then down with gravity, a puff where he lands.
+   * Returns the drawn height while hopping, else null.
+   */
+  private hopY(sim: Simulation, x: number, z: number, dt: number): number | null {
+    const p = sim.player;
+    if (sim.clock.tick !== this.hopTick) {
+      this.hopTick = sim.clock.tick;
+      const drop = p.prevY - p.y;
+      // A teleport (respawn, „Grįžti prie laužo“) moves far in one tick: no hop then.
+      const walked = Math.hypot(p.x - p.prevX, p.z - p.prevZ) < 0.2;
+      if (!sim.fall && walked && drop > 0.3 && this.backFromFall < 0) {
+        this.hop = drop;
+        this.hopVel = HOP_UP;
+      }
+    }
+    if (this.hop <= 0) return null;
+    this.hop += this.hopVel * dt;
+    this.hopVel -= HOP_GRAVITY * dt;
+    if (this.hop <= 0) {
+      this.hop = 0;
+      this.puff.start(x, p.y, z, HOP_PUFF);
+      return null;
+    }
+    return p.y + this.hop;
   }
 
   /** Compiles the attached globe's shaders in the background, during the fly-in. */
@@ -280,7 +319,7 @@ export class GameView implements ViewHost {
       const p = sim.player;
       const x = p.prevX + (p.x - p.prevX) * alpha;
       const z = p.prevZ + (p.z - p.prevZ) * alpha;
-      const y = p.prevY + (p.y - p.prevY) * alpha;
+      const y = this.hopY(sim, x, z, frameDt) ?? p.prevY + (p.y - p.prevY) * alpha;
       this.updateElf(x, y, z, p.facing, p.speed, frameDt, alpha);
       const follow = 1 - Math.exp(-6 * frameDt);
       const goalX = x * (1 - this.zoomOut);

@@ -524,7 +524,10 @@ A\* su dvejetaine krūva, 4 kaimynai + rampos; numatyta kaina prideda zonų grei
 **Aukštis (12-08, 3-iasis gaublys).** Simuliacija lieka 2D (be Rapier), bet `WorldData.heights`
 (`src/world/height.ts`) duoda kiekvienai plytelei 4 kampų aukščius: terasos 0–3 lygio, žingsnis
 1 m, rampos jas jungia. Per plytelės kraštą elfas žengia tik ten, kur aukščiai sutampa, todėl
-skardis, rampos šonai ir tilto virvės – sienos. `TileFlag.Chasm` – bedugnė: įžengus elfas krenta
+skardis, rampos šonai ir tilto virvės – sienos. Išimtis – pažymėti 1 m kraštai (`heights.drops`):
+nuo jų galima nušokti žemyn (vaizde – šuoliukas), bet ne užlipti atgal. Generatorius juos pažymi
+tik ten, kur iš apačios jau galima grįžti aukštyn ir nepataisius tilto, todėl šuolis tik sutrumpina
+kelią: neįstringama, tilto taisymas ir vartai neapeinami. `TileFlag.Chasm` – bedugnė: įžengus elfas krenta
 1,2 s ir grįžta į paskutinę saugią vietą (aplink – visa kieto pagrindo plytelė). Elfo aukštis
 `player.y` skaičiuojamas iš plytelės; vaizdas jį interpoliuoja. Plokšti gaubliai nepakito.
 

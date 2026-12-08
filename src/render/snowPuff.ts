@@ -20,6 +20,8 @@ export class SnowPuff {
     depthWrite: false,
   });
   private t = -1;
+  /** 1: the landing from the fly-in; smaller for a little hop down a ledge. */
+  private size = 1;
   private readonly origin = new THREE.Vector3();
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
@@ -40,8 +42,9 @@ export class SnowPuff {
     return this.t >= 0;
   }
 
-  start(x: number, y: number, z: number): void {
+  start(x: number, y: number, z: number, size = 1): void {
     this.origin.set(x, y, z);
+    this.size = size;
     this.t = 0;
     this.mesh.visible = true;
   }
@@ -58,14 +61,14 @@ export class SnowPuff {
     const out = 1 - (1 - k) ** 3;
     for (let i = 0; i < COUNT; i++) {
       const a = i * GOLDEN;
-      const reach = 0.9 + (i % 3) * 0.5;
-      const lift = 0.7 + ((i * 7) % 5) * 0.18;
+      const reach = (0.9 + (i % 3) * 0.5) * this.size;
+      const lift = (0.7 + ((i * 7) % 5) * 0.18) * this.size;
       this.p.set(
         this.origin.x + Math.cos(a) * reach * out,
         this.origin.y + 0.1 + lift * 4 * k * (1 - k),
         this.origin.z + Math.sin(a) * reach * out,
       );
-      this.s.setScalar((1 - k * 0.7) * (0.7 + (i % 4) * 0.2));
+      this.s.setScalar((1 - k * 0.7) * (0.7 + (i % 4) * 0.2) * Math.sqrt(this.size));
       this.m.compose(this.p, this.q, this.s);
       this.mesh.setMatrixAt(i, this.m);
     }

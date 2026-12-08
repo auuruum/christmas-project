@@ -3,6 +3,7 @@ import { canReach, passableMask, reachable } from '../nav/reach';
 import { GenError, MAX_ATTEMPTS } from './generate';
 import { TileFlag, TileGrid } from './grid';
 import {
+  dropSide,
   edgeOpen,
   emptyHeightMap,
   RAIL_X,
@@ -666,7 +667,7 @@ function finish(d: Draft, seed: number, fallback: boolean): WorldData {
     letterPillar: d.letterPillar,
     letterSpots,
   };
-  return {
+  const world: WorldData = {
     seed,
     theme: 'bridges',
     grid,
@@ -687,6 +688,63 @@ function finish(d: Draft, seed: number, fallback: boolean): WorldData {
     heights: d.heights,
     fallback,
   };
+  markDrops(world);
+  return world;
+}
+
+/**
+ * Ledges the elf may hop down: a flat tile one level above a flat neighbour, no rails, neither
+ * a gap nor fragile ice, and only where the ground below already leads back up to the ledge
+ * (the same area before any drop, with the broken bridge still broken and the props in the way).
+ * So a hop is a shortcut: it never strands the elf, skips the repair or gets round a gate.
+ */
+function markDrops(world: WorldData): void {
+  const { grid, heights } = world;
+  if (!heights) return;
+  const passable = passableMask(grid, world.obstacles);
+  const step = heightStep(world);
+  const area = new Int32Array(grid.flags.length).fill(-1);
+  let areas = 0;
+  for (let i = 0; i < area.length; i++) {
+    if (area[i] !== -1 || !passable[i] || !grid.has(i, TileFlag.Walkable)) continue;
+    if (grid.has(i, TileFlag.Chasm)) continue;
+    const c = grid.pos(i);
+    const seen = reachable(grid, passable, grid.tileCenter(c.x, c.z), step);
+    seen.forEach((v, j) => {
+      if (v) area[j] = areas;
+    });
+    areas++;
+  }
+  const c = heights.corners;
+  const flat = (i: number): number | null => {
+    const y = c[i * 4] ?? 0;
+    for (let k = 1; k < 4; k++) if (Math.abs((c[i * 4 + k] ?? 0) - y) > 0.01) return null;
+    return y;
+  };
+  const later = new Set(world.laterFloor);
+  const plain = (i: number): boolean =>
+    area[i] !== -1 &&
+    (heights.rails[i] ?? 0) === 0 &&
+    !later.has(i) &&
+    !grid.has(i, TileFlag.Fragile) &&
+    flat(i) !== null;
+  for (let a = 0; a < area.length; a++) {
+    if (!plain(a)) continue;
+    const p = grid.pos(a);
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      if (!grid.inGlobe(p.x + dx, p.z + dz)) continue;
+      const b = grid.idx(p.x + dx, p.z + dz);
+      if (!plain(b) || area[b] !== area[a]) continue;
+      const drop = (flat(a) ?? 0) - (flat(b) ?? 0);
+      if (Math.abs(drop - heights.step) > 0.01) continue;
+      heights.drops[a] = (heights.drops[a] ?? 0) | dropSide(dx, dz);
+    }
+  }
 }
 
 /**
