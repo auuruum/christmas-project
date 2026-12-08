@@ -190,6 +190,7 @@ export function beaconsGoal(ctx: GoalContext): BeaconsRuntime {
 export interface FarLetterRuntime extends GoalRuntime {
   readonly state: FarLetterState;
   /** Shake event: a gust carries the letter to another far pillar. */
+  canBlowAway(): boolean;
   blowAway(rng: Rng): void;
 }
 
@@ -206,8 +207,16 @@ export function farLetterGoal(ctx: GoalContext): FarLetterRuntime {
     flight: null,
     taken: false,
   };
+  const destinations = (): Point[] => {
+    if (state.taken || state.flight) return [];
+    const p = ctx.player;
+    return s.letterSpots.filter(
+      (q) => Math.hypot(q.x - state.x, q.z - state.z) > 1 && Math.hypot(q.x - p.x, q.z - p.z) > 2,
+    );
+  };
   return {
     state,
+    canBlowAway: () => destinations().length > 0,
     progress: () => ({ n: state.taken ? 1 : 0, total: 1 }),
     update: () => {
       if (state.taken) return;
@@ -230,11 +239,7 @@ export function farLetterGoal(ctx: GoalContext): FarLetterRuntime {
       ctx.solve({ x: state.x, z: state.z, fromX: state.x, fromY: y, fromZ: state.z });
     },
     blowAway: (rng) => {
-      if (state.taken || state.flight) return;
-      const p = ctx.player;
-      const far = s.letterSpots.filter(
-        (q) => Math.hypot(q.x - state.x, q.z - state.z) > 1 && Math.hypot(q.x - p.x, q.z - p.z) > 2,
-      );
+      const far = destinations();
       if (far.length === 0) return;
       const to = rng.pick(far);
       state.flight = {

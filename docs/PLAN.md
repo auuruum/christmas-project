@@ -529,7 +529,8 @@ skardis, rampos šonai ir tilto virvės – sienos. `TileFlag.Chasm` – bedugn�
 `player.y` skaičiuojamas iš plytelės; vaizdas jį interpoliuoja. Plokšti gaubliai nepakito.
 
 **Trapus ledas (12-08, branduolys).** `TileFlag.Fragile` arba zona `fragile` (be `fragile-safe`):
-pastovėjus 0,8 s įtrūksta, po 1,2 s lūžta (skylė, elfas krenta), po 6 s vėl užšąla. Laikai –
+pastovėjus 0,8 s įtrūksta, o nuo užlipimo praėjus 1,2 s lūžta (skylė, elfas krenta). Po lūžio
+praėjus 6 s vėl užšąla. Laikai –
 stat'ai `fragile.crackTime` / `breakTime` / `regrowTime`, įvykiai `fragile:crack` / `break` /
 `regrow`. Pereiti nesustojant saugu. Trukdis #6 („saugu eiti tik žaliais pėdsakais“) galės tai
 naudoti per zonas, branduolio nekeisdamas.

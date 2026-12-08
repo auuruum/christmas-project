@@ -8,7 +8,7 @@ export const BASE_STATS = {
   'shake.tumbleSpeed': 11,
   /** Fragile ice: seconds of standing on one tile before it cracks (walking across is safe). */
   'fragile.crackTime': 0.8,
-  /** Fragile ice: seconds from the crack until it breaks (a hole: the elf falls if still on it). */
+  /** Fragile ice: seconds from arriving on the tile until it breaks (including the crack). */
   'fragile.breakTime': 1.2,
   /** Fragile ice: seconds a broken tile stays open before it freezes over again. */
   'fragile.regrowTime': 6,
