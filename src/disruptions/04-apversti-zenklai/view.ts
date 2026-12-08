@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import { DT } from '../../core/loop';
 import { t } from '../../i18n';
+import { disposeTree } from '../../render/dispose';
+import { loadModels } from '../../render/kit';
 import type { RuleViewContext } from '../../rules/rule';
 import type { SimClock } from '../../sim/clock';
 import type { Sign, SignSwap } from './logic';
 
 const SPIN_TIME = 0.6;
-const POST_H = 1.1;
-const SCALE = 1.5;
+const SCALE = 1.35;
+/** Glow of the painted arrow: dim at rest, pulsing while left and right are swapped. */
+const GLOW_REST = 0.5;
 
 export function setupSignView(
   view: RuleViewContext,
@@ -17,55 +20,42 @@ export function setupSignView(
   own: (dispose: () => void) => void,
   height: (x: number, z: number) => number = () => 0,
 ): void {
-  const track = <T extends THREE.BufferGeometry | THREE.Material>(res: T): T => {
-    own(() => {
-      res.dispose();
-    });
-    return res;
-  };
-  const wood = track(new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.9 }));
-  const board = track(
-    new THREE.MeshStandardMaterial({
-      color: 0xe8dcc0,
-      emissive: 0xff3b30,
-      emissiveIntensity: 0,
-      roughness: 0.8,
-    }),
+  const root = new THREE.Group();
+  root.name = 'Reversed_Signs';
+  view.addToWorld(root);
+  let alive = true;
+  own(() => {
+    alive = false;
+    disposeTree(root);
+  });
+  const heads: THREE.Object3D[] = [];
+  const glows: THREE.MeshStandardMaterial[] = [];
+  void loadModels(import.meta.env.BASE_URL).then(
+    ({ kit }) => {
+      if (!alive) return;
+      for (const s of signs) {
+        const sign = kit.compact('Road_Sign', ['Road_Sign_Head']);
+        sign.position.set(s.x, height(s.x, s.z), s.z);
+        sign.scale.setScalar(SCALE);
+        // The optimised kit centres the board on itself: turn it about the post instead.
+        const board = sign.getObjectByName('Road_Sign_Head');
+        const pivot = new THREE.Group();
+        pivot.name = 'Road_Sign_Pivot';
+        sign.add(pivot);
+        if (board) pivot.add(board);
+        board?.traverse((o) => {
+          if (!(o instanceof THREE.Mesh)) return;
+          const m = o.material as THREE.Material;
+          if (m instanceof THREE.MeshStandardMaterial && m.name.endsWith('_glow')) glows.push(m);
+        });
+        heads.push(pivot);
+        root.add(sign);
+      }
+    },
+    () => {
+      // The app reports a failed kit load; the simulation still swaps the controls.
+    },
   );
-  const arrowMat = track(
-    new THREE.MeshStandardMaterial({ color: 0xc0392b, emissive: 0xc0392b, emissiveIntensity: 0.3 }),
-  );
-  const postGeo = track(new THREE.CylinderGeometry(0.05, 0.06, POST_H, 6));
-  const boardGeo = track(new THREE.BoxGeometry(0.7, 0.28, 0.05));
-  const shaftGeo = track(new THREE.BoxGeometry(0.34, 0.07, 0.07));
-  const headGeo = track(new THREE.ConeGeometry(0.1, 0.16, 3));
-
-  const heads: THREE.Group[] = [];
-  for (const s of signs) {
-    const root = new THREE.Group();
-    root.position.set(s.x, height(s.x, s.z), s.z);
-    root.scale.setScalar(SCALE);
-    const post = new THREE.Mesh(postGeo, wood);
-    post.position.y = POST_H / 2;
-    root.add(post);
-    const head = new THREE.Group();
-    head.position.y = POST_H - 0.12;
-    head.add(new THREE.Mesh(boardGeo, board));
-    // The arrow hangs upside down: the Grinch turned it round.
-    const arrow = new THREE.Group();
-    const shaft = new THREE.Mesh(shaftGeo, arrowMat);
-    shaft.position.x = 0.04;
-    const tip = new THREE.Mesh(headGeo, arrowMat);
-    tip.rotation.z = Math.PI / 2;
-    tip.position.x = -0.2;
-    arrow.add(shaft, tip);
-    arrow.position.z = 0.04;
-    arrow.rotation.z = Math.PI;
-    head.add(arrow);
-    root.add(head);
-    heads.push(head);
-    view.addToWorld(root);
-  }
 
   let seenTouches = swap.touches;
   let spinStart = -Infinity;
@@ -78,7 +68,8 @@ export function setupSignView(
     const k = Math.min(1, (now - spinStart) / SPIN_TIME);
     const active = heads[swap.lastSign];
     if (active) active.rotation.y = k * Math.PI * 2;
-    board.emissiveIntensity = swap.reversed ? 0.25 + 0.2 * Math.sin(now * 10) : 0;
+    const glow = swap.reversed ? 1.6 + 1.2 * Math.sin(now * 10) : GLOW_REST;
+    for (const m of glows) m.emissiveIntensity = glow;
   });
 
   view.addIndicator({

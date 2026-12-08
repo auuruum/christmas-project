@@ -32,6 +32,8 @@ it('the kit has the bridges globe models (art/blender/kit.py)', () => {
     'Key_Part_1',
     'Key_Part_2',
     'Key_Part_3',
+    'Road_Sign',
+    'Road_Sign_Head',
     'Campfire',
     'Letter',
   ]) {

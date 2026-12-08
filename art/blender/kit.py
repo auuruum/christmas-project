@@ -20,7 +20,8 @@ Globe 3, the crumbling ice bridges (a bridge tile runs along y, its deck top at 
   over a cracked tile), Bridge_Post (rope post at a bridge's end), Bridge_Broken (torn end hanging
   into the abyss, the gap towards -y), Plank (the wooden plank the elf carries), Beacon
   (+ Beacon_Fire: hidden until lit), Cliff_Rock, Ice_Spire, Gate (+ Gate_Door_L / Gate_Door_R:
-  origins at their hinges, Gate_Lock, Gate_Shackle) and Key_Part_1..3 (trukdis #5)
+  origins at their hinges, Gate_Lock, Gate_Shackle) and Key_Part_1..3 (trukdis #5),
+  Road_Sign (+ Road_Sign_Head: the arrow board, turning about the post; trukdis #4)
 """
 
 import math
@@ -840,6 +841,56 @@ def bridges_props():
                         rot=(math.pi / 2, 0, 0), loc=(0, 0, 0.6))]
     lp.parent(lp.join("Gate_Shackle", shackle), frame)
     asset(frame)
+
+    # Trukdis #4: a wooden road sign the Grinch turned round. The arrow board (Road_Sign_Head,
+    # turning about the post) points one way while its painted arrow points back the other.
+    rng = lp.rng_for("road_sign")
+    sign = [
+        lp.ico("RS_stone", "stone", 0.17, 1, loc=(0, 0, 0.03), scale=(1.2, 1.0, 0.45),
+               rng=rng, jit=0.03),
+        lp.ico("RS_drift", "snow", 0.24, 1, loc=(0.03, -0.02, 0.0), scale=(1.3, 1.1, 0.32),
+               rng=rng, jit=0.03),
+        lp.box("RS_post", "woodDark", (0.09, 0.09, 1.08), loc=(0, 0, 0.0)),
+        lp.cone("RS_cap", "woodDark", 0.075, 0.0, 0.08, sides=4, loc=(0, 0, 1.08),
+                rot=(0, 0, math.pi / 4)),
+        lp.ico("RS_capsnow", "snow", 0.07, 1, loc=(0, 0, 1.13), scale=(1.2, 1.2, 0.5),
+               rng=rng, jit=0.01),
+    ]
+    for k, z in enumerate((0.22, 0.6)):
+        sign.append(lp.torus(f"RS_rope{k}", "rope", 0.062, 0.014, seg=8, sides=4,
+                             loc=(0, 0, z)))
+    body = lp.join("Road_Sign", sign)
+
+    head_y = 0.84
+    arrow_board = [(-0.36, -0.13), (0.24, -0.13), (0.38, 0.0), (0.24, 0.13), (-0.36, 0.13)]
+    head = [lp.prism("RSH_board", "wood", [(x, head_y + z) for x, z in arrow_board], 0.05)]
+    # Two planks: a dark seam along the middle and the nails holding them to the post.
+    for face in (-1, 1):
+        y = face * 0.027
+        head.append(lp.box(f"RSH_seam{face}", "woodDark", (0.62, 0.006, 0.012),
+                           loc=(-0.04, y, head_y - 0.006)))
+        for x in (-0.3, 0.0):
+            for z in (-0.07, 0.07):
+                head.append(lp.box(f"RSH_nail{face}{x}{z}", "iron", (0.018, 0.008, 0.018),
+                                   loc=(x, y, head_y + z - 0.009)))
+        # The painted arrow points back, against the board: the Grinch's doing.
+        head.append(lp.box(f"RSH_shaft{face}", "berry_glow", (0.3, 0.008, 0.05),
+                           loc=(0.02, y * 1.05, head_y - 0.025)))
+        head.append(lp.prism(f"RSH_tip{face}", "berry_glow",
+                             [(-0.13, head_y - 0.085), (-0.13, head_y + 0.085),
+                              (-0.25, head_y)], 0.008, loc=(0, y * 1.05, 0)))
+        # Three green claw marks across the corner.
+        for k in range(3):
+            head.append(lp.box(f"RSH_claw{face}{k}", "grinch", (0.012, 0.007, 0.12),
+                               loc=(0.17 + k * 0.035, y * 1.1, head_y - 0.08),
+                               rot=(0, 0.5, 0)))
+    head.append(lp.ico("RSH_snow", "snow", 0.2, 1, loc=(-0.06, 0, head_y + 0.13),
+                       scale=(1.7, 0.2, 0.18), rng=rng, jit=0.01))
+    sign_head = lp.join("Road_Sign_Head", head)
+    # Nailed to the front of the post, not through it.
+    sign_head.location = (0, -0.072, 0)
+    lp.parent(sign_head, body)
+    asset(body)
 
     asset(lp.join("Key_Part_1", [
         lp.torus("KP1_ring", "gold", 0.13, 0.035, seg=12, sides=5, rot=(math.pi / 2, 0, 0),
