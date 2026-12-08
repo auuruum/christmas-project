@@ -21,6 +21,23 @@ describe('curses on the bridges', () => {
     for (let seed = 0; seed < 80; seed++) {
       const s = new Simulation({ seed, globeIndex: 3, rules: DISRUPTIONS, activeRules: CURSES });
       const { grid, heights, bridges, protectedTiles } = s.world;
+      // The two tiles beyond each end of every ramp: the way on and off the slope.
+      const rampEnds = new Set<number>();
+      for (const p of bridges?.pillars ?? []) {
+        if (p.ramp < 0 || !heights) continue;
+        const r = grid.pos(p.ramp);
+        const c = heights.corners;
+        const alongX = Math.abs((c[p.ramp * 4] ?? 0) - (c[p.ramp * 4 + 1] ?? 0)) > 0.01;
+        for (const k of [-2, -1, 1, 2]) {
+          rampEnds.add(grid.idx(r.x + (alongX ? k : 0), r.z + (alongX ? 0 : k)));
+        }
+      }
+      // Sign posts too: none stands on the way onto a slope.
+      for (const o of s.world.obstacles) {
+        expect(rampEnds.has(grid.worldToIndex(o.x, o.z)), `seed ${seed}: post by a ramp`).toBe(
+          false,
+        );
+      }
       expect(s.zones.all('drift').length, `seed ${seed}`).toBeGreaterThanOrEqual(4);
       expect(s.zones.all('reversed-sign').length, `seed ${seed}`).toBeGreaterThan(0);
       for (const zone of [...s.zones.all('drift'), ...s.zones.all('reversed-sign')]) {
@@ -31,6 +48,7 @@ describe('curses on the bridges', () => {
           expect(grid.has(i, TileFlag.Fragile)).toBe(false);
           expect(heights?.rails[i]).toBe(0);
           expect(bridges?.pillars.some((p) => p.ramp === i)).toBe(false);
+          expect(rampEnds.has(i), `seed ${seed}: in front of a ramp`).toBe(false);
           const p = grid.pos(i);
           for (let z = p.z - 1; z <= p.z + 1; z++) {
             for (let x = p.x - 1; x <= p.x + 1; x++)

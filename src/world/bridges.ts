@@ -761,7 +761,22 @@ function protectedTiles(d: Draft, s: BridgeSites): Set<number> {
   for (const p of [d.spawn, s.fire, ...s.planks, ...s.beacons, s.letter, ...s.letterSpots]) at(p);
   for (const p of [s.bridgeShard, s.beamShard]) at(p);
   for (const b of s.bridges) for (const i of b.tiles) out.add(i);
-  for (const p of s.pillars) if (p.ramp >= 0) out.add(p.ramp);
+  for (const p of s.pillars) {
+    if (p.ramp < 0) continue;
+    out.add(p.ramp);
+    // Keep the way on and off a ramp clear: two tiles beyond its foot and its top (its sides
+    // are walls), so no sign or drift stands right in front of the slope.
+    const c = d.heights.corners;
+    const r = grid.pos(p.ramp);
+    const alongX = Math.abs((c[p.ramp * 4] ?? 0) - (c[p.ramp * 4 + 1] ?? 0)) > 0.01;
+    for (const s of [-1, 1]) {
+      for (const k of [1, 2]) {
+        const x = r.x + (alongX ? s * k : 0);
+        const z = r.z + (alongX ? 0 : s * k);
+        if (grid.inGlobe(x, z)) out.add(grid.idx(x, z));
+      }
+    }
+  }
   for (const tiles of d.tiles) {
     for (const i of tiles) {
       const t = grid.pos(i);
