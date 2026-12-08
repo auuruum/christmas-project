@@ -46,7 +46,7 @@ Finale žvaigždė vėl įsižiebia, o laikrodis išmuša Kūčių vidurnaktį.
   Plačiau – [lore/Vietos/2 Užšalę ežerai](../lore/Vietos/2%20U%C5%BE%C5%A1al%C4%99%20e%C5%BEerai.md).
 
 - **Griūvantys ledo tiltai (2026-12-08).** Trečias gaublys atsirakina įveikus ežerus. Šaltoje
-  naktyje uolų viršūnes jungia virviniai tiltai. Šiaudinukas neša tris ledo lentas ir pataiso tiltą,
+  naktyje uolų viršūnes jungia virviniai tiltai. Šiaudinukas neša tris lentas ir pataiso tiltą,
   uždega tris signalinius žiburius, kurių spinduliai atveria šukę, ir paima laišką nuo tolimiausios
   uolos. Ant trapaus ledo negalima užsibūti. Nukritęs elfas grįžta ant tvirto pagrindo, o nešta
   lenta grįžta į stovyklą. Purtymas nugriauna dar nepereitą tarpatramį, nuslysta lenta, vėjas

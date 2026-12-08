@@ -54,7 +54,7 @@ export type Events = {
   'star:melted': { lines: number; total: number };
   'letter:blown': { x: number; z: number };
   'letter:caught': { x: number; z: number };
-  /** Globe 3: ice planks for the broken bridge (`gap` is a tile index). */
+  /** Globe 3: wooden planks for the broken bridge (`gap` is a tile index). */
   'plank:pickup': { index: number };
   'plank:laid': { index: number; gap: number; n: number; total: number };
   /** The elf fell with it: the plank is back on the camp. */

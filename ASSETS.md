@@ -54,7 +54,7 @@ tik CC0 / CC-BY arba savi / DI sugeneruoti ištekliai (įrankis ir užklausa nur
 | `audio/fall-whoosh.mp3`   | Savas kritimo švilpesys, `art/audio/globe3.py`                                                     | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
 | `audio/span-collapse.mp3` | Savas griūvančio tarpatramio garsas, `art/audio/globe3.py`                                         | Projekto kūrėjai (su DI) | CC0            | Sintezė ir MP3 kodavimas                                                                                               |
 
-Tiltų modeliai (`art/blender/kit.py`): virvinių tiltų dalys, ledinės uolos, žiburiai ir ledo lentos,
+Tiltų modeliai (`art/blender/kit.py`): virvinių tiltų dalys, ledinės uolos, žiburiai ir medinės lentos,
 trukdžio vartai bei trys rakto dalys. Sukurta procedūriškai žemų poligonų stiliumi.
 
 3-iojo gaublio garsus atkuria `python3 art/audio/globe3.py` su FFmpeg. Užklausa: naktinė styginių

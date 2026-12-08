@@ -146,7 +146,7 @@ export interface BridgeSites {
   bridges: Bridge[];
   /** Gap tiles of the broken bridge in the order the planks fill them (from the camp). */
   gaps: number[];
-  /** Where the three ice planks lie on the camp. */
+  /** Where the three wooden planks lie on the camp. */
   planks: Point[];
   /** The campfire on the camp, beside the spawn. */
   fire: Point;

@@ -21,7 +21,7 @@ lieka. Iš pauzės visada galima grįžti prie laužo.
 
 ## Šukės (užduotys)
 
-1. **Pataisyk tiltą.** Nunešk tris ledo lentas prie tilto galo. Kiekviena užpildo vieną tarpą.
+1. **Pataisyk tiltą.** Nunešk tris lentas prie tilto galo. Kiekviena užpildo vieną tarpą.
    Pereik sutaisytu tiltu ir paimk šukę.
 2. **Signaliniai žiburiai.** Uždek tris žiburius ant viršūnių. Jų spinduliai susikirs virš uolos,
    ant kurios nusileis šukė.

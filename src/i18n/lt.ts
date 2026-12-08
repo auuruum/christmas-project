@@ -94,8 +94,8 @@ export const lt = {
   'goal.letter.hintCompact': 'Pasivyk laišką ir užvažiuok ant jo.',
   'goal.bridge.title': 'Pataisyk tiltą',
   'goal.bridge.hint':
-    'Tiltui trūksta trijų lentų. Nunešk ledo lentas nuo laužo prie tilto galo ir užpildyk tarpus – į bedugnę nežiūrėk.',
-  'goal.bridge.hintCompact': 'Nešk ledo lentas prie tilto ir užpildyk tarpus.',
+    'Tiltui trūksta trijų lentų. Nunešk lentas nuo laužo prie tilto galo ir užpildyk tarpus – į bedugnę nežiūrėk.',
+  'goal.bridge.hintCompact': 'Nešk lentas prie tilto ir užpildyk tarpus.',
   'goal.beacons.title': 'Signaliniai žiburiai',
   'goal.beacons.hint':
     'Ant trijų aukščiausių uolų stovi užgesę žiburiai. Uždek visus – jų spinduliai susikirs ir parodys šukę. Ant trapaus ledo nestovėk!',

@@ -18,9 +18,9 @@ Globe 2, the frozen lakes:
 Globe 3, the crumbling ice bridges (a bridge tile runs along y, its deck top at z = 0):
   Bridge_Plank (rope bridge tile), Bridge_Ice (fragile ice tile), Bridge_Ice_Crack (cracks laid
   over a cracked tile), Bridge_Post (rope post at a bridge's end), Bridge_Broken (torn end hanging
-  into the abyss, the gap towards -y), Ice_Plank (the plank the elf carries), Beacon (+ Beacon_Fire:
-  hidden until lit), Cliff_Rock, Ice_Spire, Gate (+ Gate_Door: hinge at its left edge) and
-  Key_Part_1..3 (trukdis #5)
+  into the abyss, the gap towards -y), Plank (the wooden plank the elf carries), Beacon
+  (+ Beacon_Fire: hidden until lit), Cliff_Rock, Ice_Spire, Gate (+ Gate_Door: hinge at its left
+  edge) and Key_Part_1..3 (trukdis #5)
 """
 
 import math
@@ -713,13 +713,15 @@ def bridges_props():
                        rot=(0, 0, 0.6)))
     asset(lp.join("Bridge_Broken", torn))
 
+    # A sturdy frosted board from the camp: wood, like every safe deck (blue ice is fragile).
     plank = []
-    for k, z in enumerate((0.0, 0.075)):
-        plank.append(lp.box(f"IP_{k}", "iceBridge", (0.95, 0.24, 0.07),
+    for k, (z, m) in enumerate(((0.0, "wood"), (0.075, "woodLight"))):
+        plank.append(lp.box(f"PL_{k}", m, (0.95, 0.24, 0.07),
                             loc=(0.02 * k, 0.01 * k, z), rot=(0, 0, 0.04 * k)))
+    plank.append(lp.box("PL_frost", "snow", (0.7, 0.2, 0.02), loc=(0.05, 0.01, 0.145)))
     for x in (-0.3, 0.3):
-        plank.append(lp.box(f"IP_rope{x}", "rope", (0.05, 0.27, 0.17), loc=(x, 0, -0.01)))
-    asset(lp.join("Ice_Plank", plank))
+        plank.append(lp.box(f"PL_rope{x}", "rope", (0.05, 0.27, 0.17), loc=(x, 0, -0.01)))
+    asset(lp.join("Plank", plank))
 
     beacon = [
         lp.lathe("BE_base", "rockColdLight", [(0.34, 0), (0.36, 0.12), (0.28, 0.2), (0.22, 0.62),
