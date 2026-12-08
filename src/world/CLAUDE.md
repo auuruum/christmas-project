@@ -36,6 +36,11 @@ validate`. Taisyklės įsiterpia etape `rules` (pagal taisyklės id) per `WorldG
   vietą, kur aplink visa plytelė kieto pagrindo (≥ 1 m nuo krašto). Stūmimas (`knockback`) į
   bedugnę niekada nenumeta. `heights === null` – senieji plokšti gaubliai, jų elgesys nepakitęs
   (auksinės maišos `src/sim/height.test.ts`).
+- `TileFlag.Fragile` arba zona su žyma `fragile` (be `fragile-safe`) – trapus ledas
+  (`src/sim/fragile.ts`, bet kuriame gaublyje): pastovėjus `fragile.crackTime` s įtrūksta
+  (`fragile:crack`), po `fragile.breakTime` s lūžta (`fragile:break`, skylė – elfas krenta), po
+  `fragile.regrowTime` s vėl užšąla (`fragile:regrow`). Pereiti nesustojant saugu.
+  `sim.fragile.collapse(tiles)` – tilto tarpatramis griūva iškart (purtymas).
 - `WorldData.sites` – tikslų vietos (žibintai, dovanos ir jų atsarginės vietos, varpai, akmuo,
   aptvaras, elnias, tvenkinys). Plokščiame pasaulyje – `null`.
 - Tinklelio pakeitimai žaidimo metu – per `setFlag` / lygio keitiklius (vėliau skleis `grid:changed`).

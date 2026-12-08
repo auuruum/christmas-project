@@ -19,6 +19,10 @@ export type Events = {
   /** The elf ran into an obstacle at (x, z) with `speed` m/s towards it. */
   'player:bump': { x: number; z: number; speed: number };
   'interact:done': { id: string };
+  /** Fragile ice (src/sim/fragile.ts) on tile `tile` centred at (x, z): cracked, broke, froze over. */
+  'fragile:crack': { tile: number; x: number; z: number };
+  'fragile:break': { tile: number; x: number; z: number };
+  'fragile:regrow': { tile: number; x: number; z: number };
   'lamp:lit': { index: number; lit: number; total: number };
   'goal:unlocked': { goal: string };
   'goal:progress': { goal: string; n: number; total: number };

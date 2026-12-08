@@ -9,6 +9,8 @@ export const TileFlag = {
   Slippery: 32,
   /** A hole (the abyss of globe 3): the elf can step in and falls (src/world/height.ts). */
   Chasm: 64,
+  /** Fragile ice: cracks when stood on, breaks, freezes over again (src/sim/fragile.ts). */
+  Fragile: 128,
 } as const;
 export type TileFlag = (typeof TileFlag)[keyof typeof TileFlag];
 
