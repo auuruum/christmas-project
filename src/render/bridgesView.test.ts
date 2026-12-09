@@ -48,13 +48,19 @@ describe('the bridges level inside its snow globe', () => {
       const shape = globeShape(sim.world.grid.radius);
       const view = new BridgesView(sim, kit);
       let worst = { out: 0, below: 0, name: '' };
-      vertices(view.root, (v, name) => {
-        const out = Math.hypot(v.x, v.y - shape.domeY, v.z) - shape.domeRadius;
-        const below = shape.collarY - v.y;
-        if (out > worst.out || below > worst.below) {
-          worst = { out: Math.max(out, worst.out), below: Math.max(below, worst.below), name };
-        }
-      });
+      const check = (): void => {
+        vertices(view.root, (v, name) => {
+          const out = Math.hypot(v.x, v.y - shape.domeY, v.z) - shape.domeRadius;
+          const below = shape.collarY - v.y;
+          if (out > worst.out || below > worst.below) {
+            worst = { out: Math.max(out, worst.out), below: Math.max(below, worst.below), name };
+          }
+        });
+      };
+      check();
+      // The abyss snow sinks up to 1.7 m (0.3 m/s) before it wraps: check it at its deepest too.
+      view.update(1.69 / 0.3, false);
+      check();
       disposeTree(view.root);
       expect(worst, `seed ${seed}`).toEqual({ out: 0, below: 0, name: '' });
     }

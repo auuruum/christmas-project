@@ -32,8 +32,9 @@ describe('generateBridges', () => {
     for (const seed of [0, 7, 12345]) {
       expect(worldHash(generateBridges({ seed }))).toBe(worldHash(generateBridges({ seed })));
     }
-    expect(worldHash(generateBridges({ seed: 3 }))).not.toBe(
-      worldHash(generateBridges({ seed: 4 })),
+    // Same seed label on both, so only the layouts themselves can differ.
+    expect(worldHash({ ...generateBridges({ seed: 3 }), seed: 0 })).not.toBe(
+      worldHash({ ...generateBridges({ seed: 4 }), seed: 0 }),
     );
   });
 

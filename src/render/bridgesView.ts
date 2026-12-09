@@ -335,7 +335,7 @@ export class BridgesView {
     this.time += dt;
     this.updateDeck();
     this.wisps.visible = !cheap;
-    this.wisps.position.y = -((this.time * 0.3) % 1.7);
+    this.wisps.position.y = -((this.time * 0.3) % SNOW_SINK);
     this.warmth.intensity = 7 * (this.fire?.(this.time) ?? 1);
     const repair = this.sim.goals?.repair()?.state;
     this.planks.forEach((obj, k) => {
@@ -455,14 +455,18 @@ function abyssMist(radius: number): THREE.Mesh {
   return mist;
 }
 
+/** How far the abyss snow sinks before it wraps back up. */
+const SNOW_SINK = 1.7;
+
 function abyssSnow(seed: number, radius: number, bottom: number, shape: GlobeShape): THREE.Points {
   const rng = createRng(seed).fork('abyss-snow');
   const positions: number[] = [];
   for (let i = 0; i < 160; i++) {
     const a = rng.range(0, Math.PI * 2);
     const y = rng.range(bottom + 2, 1);
-    // The glass narrows towards the bottom of the ball: deeper flakes stay nearer the middle.
-    const r = Math.sqrt(rng.next()) * Math.min(radius, bowlRadius(shape, y));
+    // The glass narrows towards the bottom of the ball: each flake must fit at the lowest point
+    // `update` sinks it to.
+    const r = Math.sqrt(rng.next()) * Math.min(radius, bowlRadius(shape, y - SNOW_SINK));
     positions.push(Math.cos(a) * r, y, Math.sin(a) * r);
   }
   const g = new THREE.BufferGeometry();
