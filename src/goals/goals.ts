@@ -1,6 +1,7 @@
 import type { Rng } from '../core/rng';
 import type { EventBus } from '../events/bus';
 import type { Interactions } from '../sim/interact';
+import { heightAt } from '../world/height';
 import type { BridgeSites, GoalSites, LakeSites, WorldData } from '../world/types';
 import {
   beaconsGoal,
@@ -53,7 +54,7 @@ interface GoalHost {
   readonly rng: Rng;
   readonly events: EventBus;
   readonly interactions: Interactions;
-  readonly player: { readonly x: number; readonly z: number };
+  readonly player: { readonly x: number; readonly y: number; readonly z: number };
   tick(): number;
 }
 
@@ -147,6 +148,10 @@ export class GoalSystem {
       if (s.state === 'flying' && now >= s.readyAt) s.state = 'waiting';
       if (s.state !== 'waiting') continue;
       if (Math.hypot(s.x - p.x, s.z - p.z) > SHARD_PICKUP) continue;
+      // Like Simulation.nearbyAction: a shard a terrace above or below is out of reach.
+      if (this.host.world.heights && Math.abs(heightAt(this.host.world, s.x, s.z) - p.y) >= 0.6) {
+        continue;
+      }
       s.state = 'collected';
       const entry = this.get(s.goal);
       if (entry) entry.status = 'done';

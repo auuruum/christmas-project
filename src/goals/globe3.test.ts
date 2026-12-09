@@ -8,6 +8,7 @@ import { heightStep } from '../world/bridges';
 import { heightAt } from '../world/height';
 import type { BridgeSites } from '../world/types';
 import { TAKE_LETTER } from './bridgeKinds';
+import { SHARD_PICKUP } from './goals';
 
 const IDLE = { moveX: 0, moveZ: 0 };
 const FALL_TICKS = Math.round(FALL_TIME * 60);
@@ -159,6 +160,52 @@ describe('globe 3 goals', () => {
     expect(s.goals?.carrying()).toBe(false);
   });
 
+  it('a shard a terrace above cannot be picked up from below, only on its own terrace', () => {
+    const s = sim();
+    const { grid } = s.world;
+    let pair: { low: number; high: number } | null = null;
+    for (let i = 0; i < grid.flags.length && !pair; i++) {
+      if (!grid.has(i, TileFlag.Walkable)) continue;
+      const p = grid.pos(i);
+      for (const [dx, dz] of [
+        [1, 0],
+        [0, 1],
+      ] as const) {
+        const j = grid.idx(p.x + dx, p.z + dz);
+        if (!grid.inGlobe(p.x + dx, p.z + dz) || !grid.has(j, TileFlag.Walkable)) continue;
+        const a = grid.tileCenter(p.x, p.z);
+        const q = grid.pos(j);
+        const b = grid.tileCenter(q.x, q.z);
+        const dy = heightAt(s.world, b.x, b.z) - heightAt(s.world, a.x, a.z);
+        if (Math.abs(dy) >= 0.9) pair = dy > 0 ? { low: i, high: j } : { low: j, high: i };
+      }
+    }
+    if (!pair) throw new Error('no terrace step');
+    const lp = grid.pos(pair.low);
+    const hp = grid.pos(pair.high);
+    const low = grid.tileCenter(lp.x, lp.z);
+    const high = grid.tileCenter(hp.x, hp.z);
+    s.goals?.shards.push({
+      goal: 'bridge',
+      x: high.x,
+      z: high.z,
+      fromX: high.x,
+      fromY: 5,
+      fromZ: high.z,
+      state: 'waiting',
+      readyAt: 0,
+    });
+    // At the foot of the step, well within the horizontal pickup distance.
+    const near = { x: low.x + (high.x - low.x) * 0.3, z: low.z + (high.z - low.z) * 0.3 };
+    expect(Math.hypot(high.x - near.x, high.z - near.z)).toBeLessThan(SHARD_PICKUP);
+    s.teleport(near.x, near.z);
+    s.goals?.update();
+    expect(s.goals?.collected()).toBe(0);
+    s.teleport(high.x, high.z);
+    s.goals?.update();
+    expect(s.goals?.collected()).toBe(1);
+  });
+
   it('three lit beacons cross their beams over one pillar and drop the shard there', () => {
     const s = sim(11);
     const sites = sitesOf(s);
@@ -307,8 +354,10 @@ describe('globe 3 shakes', () => {
           [0, -1],
         ] as const) {
           s.teleport(c.x, c.z);
+          const falls = events(s, 'player:fall');
           tumble.apply(s, createRng(1), { x: dx, z: dz });
           s.advance(90, IDLE);
+          expect(falls, `seed ${seed} tile ${i}`).toEqual([]);
           expect(s.fall, `seed ${seed} tile ${i}`).toBeNull();
           expect(grid.has(grid.worldToIndex(s.player.x, s.player.z), TileFlag.Walkable)).toBe(true);
         }

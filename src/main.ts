@@ -319,7 +319,7 @@ function boot(app: HTMLElement): void {
    */
   const leaveGlobe = (finished: boolean): void => {
     completeFor = -1;
-    leavingDone = finished && runTrial === null && pinnedGlobe === null;
+    leavingDone = finished && runTrial === null && pinnedGlobe !== runGlobe;
     if (leavingDone) save = storeSave(withCompleted(save, GLOBES[runGlobe]?.id ?? 'forest'));
     states.go('TransitionOut');
     room.beginFlyOut(runGlobe, reducedMotion);

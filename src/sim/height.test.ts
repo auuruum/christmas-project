@@ -202,9 +202,13 @@ describe('walkable height (globe 3 core)', () => {
     const sim = new Simulation({ seed: 1, world: heightWorld() });
     const edge = at(2, 7);
     sim.teleport(edge.x, edge.z);
+    const falls: unknown[] = [];
+    sim.events.on('player:fall', (e) => falls.push(e));
     sim.knockback(-11, 0);
     sim.stun(1.2);
     sim.advance(90);
+    // A fall is over (and the elf respawned) within 90 ticks: count the events, not the end state.
+    expect(falls).toEqual([]);
     expect(sim.fall).toBeNull();
     expect(sim.player.x).toBeGreaterThanOrEqual(at(2, 7).x - 0.5);
   });
