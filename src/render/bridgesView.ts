@@ -326,7 +326,9 @@ export class BridgesView {
       });
       if (n !== 0 || !this.sites.gaps.some((i) => this.sim.isHole(i))) return;
       const end = b.tiles.at(-1);
-      if (end !== undefined) put('Bridge_Broken', end, b.level, angle + Math.PI, -0.64);
+      // Pushed back onto the far cliff: lifted off its snow, or the deck (and the splinter 1 cm
+      // under the deck's top) z-fights with it.
+      if (end !== undefined) put('Bridge_Broken', end, b.level + 0.02, angle + Math.PI, -0.64);
     });
     for (const m of this.decks.values()) m.instanceMatrix.needsUpdate = true;
   }

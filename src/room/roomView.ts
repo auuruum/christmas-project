@@ -16,7 +16,18 @@ import {
   type CameraPose,
   type FlyInPath,
 } from './flyIn';
-import { insetView, nearbyTouchHit, STACKED_ROOM_MENU } from './frame';
+import {
+  BASE_FOV,
+  insetView,
+  nearbyTouchHit,
+  ROOM_NEAR_MAX,
+  roomCameraPositions,
+  roomNearAt,
+  roomShot,
+  SILL_GLOBE_RADIUS as GLOBE_RADIUS,
+  STACKED_ROOM_MENU,
+  type RoomScreen,
+} from './frame';
 import { RoomToysView } from './roomToysView';
 import type { ToyCue, ToyId } from './toys';
 
@@ -26,9 +37,6 @@ export type RoomPick =
   | { kind: 'toy'; toy: ToyId }
   | { kind: 'coveredSill' };
 
-/** Globe diameter on the sill, metres. */
-const GLOBE_RADIUS = 0.2;
-const BASE_FOV = 50;
 /** Christmas Eve, 20:00 before the first globe; each finished globe moves the clock an hour on. */
 /** Where the Guiding Star burned, in the sky beyond the window. */
 const STAR_PLACE = new THREE.Vector3(-0.2, 3.4, -13.5);
@@ -90,7 +98,7 @@ interface Hit {
  */
 export class RoomView {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.01, 60);
+  readonly camera = new THREE.PerspectiveCamera(BASE_FOV, 1, ROOM_NEAR_MAX, 60);
   readonly globes: GlobeView[] = [];
   loaded = false;
   private readonly hits: Hit[] = [];
@@ -133,6 +141,8 @@ export class RoomView {
     fov: BASE_FOV,
   };
   private readonly sway = new THREE.Vector2();
+  /** Glass centres of `globes`, refreshed every frame for the near plane. */
+  private readonly globeCentres: THREE.Vector3[] = [];
   private inset = 0;
   private insetGoal = 0;
   private insetApplied = false;
@@ -488,39 +498,39 @@ export class RoomView {
   }
 
   private currentShot(): CameraPose {
-    // A gentle parallax towards the pointer keeps the room alive.
-    const pos = this.shot.position.clone();
-    pos.x += this.sway.x * 0.08;
-    pos.y += this.sway.y * 0.04;
-    const aspect = this.screenAspect;
-    const target = this.shot.target.clone();
-    // For the stacked portrait menu, pull back to keep the fire and clock above the card.
-    const portrait = aspect <= 0.8;
-    if (this.stackedMenu.matches) {
-      const narrow = 1 - THREE.MathUtils.smoothstep(aspect, 0.44, 0.8);
-      pos.lerpVectors(target, pos, 1.2 + 0.28 * narrow);
-      const short = 1 - THREE.MathUtils.smoothstep(this.screenHeight, 650, 820);
-      target.y -= 0.48 + 0.45 * short;
-      target.x += 0.25;
-    } else if (portrait) {
-      // A rotated monitor can keep the card on the right, with a much narrower room area.
-      pos.lerpVectors(target, pos, 1.55);
-      target.x += 0.15;
-    }
-    const fov =
-      aspect < 1.4
-        ? Math.min(portrait ? 90 : 75, BASE_FOV * (1.4 / aspect) ** 0.6)
-        : this.screenHeight <= 500
-          ? 55
-          : BASE_FOV;
-    return { position: pos, target, fov };
+    return roomShot(this.shot, this.screen(), this.sway);
+  }
+
+  private screen(): RoomScreen {
+    return {
+      aspect: this.screenAspect,
+      height: this.screenHeight,
+      stacked: this.stackedMenu.matches,
+    };
+  }
+
+  /**
+   * Every place the camera takes on this screen with its near plane, for the z-fighting and
+   * near-plane checks (src/debug/zFightCheck.ts).
+   */
+  cameraViews(): { position: THREE.Vector3; near: number }[] {
+    const globes = this.globes.map((g) => g.center());
+    return roomCameraPositions(this.shot, this.screen(), globes, GLOBE_RADIUS).map((position) => ({
+      position,
+      near: roomNearAt(position, globes, GLOBE_RADIUS),
+    }));
   }
 
   private applyPose(position: THREE.Vector3, target: THREE.Vector3, fov: number): void {
     this.camera.position.copy(position);
     this.camera.lookAt(target);
-    if (this.camera.fov !== fov) {
+    while (this.globeCentres.length < this.globes.length)
+      this.globeCentres.push(new THREE.Vector3());
+    this.globes.forEach((g, i) => g.center(this.globeCentres[i]));
+    const near = roomNearAt(position, this.globeCentres, GLOBE_RADIUS);
+    if (this.camera.fov !== fov || this.camera.near !== near) {
       this.camera.fov = fov;
+      this.camera.near = near;
       this.camera.updateProjectionMatrix();
     }
   }

@@ -1238,6 +1238,9 @@ Kokybės lygis parenkamas pagal 2 s FPS bandymą meniu, keičiamas nustatymuose.
 
 **Ištekliai**
 
+- **Be z-fighting:** skirtingų medžiagų paviršiai nedalija plokštumos ten, kur matoma (detalė
+  įlenda arba išsikiša ≥ 1 cm). Taisyklės – CLAUDE.md „Modeliai ir z-fighting“; tikrina
+  `src/render/models.test.ts` ir `tests/e2e/z-fighting*.spec.ts`.
 - Modeliai: Kenney (CC0), Quaternius (CC0), Poly Pizza (tik CC0 / CC-BY) arba **DI sugeneruoti**
   (įrankis ir užklausa įrašomi `ASSETS.md`). Kelias: `scripts/optimize-assets.mjs` su
   `@gltf-transform/cli` 4.5 (`optimize`, meshopt, tekstūros ≤ 512) → `public/models/`.

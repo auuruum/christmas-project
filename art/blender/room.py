@@ -194,8 +194,9 @@ def build_shell():
     for i in range(n):
         x = -W + pw * (i + 0.5)
         box((x, (D0 + D1) / 2, -0.05), (pw - 0.012, D1 - D0, 0.1), random.choice(["Wood", "WoodLight", "Wood"]))
-    # dark subfloor: the gaps between planks show it instead of the night sky behind the room
-    box((0, (D0 + D1) / 2, -0.06), (2 * W, D1 - D0, 0.1), "WoodDark")
+    # dark subfloor: the gaps between planks show it instead of the night sky behind the room;
+    # 1 cm short of the plank ends, which the pulled-back portrait camera sees
+    box((0, (D0 + D1) / 2, -0.06), (2 * W, D1 - D0 - 0.02, 0.1), "WoodDark")
     # rug (two flat octagons)
     cyl((0.1, -0.2, 0.006), 1.25, 0.012, "RedDark", segs=10)
     cyl((0.1, -0.2, 0.013), 1.05, 0.012, "Red", segs=10)
@@ -207,11 +208,14 @@ def build_shell():
     box((W + t / 2, (D0 + D1) / 2, H / 2), (t, D1 - D0 + 2 * t, H), "Plaster")
     # back wall around the window opening
     yb = D1 + t / 2
-    box((0, yb, WIN_Z0 / 2), (2 * W, t, WIN_Z0), "Plaster")
+    # below the sill's top (the sill covers it), not in its plane; the side pieces come down
+    # to the same height, so no slit opens beside the sill
+    wall_top = WIN_Z0 - 0.03
+    box((0, yb, wall_top / 2), (2 * W, t, wall_top), "Plaster")
     box((0, yb, (WIN_Z1 + H) / 2), (2 * W, t, H - WIN_Z1), "Plaster")
     side_w = W - WIN_X
     for s in (-1, 1):
-        box((s * (WIN_X + side_w / 2), yb, (WIN_Z0 + WIN_Z1) / 2), (side_w, t, WIN_Z1 - WIN_Z0), "Plaster")
+        box((s * (WIN_X + side_w / 2), yb, (wall_top + WIN_Z1) / 2), (side_w, t, WIN_Z1 - wall_top), "Plaster")
     # ceiling + beams
     box((0, (D0 + D1) / 2, H + 0.05), (2 * W + 0.4, D1 - D0 + 0.4, 0.1), "WoodDark")
     for y in (-1.6, -0.3, 1.0):
@@ -224,19 +228,20 @@ def build_shell():
     for s in (-1, 1):
         box((s * (WIN_X + 0.25 + side_w / 2), D1 - 0.02, wz / 2), (side_w, 0.04, wz), "Wainscot")
     box((0, D1 - 0.02, wz / 2), (2 * WIN_X + 0.5, 0.04, wz), "Wainscot")
+    # rail and skirting run 1 cm past the wainscot's front end, so their ends are not in its plane
     for x in (-W + 0.05, W - 0.05):
-        box((x, (D0 + D1) / 2, wz), (0.08, D1 - D0, 0.05), "WoodDark")
+        box((x, (D0 + D1) / 2 - 0.005, wz), (0.08, D1 - D0 + 0.01, 0.05), "WoodDark")
     box((0, D1 - 0.05, wz), (2 * W, 0.08, 0.05), "WoodDark")
     # skirting
-    box((-W + 0.03, (D0 + D1) / 2, 0.06), (0.06, D1 - D0, 0.12), "WoodDark")
-    box((W - 0.03, (D0 + D1) / 2, 0.06), (0.06, D1 - D0, 0.12), "WoodDark")
+    box((-W + 0.03, (D0 + D1) / 2 - 0.005, 0.06), (0.06, D1 - D0 + 0.01, 0.12), "WoodDark")
+    box((W - 0.03, (D0 + D1) / 2 - 0.005, 0.06), (0.06, D1 - D0 + 0.01, 0.12), "WoodDark")
 
 
 def build_window():
     y = D1 + 0.1
     fw = 0.08  # frame width
-    # outer frame
-    box((0, y, WIN_Z1 + fw / 2), (2 * WIN_X + 2 * fw, 0.22, fw), "WoodLight")
+    # outer frame; the head 1 cm below the lintel, so the two faces do not z-fight
+    box((0, y, WIN_Z1 + fw / 2 - 0.01), (2 * WIN_X + 2 * fw, 0.22, fw), "WoodLight")
     for s in (-1, 1):
         # 1 cm proud of the plaster reveal, so the two faces do not z-fight
         box((s * (WIN_X + fw / 2 - 0.01), y, (WIN_Z0 + WIN_Z1) / 2), (fw, 0.22, WIN_Z1 - WIN_Z0), "WoodLight")
@@ -252,8 +257,9 @@ def build_window():
     bmesh.ops.translate(bm, vec=Vector((0, y + 0.1, (WIN_Z0 + WIN_Z1) / 2)), verts=bm.verts)
     finish(mesh_obj("Window_Glass", bm), "Glass", "Window_Glass")
     # deep sill
-    # the sill ends where the curtains begin, so their cloth never cuts through it
-    box((0, D1 - 0.12, SILL_Z - 0.03), (2 * WIN_X + 0.1, 0.56, 0.06), "WoodLight")
+    # the sill ends where the curtains begin, so their cloth never cuts through it; at the back
+    # it reaches the wall's outer face, covering the wall's top
+    box((0, D1 - 0.1, SILL_Z - 0.03), (2 * WIN_X + 0.1, 0.6, 0.06), "WoodLight")
     box((0, D1 - 0.38, SILL_Z - 0.1), (2 * WIN_X + 0.06, 0.05, 0.1), "Wood")
     for i, x in enumerate((-0.72, -0.24, 0.24, 0.72)):
         empty(f"Slot_{i + 1}", (x, D1 - 0.08, SILL_Z))

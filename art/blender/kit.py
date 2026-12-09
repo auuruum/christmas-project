@@ -197,7 +197,8 @@ def house(name, w, d, wall_h, roof_h, wall_mat, roof_mat, trim_mat, rng, round_w
             parts.append(lp.box(f"{name}_log{k}", "woodDark", (w + 0.04, d + 0.04, 0.05),
                                 loc=(0, 0, z)))
     if wall_mat == "plaster":
-        for x in (-w / 2 + 0.05, w / 2 - 0.05):
+        # 1 cm proud of the side walls: a beam in the wall's plane z-fights with it.
+        for x in (-w / 2 + 0.04, w / 2 - 0.04):
             parts.append(lp.box(f"{name}_beam{x}", trim_mat, (0.1, d + 0.03, wall_h),
                                 loc=(x, 0, 0)))
         parts.append(lp.box(f"{name}_beamH", trim_mat, (w + 0.03, d + 0.03, 0.1),
@@ -226,8 +227,9 @@ def house(name, w, d, wall_h, roof_h, wall_mat, roof_mat, trim_mat, rng, round_w
                            loc=(x, -d / 2 - 0.01, wall_h * 0.42)))
         frames.append(lp.box(f"{name}_wf{x}", trim_mat, (0.46, 0.05, 0.06),
                              loc=(x, -d / 2 - 0.03, wall_h * 0.42 + 0.18)))
-        frames.append(lp.box(f"{name}_wfv{x}", trim_mat, (0.05, 0.05, 0.42),
-                             loc=(x, -d / 2 - 0.04, wall_h * 0.42)))
+        # Shorter than the window, so its ends are not in the window's top and bottom planes.
+        frames.append(lp.box(f"{name}_wfv{x}", trim_mat, (0.05, 0.05, 0.4),
+                             loc=(x, -d / 2 - 0.04, wall_h * 0.42 + 0.01)))
         frames.append(lp.box(f"{name}_wfs{x}", "snow", (0.5, 0.12, 0.05),
                              loc=(x, -d / 2 - 0.05, wall_h * 0.42 - 0.03)))
     for y in (-d * 0.2, d * 0.2):
@@ -348,7 +350,8 @@ def bell_post():
         lp.box("BP_arm", "woodDark", (0.1, 0.62, 0.1), loc=(0, -0.26, 1.6)),
         lp.box("BP_brace", "woodDark", (0.07, 0.07, 0.42), loc=(0, -0.14, 1.32),
                rot=(math.radians(-40), 0, 0)),
-        lp.box("BP_snow", "snow", (0.16, 0.66, 0.06), loc=(0, -0.26, 1.7)),
+        # Ends inside the post: flush with its back, the two faces would z-fight.
+        lp.box("BP_snow", "snow", (0.16, 0.64, 0.06), loc=(0, -0.27, 1.7)),
         lp.box("BP_cap", "snow", (0.18, 0.18, 0.06), loc=(0, 0, 1.75)),
         lp.cone("BP_mound", "snow", 0.32, 0.1, 0.14, sides=7),
     ]
@@ -769,7 +772,8 @@ def bridges_props():
     for side in (-1, 1):
         x = side * 0.58
         gate += [
-            lp.box(f"GA_foot{side}", "rockCold", (0.36, 0.36, 0.14), loc=(x, 0, 0)),
+            # Narrower than 0.36: its inner side would lie in the plane of the door's stile.
+            lp.box(f"GA_foot{side}", "rockCold", (0.34, 0.36, 0.14), loc=(x, 0, 0)),
             lp.box(f"GA_pillar{side}", "rockColdLight", (0.24, 0.24, 1.3), loc=(x, 0, 0.14)),
             lp.box(f"GA_band{side}", "iron", (0.27, 0.27, 0.06), loc=(x, 0, 0.95)),
             lp.box(f"GA_band_lo{side}", "iron", (0.27, 0.27, 0.05), loc=(x, 0, 0.3)),
@@ -824,7 +828,8 @@ def bridges_props():
     leaf("Gate_Door_R", -1)
 
     # The padlock hangs on a chain across both leaves, with three key slots on each face.
-    lock = [lp.box("GL_body", "gold", (0.26, 0.15, 0.24), loc=(0, 0, 0.36)),
+    # The body rises 1 cm above the middle door rails (top at 0.6) that run through it.
+    lock = [lp.box("GL_body", "gold", (0.26, 0.15, 0.25), loc=(0, 0, 0.36)),
             lp.box("GL_band", "brass", (0.28, 0.16, 0.04), loc=(0, 0, 0.5))]
     for face in (-1, 1):
         for k, (x, z) in enumerate(((-0.07, 0.44), (0.07, 0.44), (0, 0.4))):
