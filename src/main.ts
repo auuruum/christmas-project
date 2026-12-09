@@ -667,6 +667,20 @@ function boot(app: HTMLElement): void {
         quality,
       }),
       gameScene: () => view.scene,
+      zFighting: async () => {
+        const check = await import('./debug/zFightCheck');
+        const state = states.current;
+        if (state === 'TransitionIn' || state === 'TransitionOut') {
+          throw new Error(`zFighting: no single scene in ${state}`);
+        }
+        return state === 'Playing' || state === 'Paused'
+          ? check.gameZFighting(view.scene, view.camera)
+          : check.roomZFighting(room.scene, room.camera.far, room.cameraViews());
+      },
+      roomNearCuts: async () => {
+        const check = await import('./debug/zFightCheck');
+        return check.roomNearCuts(room.scene, room.cameraViews());
+      },
       ruleObjects: () => view.ruleObjectCount(),
       debug: {
         use: (id) => useAt(sim, id),

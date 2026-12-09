@@ -77,6 +77,32 @@ zones,events,rules,goals,physics,input}` ir trukdžių logika turi veikti Node: 
 - Įrankiai užrakinti: TypeScript 6.0.x (typescript-eslint kol kas nepalaiko TS 7). Po 12-20
   priklausomybių neatnaujinti, nebent taisant klaidą. Build be įspėjimų.
 
+## Modeliai ir z-fighting
+
+Z-fighting – du skirtingos spalvos paviršiai vienoje plokštumoje: gylio buferis nežino, kuris
+priekyje, ir jie mirga juostomis, kai kamera juda (buvo House_B sienose, ant palangės, rėmuose).
+
+- **Dvi skirtingos medžiagos niekada nedalija plokštumos ten, kur matoma.** Detalė prie kitos
+  (sija prie sienos, sniegas ant stogo ar stulpo, rėmas prie angos, lenta prie grindų galo) arba
+  įlenda į ją, arba išsikiša **≥ 1 cm** (modelio vienetais). Testas leidžia nuo 1 mm, bet tai
+  riba, ne tikslas: diorama ant palangės sumažinta ~35 kartus.
+- Blender skriptuose (`art/blender/`) tikrink dėžių kraštus: `x = w / 2` sienai ir `x = w / 2`
+  sijai – klaida; dėžės, kurios baigiasi tame pačiame `y` ar `z` kaip kaimynė, taip pat. Pakeitus
+  skriptą – perkurk GLB (`pnpm models kit`, kambarys – komanda `ASSETS.md`) ir paleisk testus.
+- Kode statomi plokšti dalykai (žymės, pėdsakai, lipdukai, žiedai) – ≥ 1 cm virš paviršiaus arba
+  `polygonOffset`; niekada tiksliai ant `heightAt` ar kito modelio paviršiaus.
+- Perspektyvos kameros `near` – kuo didesnis: kambario kameros near nustato `roomNear`
+  (`src/room/frame.ts`) – toli nuo gaublių 0.1, prie gaublio mažėja. Nemažink „dėl visa ko“:
+  10× mažesnis near – 10× blogesnis gylio tikslumas. Kad near nieko neperkerta, tikrina
+  `models.test.ts` ir e2e (`window.__game.roomNearCuts()`).
+- **Tikrinama automatiškai:** `src/render/models.test.ts` (kiekvienas `kit.glb` ir `elf.glb`
+  modelis, visas `room.glb` iš kiekvienos meniu kameros vietos), `tests/e2e/z-fighting*.spec.ts`
+  (surinktos scenos: kambarys su gaubliais ant palangės, kiekvienas gaublys). Ranka –
+  `?debug=1` ir `await window.__game.zFighting()` konsolėje. Pranešimas rodo vietą, normalę ir
+  medžiagas: taisyk modelį ar kodą, ne testą (jokių išimčių sąrašų, slenksčio nedidink).
+- Naujas modelis, naujas gaublys ar nauja scena → ji turi patekti į šias patikras (naujas GLB –
+  į `models.test.ts`, naujas gaublys – į `z-fighting.spec.ts`).
+
 ## Platformos: kompiuteris ir telefonas
 
 Žaidimas turi veikti **ir kompiuteryje (klaviatūra + pelė), ir telefone (lietimas, portretas ir

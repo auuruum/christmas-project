@@ -31,6 +31,14 @@ export interface TestApi {
   ruleObjects(): number;
   /** The in-globe scene, for draw-call budgeting scripts. */
   gameScene(): unknown;
+  /**
+   * Surfaces that would z-fight in what is on screen: the menu room from every camera position,
+   * or the globe being played or paused (src/debug/zFightCheck.ts). Empty when there are none.
+   * Throws during a fly-in or fly-out, which shows both.
+   */
+  zFighting(): Promise<string[]>;
+  /** Room surfaces the menu camera's near plane would cut, from any of its positions. */
+  roomNearCuts(): Promise<string[]>;
   /** Page coordinates where a click reaches a room toy. */
   toyScreenPos(toy: ToyId): { x: number; y: number } | null;
   /** Shortcuts for tests and testers (src/debug/autoplay.ts). */
