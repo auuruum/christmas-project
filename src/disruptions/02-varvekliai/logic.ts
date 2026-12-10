@@ -25,8 +25,9 @@ export interface Icicle {
   /** Drop point on the ground; the icicle hangs straight above it. */
   readonly x: number;
   readonly z: number;
-  /** Height of the icicle's root under the overhang. */
+  /** Height of the icicle's root under the overhang, and of the ground it falls to. */
   readonly y: number;
+  readonly ground: number;
   readonly length: number;
   /** Unit vector from the rock centre outwards; knockback falls back to it. */
   readonly nx: number;
@@ -42,7 +43,10 @@ export interface IcicleHit {
   vz: number;
 }
 
-/** Icicles hang along each rock's overhang, spread around it, never over protected tiles. */
+/**
+ * Icicles hang along each rock's overhang, spread around it, and under the world's overhangs (the
+ * ledges and the cave ceiling of globe 4); never over protected tiles.
+ */
 export function placeIcicles(world: WorldData, rng: Rng): Icicle[] {
   const out: Icicle[] = [];
   const limit = world.grid.radius - 0.5 - PLAYER_RADIUS;
@@ -58,6 +62,22 @@ export function placeIcicles(world: WorldData, rng: Rng): Icicle[] {
       out.push(icicle);
     }
   }
+  for (const o of world.overhangs) {
+    const tile = world.grid.worldToIndex(o.x, o.z);
+    if (tile < 0 || world.protectedTiles.has(tile)) continue;
+    out.push({
+      id: out.length,
+      x: o.x,
+      z: o.z,
+      y: o.y,
+      ground: o.ground,
+      length: Math.min(0.55, (o.y - o.ground) * 0.45),
+      nx: o.nx,
+      nz: o.nz,
+      state: 'hanging',
+      t: 0,
+    });
+  }
   return out;
 }
 
@@ -69,6 +89,7 @@ function icicleAt(rock: Rock, angle: number, id: number, length: number): Icicle
     x: rock.x + nx * rock.r * OVERHANG,
     z: rock.z + nz * rock.r * OVERHANG,
     y: rock.h * 0.6,
+    ground: 0,
     length,
     nx,
     nz,
@@ -124,5 +145,5 @@ function setState(c: Icicle, state: IcicleState): void {
 /** Height of the icicle's root at a fractional tick into its fall. */
 export function fallDrop(c: Icicle, ticks: number): number {
   const k = Math.min(1, Math.max(0, ticks / FALL_TICKS));
-  return (c.y - c.length) * k * k;
+  return (c.y - c.length - c.ground) * k * k;
 }

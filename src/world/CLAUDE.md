@@ -17,14 +17,25 @@ atsarginis išdėstymas (`fallback.ts`). `createFlatWorld` lieka testams (plokš
   būsenas: prieš pataisant tiltą pasiekiamos lentos ir tilto galas, pataisius – viskas. Savo
   `fork()` kiekvienam etapui; nepavykus – `seed + 1`, po to `fixedBridges` (fiksuota sėkla).
   `WorldData.theme` pasako, kuris; `sites` – miško, `lakes` – ežerų, `bridges` – tiltų užduočių
-  vietos (kiti – `null`). Olos generatoriaus dar nėra – ji naudoja miško.
+  vietos (kiti – `null`). Ola – `cave.ts` (`generateCave`, spindulys 15): Ledinis kalnas –
+  terasų žiedai (lygiai 0–3, 1 m) aplink uolėtą viršūnę, iš kiekvieno žiedo į kitą veda viena
+  rampa, todėl kelias vingiuoja nuo seno laužo papėdėje (pradžia) iki olos žiočių. Papėdė tik
+  lanku aplink stovyklą, kitur – bedugnė. Žieduose plyšiai su viena trapaus ledo plytele
+  (tik trumpesnis kelias, niekada vienintelis), slidaus ledo lopai. Ola iškirsta viršūnėje:
+  Kūčių stalas, kreiva eglutė, galinėje sienoje – Grinčo akys; žiotis uždaro varveklių uždanga
+  (`cave.curtain` = `laterFloor`, nevaikščiojama, kol neuždegtas žibintas). Patikra
+  (`validateCave`) užlieja be trapaus ledo abi uždangos būsenas. `cave` – olos užduočių vietos,
+  `path` – kelias nuo pradžios į olą (būsimiems sniego kauburiams, pėdsakams).
 - Bendra visiems generatoriams – `shared.ts`: `firstValid` (sėklos `seed`, `seed + 1`, … iki
   `MAX_ATTEMPTS`, `GenError` tik praleidžia sėklą), `validOrCleared` / `clearDecor`,
   `chokepointToward`, kelių ir terasų pagalbininkai, `worldHash`. Generatorius importuoja iš jo,
   ne iš kito generatoriaus.
 - `WorldData.chokepoints` – siauros vietos, kurias taisyklė gali uždaryti (trukdis #5): tiltuose –
   tiltų įėjimai ir rampos su `guards` (užduotys, kurių tikslai tik už jų), miške – namelių durys,
-  ežeruose – žvaigždės taškai. `laterFloor` – plytelės, kurias užduotis vėliau pavers grindimis.
+  ežeruose – žvaigždės taškai, oloje – visos trys rampos ir žiotys (`kind: 'mouth'`; žiotys
+  niekada nėra vienintelė). `laterFloor` – plytelės, kurias užduotis vėliau pavers grindimis.
+- `WorldData.overhangs` – iškyšos virš vaikščiojamos žemės (olos gaublys: terasų kraštai virš
+  žemesnio žiedo ir olos lubos), nuo kurių taisyklės gali kabinti varveklius (#2); kitur tuščia.
 
 - Etapai tokia tvarka: `heightmap → terraces → biomes → pois → roads → goals → props → rules →
 validate`. Taisyklės įsiterpia etape `rules` (pagal taisyklės id) per `WorldGenHook`.
@@ -37,15 +48,15 @@ validate`. Taisyklės įsiterpia etape `rules` (pagal taisyklės id) per `WorldG
 - `WorldData.rocks` – uolos (`x`, `z`, `r`, `h` – iškyšos aukštis), kurias taisyklės gali
   „apkalti“ (trukdis #2). Kiekviena uola yra ir `obstacles` narys. Miške ir ežeruose jų visada
   ≥ 2; aplink kiekvieną `r + 1,9` m laisvos grindys (varveklio smūgis turi kur nublokšti elfą).
-  Savo `fork('rocks')`. Tiltuose uolų nėra: #2 veikia tik nuo 4-ojo gaublio, o ant stulpų nėra
-  vietos smūgiui.
+  Savo `fork('rocks')`. Tiltuose ir oloje uolų nėra: #2 veikia tik nuo 4-ojo gaublio, oloje
+  varvekliai kabo po `overhangs`.
 - `TileFlag.Ice` – tik piešiama kaip ledas (miško tvenkinys). `TileFlag.Slippery` – slidus ledas
   (ežerai): elfas įsibėgėja ir slysta pagal `ice.accel` / `ice.friction`; tą patį daro zona su
   žyma `ice`.
 - Vaikščiojamos tik lygio 0 plytelės (`Walkable`); `levels > 0` – užblokuotos kalvos (`Blocked`).
   Simuliacija plyteles be `Walkable` laiko kietais kvadratais. Išimtis – pasaulis su
   `WorldData.heights` (`height.ts`, tiltų gaublys): ten vaikščiojamos ir aukštesnės terasos
-  (žingsnis 1 m), kiekviena plytelė turi 4 kampų aukščius (plokščia arba rampa) ir per kraštą
+  (žingsnis 1 m; taip pat olos gaublys), kiekviena plytelė turi 4 kampų aukščius (plokščia arba rampa) ir per kraštą
   galima žengti tik ten, kur abiejų pusių aukščiai sutampa (`edgeOpen`, `openFrom`): 1 m skardis –
   siena, rampos šonai ir tilto virvės (`rails`) – irgi. Pažymėti kraštai (`heights.drops`, bitas
   šonui) – vienkryptis šuolis žemyn vienu lygiu. `markDrops` (`bridges.ts`) juos deda tik tarp
