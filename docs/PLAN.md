@@ -436,6 +436,11 @@ tikrasis 1-ojo gaublio generatorius `src/world/generate.ts` nuo jos skiriasi tai
   x arba z, su bent viena bedugnės plytele tarp dalių. Stulpas gali turėti rampą į aukštesnę
   pakopą (lygiai 0–3, 1 m). Patikra užlieja abi sugriuvusio tilto būsenas; 500 sėklų – 0
   atsarginių.
+- **4-asis gaublys (12-10)** – `src/world/cave.ts`: Ledinis kalnas – terasų žiedai aplink
+  viršūnę su ola, po vieną rampą tarp žiedų (kelias vingiuoja aukštyn), papėdė tik lanku, kitur
+  bedugnė, plyšiai su trapaus ledo trumpiniu, slidaus ledo lopai, iškyšos varvekliams.
+  Žiotis uždaro varveklių uždanga (`laterFloor`). Patikra užlieja abi uždangos būsenas be
+  trapaus ledo; 500 sėklų – 0 atsarginių, ~2 ms pasauliui.
 
 ```ts
 export interface WorldGenOptions {
