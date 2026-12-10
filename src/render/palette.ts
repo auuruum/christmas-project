@@ -89,7 +89,7 @@ export const CAVE_LIGHTING: GlobeLighting = {
   sky: 0x6f8fa3,
   ground: 0x1c2620,
   moon: 0x9fc9c0,
-  hemi: 0.85,
+  hemi: 1.15,
 };
 
 /** Globe 3: colder and dimmer over the abyss. */
