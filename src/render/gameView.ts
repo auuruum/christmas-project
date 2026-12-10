@@ -8,10 +8,11 @@ import { PLAYER_ID, type Simulation } from '../sim/simulation';
 import type { Hud } from '../ui/hud';
 import type { ElfClip, ElfRig, Models } from './kit';
 import { BridgesView } from './bridgesView';
+import { CaveView } from './caveView';
 import { GoalView } from './goalView';
 import { LakesView } from './lakesView';
 import { buildLevel, type LevelHandles } from './levelView';
-import { BRIDGES_LIGHTING, LIGHTING, PALETTE } from './palette';
+import { BRIDGES_LIGHTING, CAVE_LIGHTING, LIGHTING, PALETTE } from './palette';
 import type { PostFx } from './postFx';
 import type { QualityProfile } from './quality';
 import { screenDim } from './screenDim';
@@ -103,6 +104,7 @@ export class GameView implements ViewHost {
   private goals: GoalView | null = null;
   private lakes: LakesView | null = null;
   private bridges: BridgesView | null = null;
+  private cave: CaveView | null = null;
   private readonly offs: (() => void)[] = [];
   private readonly puff = new SnowPuff();
   /** What attach() put into worldRoot; rule objects there belong to their rules. */
@@ -240,6 +242,8 @@ export class GameView implements ViewHost {
     this.lakes?.dispose();
     this.lakes = null;
     this.bridges = null;
+    this.cave?.dispose();
+    this.cave = null;
     // Only the view's own objects: the next run's rules have already added theirs (they are made
     // with the simulation, before attach), and old rules removed theirs when switched off.
     for (const o of this.owned.splice(0)) {
@@ -342,7 +346,7 @@ export class GameView implements ViewHost {
     this.tumbleFocus += (focusGoal - this.tumbleFocus) * (1 - Math.exp(-8 * frameDt));
     this.zoomOut = Math.max(this.landingZoom, grinch * 0.9 * (1 - this.tumbleFocus), this.userZoom);
     const dark = 1 - grinch * 0.45;
-    const light = this.bridges ? BRIDGES_LIGHTING : LIGHTING;
+    const light = this.cave ? CAVE_LIGHTING : this.bridges ? BRIDGES_LIGHTING : LIGHTING;
     this.hemi.color.set(light.sky);
     this.hemi.groundColor.set(light.ground);
     this.moon.color.set(light.moon);
@@ -365,9 +369,10 @@ export class GameView implements ViewHost {
     );
     this.goals?.update(frameDt);
     this.lakes?.update(frameDt);
-    if (this.bridges && this.elf) {
+    if ((this.bridges || this.cave) && this.elf) {
       const cheap = this.profile?.level === 'low' || this.aspect < 0.8;
-      this.bridges.update(frameDt, cheap, this.camera, this.elf.root);
+      this.bridges?.update(frameDt, cheap, this.camera, this.elf.root);
+      this.cave?.update(frameDt, cheap, this.camera, this.elf.root);
     }
     this.puff.update(frameDt);
     for (const fn of this.frameFns) fn(alpha);
@@ -560,8 +565,14 @@ export class GameView implements ViewHost {
     this.owned.push(...objects);
   }
 
-  /** The level's meshes; returns the objects the goals change (none in the bridges globe). */
+  /** The level's meshes; returns the objects the goals change (none in globes 3 and 4). */
   private buildLevel(sim: Simulation, models: Models): LevelHandles {
+    if (sim.world.cave) {
+      this.cave = new CaveView(sim, models.kit);
+      this.cave.setSlabModel(models.kit);
+      this.own(this.cave.root);
+      return NO_LEVEL_HANDLES;
+    }
     if (sim.world.bridges) {
       this.bridges = new BridgesView(sim, models.kit);
       this.own(this.bridges.root);

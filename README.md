@@ -9,9 +9,10 @@ Spiėk iki Kūčių vidurnakčio – ir sužinok, ką Kalėdų Senelis padarė p
 
 Žaidimas kuriamas lietuviškam kalėdiniam žaidimų kūrimo iššūkiui (2026-12-01 – 2027-01-04).
 
-**Būsena:** kuriama. Žaidžiami trys gaubliai: **Užburtas eglių miškas**, **Užšalę ežerai** ir
-**Griūvantys ledo tiltai**. Kitą gaublį atrakina surinktos trys šukės. Ežeruose įsibėgėk ant ledo,
-o tiltuose pataisyk taką ir pereik trapų ledą nesustodamas.
+**Būsena:** kuriama. Žaidžiami keturi gaubliai: **Užburtas eglių miškas**, **Užšalę ežerai**,
+**Griūvantys ledo tiltai** ir **Grinčo ola**. Kitą gaublį atrakina surinktos trys šukės. Ežeruose
+įsibėgėk ant ledo, tiltuose pataisyk taką ir pereik trapų ledą nesustodamas, o oloje užnešk žarijas
+terasomis iki didžiojo žibinto. Ketvirto gaublio prisiminimas ir finalas – dar kuriami.
 
 ## Paleidimas
 
