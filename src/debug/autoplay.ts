@@ -87,6 +87,24 @@ export function solveGoal(sim: Simulation, goalId: string): void {
       sim.teleport(st.x, st.z);
       sim.tick(IDLE);
     }
+  } else if (st.kind === 'ember') {
+    // From the campfire to the lantern; a shake may douse it on the way: carry a new one.
+    for (let i = 0; i < 6 && st.ember !== 'lit'; i++) {
+      if (st.ember === 'fire' && !useAt(sim, `${goalId}/ember`)) continue;
+      useAt(sim, `${goalId}/lantern`);
+    }
+  } else if (st.kind === 'kucios' || st.kind === 'ornaments') {
+    // One at a time to the table or the spruce; a shake may knock one back off it.
+    const things = st.kind === 'kucios' ? st.items : st.straws;
+    const name = st.kind === 'kucios' ? 'item' : 'straw';
+    const target = st.kind === 'kucios' ? 'table' : 'spruce';
+    for (let i = 0; i < 16 && st.placed < things.length; i++) {
+      if (!things.some((t) => t.state === 'carried')) {
+        const k = things.findIndex((t) => t.state === 'ground');
+        if (k < 0 || !useAt(sim, `${goalId}/${name}:${k}`)) continue;
+      }
+      useAt(sim, `${goalId}/${target}`);
+    }
   } else {
     useAt(sim, `${goalId}/stone`);
     for (let k = st.step; k < st.order.length; k++) {
