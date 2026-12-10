@@ -19,7 +19,7 @@ import {
 } from './logic';
 
 function icicle(): Icicle {
-  return { id: 0, x: 0, z: 0, y: 1, length: 0.5, nx: 1, nz: 0, state: 'hanging', t: 0 };
+  return { id: 0, x: 0, z: 0, y: 1, ground: 0, length: 0.5, nx: 1, nz: 0, state: 'hanging', t: 0 };
 }
 
 const NEAR = new Set([0]);
