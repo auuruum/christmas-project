@@ -917,6 +917,23 @@ paskutinė padėta lenta nuslysta, jei tiltas nebaigtas (`plank-slide`, niekada 
 vėjas nuneša laišką ant kito stulpo (`far-letter-away`), elfas nusirita – niekada į bedugnę.
 Slenksčiai 12 / 56 / 88.
 
+**4-asis gaublys (12-10)** – `src/goals/globe4.ts`, rūšys `src/goals/caveKinds.ts`:
+
+- `ember` – „Grinčo žiburys“ (mokomasis): žarija iš seno laužo papėdėje nešama terasomis iki
+  didžiojo žibinto prie olos. Įkritus į bedugnę ar purtymui ją užgesinus, nauja žarija vėl
+  rusena lauže. Uždegus žibintą varveklių uždanga ištirpsta (plytelė tampa grindimis), šukė –
+  prie žiočių.
+- `kucios` – „Kūčių stalas“: dubenėlis kūčiukų, žvakė ir šieno sauja terasose, nešami po vieną
+  ant tuščio stalo oloje.
+- `ornaments` – „Kreiva eglutė“: trys šiaudinukai ant toliausiai nuo kelio esančių atbrailų,
+  kabinami ant kreivos eglutės.
+
+Elfas neša tik vieną daiktą (`GoalContext.handsFull`). Purtymo įvykiai oloje: užgęsta nešama
+žarija (`ember-out`), nuo stalo nuslysta daiktas į žemesnę terasą (`item-slide`), nuo eglutės
+nukrenta šiaudinukas ant olos grindų (`straw-fall`), sniego luitas 6 s užverčia rampos papėdę
+(`snow-slab`, niekada ne ant elfo), elfas nusirita – niekada į bedugnę ir nuo tvirto pagrindo ne
+ant trapaus ledo. Slenksčiai 22 / 47 / 72.
+
 Sąveika – `src/sim/interact.ts` (artimiausias pasiekiamas objektas, `Tarpas`/`Enter` arba lietimo
 mygtukas su veiksmažodžiu). Šukė tūpia 1,2 s, paimama priėjus ≤ 0,9 m. Visos 3 → `globe:complete`.
 Nėra laikmačių ir pralaimėjimo. `src/debug/autoplay.ts` išsprendžia tikslus testams ir `?debug=1`.
