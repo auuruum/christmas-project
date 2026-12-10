@@ -64,7 +64,7 @@ validate`. Taisyklės įsiterpia etape `rules` (pagal taisyklės id) per `WorldG
   (nepataisius tilto), todėl pasiekiamumas nepasikeičia. `TileFlag.Chasm` – bedugnė:
   į ją galima įžengti, ir elfas krenta (`player:fall`), po `FALL_TIME` (1,2 s) grįžta į paskutinę
   vietą, kur aplink visa plytelė kieto pagrindo (≥ 1 m nuo krašto). Stūmimas (`knockback`) į
-  bedugnę niekada nenumeta. `heights === null` – senieji plokšti gaubliai, jų elgesys nepakitęs
+  bedugnę niekada nenumeta, o nuo tvirto pagrindo neužstumia ant trapaus ledo. `heights === null` – senieji plokšti gaubliai, jų elgesys nepakitęs
   (auksinės maišos `src/sim/height.test.ts`).
 - `TileFlag.Fragile` arba zona su žyma `fragile` (be `fragile-safe`) – trapus ledas
   (`src/sim/fragile.ts`, bet kuriame gaublyje): pastovėjus `fragile.crackTime` s įtrūksta

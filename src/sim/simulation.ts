@@ -448,9 +448,12 @@ export class Simulation {
     p.x += p.pushX * DT;
     p.z += p.pushZ * DT;
     this.resolveCollisions();
-    // A push (a tumble, an icicle) never throws the elf into a hole: he stops at the edge.
+    // A push (a tumble, an icicle) never throws the elf into a hole, nor from firm ground onto
+    // fragile ice he would lie stunned on until it broke: he stops at the edge.
     const i = this.world.grid.worldToIndex(p.x, p.z);
-    if (i >= 0 && this.isHole(i)) {
+    const from = this.world.grid.worldToIndex(fromX, fromZ);
+    const ontoIce = i !== from && this.fragile.isFragile(i) && !this.fragile.isFragile(from);
+    if (i >= 0 && (this.isHole(i) || ontoIce)) {
       p.x = fromX;
       p.z = fromZ;
       p.pushX = p.pushZ = 0;
