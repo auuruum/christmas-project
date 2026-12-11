@@ -10,6 +10,11 @@ export const TREMBLE_TICKS = 60;
 export const FALL_TICKS = 12;
 /** The elf's centre within this distance of the drop point when it lands is a hit. */
 export const HIT_RADIUS = 0.7;
+/**
+ * The elf counts for an icicle only this close (m) to the height of the ground it falls to: on a
+ * mountain, the turn above or below is within reach on the map but out of its way.
+ */
+export const HEIGHT_REACH = 0.6;
 export const STUN_TICKS = 30;
 const KNOCKBACK_SPEED = 6;
 /** A shattered icicle grows back after 20 s. */
@@ -99,20 +104,23 @@ function icicleAt(rock: Rock, angle: number, id: number, length: number): Icicle
 }
 
 /**
- * Advances every icicle by one tick. `triggered` holds the ids whose trigger area the elf stands in.
- * Returns the first icicle that landed on the elf this tick, with its knockback velocity.
+ * Advances every icicle by one tick. `triggered` holds the ids whose trigger area the elf stands in;
+ * `py` is the elf's height. Returns the first icicle that landed on the elf this tick, with its
+ * knockback velocity.
  */
 export function stepIcicles(
   icicles: readonly Icicle[],
   triggered: ReadonlySet<number>,
   px: number,
   pz: number,
+  py: number,
 ): IcicleHit | null {
   let hit: IcicleHit | null = null;
   for (const c of icicles) {
+    const level = Math.abs(py - c.ground) <= HEIGHT_REACH;
     switch (c.state) {
       case 'hanging':
-        if (triggered.has(c.id)) setState(c, 'trembling');
+        if (level && triggered.has(c.id)) setState(c, 'trembling');
         break;
       case 'trembling':
         if (++c.t >= TREMBLE_TICKS) setState(c, 'falling');
@@ -123,7 +131,7 @@ export function stepIcicles(
           const dx = px - c.x;
           const dz = pz - c.z;
           const d = Math.hypot(dx, dz);
-          if (!hit && d <= HIT_RADIUS) {
+          if (!hit && level && d <= HIT_RADIUS) {
             const [ux, uz] = d > 1e-3 ? [dx / d, dz / d] : [c.nx, c.nz];
             hit = { icicle: c, vx: ux * KNOCKBACK_SPEED, vz: uz * KNOCKBACK_SPEED };
           }
