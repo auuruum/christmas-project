@@ -139,6 +139,15 @@ describe('generateCave', () => {
     }
   });
 
+  it('asked for the shut cave after the curtain melted, it still shuts it and changes nothing', () => {
+    const w = generateCave({ seed: 11 });
+    const s = sitesOf(w);
+    for (const i of s.curtain) w.grid.setFlag(i, TileFlag.Walkable, true);
+    const shut = caveReach(w, false);
+    expect(canReach(w.grid, shut, s.table, 2.5)).toBe(false);
+    for (const i of s.curtain) expect(w.grid.has(i, TileFlag.Walkable)).toBe(true);
+  });
+
   it('the curtain shuts the cave until it melts; the lantern stands outside it', () => {
     for (const seed of SEEDS.slice(0, 120)) {
       const w = generateCave({ seed });

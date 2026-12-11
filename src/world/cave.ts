@@ -678,7 +678,7 @@ function caveReachOn(
   fragile: boolean,
 ): Uint8Array {
   const saved = curtain.map((i) => [i, grid.flags[i] ?? 0] as const);
-  if (open) for (const i of curtain) grid.setFlag(i, TileFlag.Walkable, true);
+  for (const i of curtain) grid.setFlag(i, TileFlag.Walkable, open);
   try {
     const passable = passableMask(grid, obstacles);
     if (!fragile) {
