@@ -98,6 +98,7 @@ export function solveGoal(sim: Simulation, goalId: string): void {
     const things = st.kind === 'kucios' ? st.items : st.straws;
     const name = st.kind === 'kucios' ? 'item' : 'straw';
     const target = st.kind === 'kucios' ? 'table' : 'spruce';
+    putDownOthers(sim, goalId);
     for (let i = 0; i < 16 && st.placed < things.length; i++) {
       if (!things.some((t) => t.state === 'carried')) {
         const k = things.findIndex((t) => t.state === 'ground');
@@ -116,6 +117,16 @@ export function solveGoal(sim: Simulation, goalId: string): void {
 }
 
 const IDLE = { moveX: 0, moveZ: 0 };
+
+/** The elf has one pair of hands: a thing carried for another cave goal goes to its place first. */
+function putDownOthers(sim: Simulation, goalId: string): void {
+  for (const e of sim.goals?.entries ?? []) {
+    if (e.def.id === goalId || e.runtime.carried?.() == null) continue;
+    const st = e.runtime.state;
+    if (st.kind === 'kucios') useAt(sim, `${e.def.id}/table`);
+    if (st.kind === 'ornaments') useAt(sim, `${e.def.id}/spruce`);
+  }
+}
 
 /**
  * Breaks an ice block the honest way: from a run-up spot the elf slides straight into it, so

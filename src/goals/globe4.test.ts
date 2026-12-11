@@ -264,6 +264,16 @@ describe('globe 4 goals', () => {
     expect(s.goals?.shards.find((x) => x.goal === 'spruce')).toMatchObject(sites.shards.spruce);
   });
 
+  it("debug autoplay solves one carry goal while the elf still holds the other one's thing", () => {
+    const s = sim(7);
+    solveGoal(s, 'lantern');
+    waitForShake(s);
+    expect(useAt(s, 'spruce/straw:0')).toBe(true);
+    solveGoal(s, 'table');
+    expect(s.goals?.get('table')?.status).not.toBe('active');
+    expect(s.goals?.get('spruce')?.status).toBe('active');
+  });
+
   it('a Kūčių item or an ornament carried into the abyss is back where it lay', () => {
     const s = sim(13);
     solveGoal(s, 'lantern');
