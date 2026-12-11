@@ -34,7 +34,7 @@ atsarginis išdėstymas (`fallback.ts`). `createFlatWorld` lieka testams (plokš
 - `WorldData.chokepoints` – siauros vietos, kurias taisyklė gali uždaryti (trukdis #5): tiltuose –
   tiltų įėjimai ir rampos su `guards` (užduotys, kurių tikslai tik už jų), miške – namelių durys,
   ežeruose – žvaigždės taškai, oloje – visos aštuonios rampos ir žiotys (`kind: 'mouth'`; žiotys
-  niekada nėra vienintelė). `laterFloor` – plytelės, kurias užduotis vėliau pavers grindimis.
+  niekada nėra vienintelė; #5 vartai oloje stoja tik į žiotis – užrakina salę). `laterFloor` – plytelės, kurias užduotis vėliau pavers grindimis.
 - `WorldData.overhangs` – iškyšos virš vaikščiojamos žemės (olos gaublys: uolos virš atbrailos
   ir salės skliautas), nuo kurių taisyklės gali kabinti varveklius (#2); kitur tuščia. Generatorius
   jas jau laiko atokiai: atbrailos – ne ant `protectedTiles` (kelias į olą), skliautas – ne virš
