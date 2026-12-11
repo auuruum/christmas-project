@@ -36,7 +36,9 @@ atsarginis išdėstymas (`fallback.ts`). `createFlatWorld` lieka testams (plokš
   ežeruose – žvaigždės taškai, oloje – visos aštuonios rampos ir žiotys (`kind: 'mouth'`; žiotys
   niekada nėra vienintelė). `laterFloor` – plytelės, kurias užduotis vėliau pavers grindimis.
 - `WorldData.overhangs` – iškyšos virš vaikščiojamos žemės (olos gaublys: uolos virš atbrailos
-  ir salės skliautas), nuo kurių taisyklės gali kabinti varveklius (#2); kitur tuščia.
+  ir salės skliautas), nuo kurių taisyklės gali kabinti varveklius (#2); kitur tuščia. Generatorius
+  jas jau laiko atokiai: atbrailos – ne ant `protectedTiles` (kelias į olą), skliautas – ne virš
+  stalo, eglutės, koridoriaus ir įėjimo į salę (1,5 m), todėl #2 kabina po kiekviena.
 
 - Etapai tokia tvarka: `heightmap → terraces → biomes → pois → roads → goals → props → rules →
 validate`. Taisyklės įsiterpia etape `rules` (pagal taisyklės id) per `WorldGenHook`.
