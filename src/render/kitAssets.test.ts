@@ -71,3 +71,21 @@ it('the kit has the cave globe models and the Grinch (art/blender/kit.py)', () =
     expect(nodes, name).toContain(name);
   }
 });
+
+it('the kit has the Ice Mountain models (art/blender/kit.py, mountain_props)', () => {
+  const nodes = kitNodes();
+  for (const name of [
+    'Summit_Crown',
+    'Crag_A',
+    'Crag_B',
+    'Crag_C',
+    'Wall_Torch',
+    'Wall_Torch_Flame',
+    'Ice_Crystals',
+    'Stalagmite',
+    'Grinch_Bed',
+    'Grinch_Trunk',
+  ]) {
+    expect(nodes, name).toContain(name);
+  }
+});
