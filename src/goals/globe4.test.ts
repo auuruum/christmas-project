@@ -399,6 +399,18 @@ describe('globe 4 shakes', () => {
     }
   });
 
+  it('in a plain run the second and third shake find something to knock off the table or spruce', () => {
+    const knock = GENERAL_EVENTS.filter((e) => e.id === 'item-slide' || e.id === 'straw-fall');
+    for (let seed = 0; seed < 10; seed++) {
+      const s = sim(seed);
+      const can: boolean[] = [];
+      s.events.on('shake:start', () => can.push(knock.some((e) => e.weight(s) > 0)));
+      solveAll(s);
+      collectShards(s);
+      expect(can, `seed ${seed}`).toEqual([false, true, true]);
+    }
+  });
+
   it('shakes in a full run only pick events that can happen, and the globe still ends', () => {
     for (let seed = 0; seed < 10; seed++) {
       const s = sim(seed);
