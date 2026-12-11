@@ -88,4 +88,19 @@ describe('the cave view', () => {
     });
     expect(meshes).toBeGreaterThan(0);
   });
+
+  it('lets the lit lantern flame show through its glass', () => {
+    const { view } = cave();
+    const glass = named(view.root, 'Big_Lantern_Glass');
+    const materials: THREE.Material[] = [];
+    glass.traverse((o) => {
+      if (o instanceof THREE.Mesh) materials.push(o.material as THREE.Material);
+    });
+    expect(materials.length).toBeGreaterThan(0);
+    for (const m of materials) {
+      expect(m.transparent).toBe(true);
+      expect(m.opacity).toBeLessThan(0.7);
+      expect(m.depthWrite).toBe(false);
+    }
+  });
 });

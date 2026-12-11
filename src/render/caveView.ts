@@ -259,6 +259,12 @@ export class CaveView {
     place(this.lantern, s.lantern.x, s.lantern.z, yawOut);
     this.lanternFlame = flame(this.lantern, 'Big_Lantern_Flame', 1.1);
     this.lanternGlass = glassOf(this.lantern, 'Big_Lantern_Glass');
+    // The kit's glass box is solid glow and would hide the flame burning inside it once lit.
+    if (this.lanternGlass) {
+      this.lanternGlass.transparent = true;
+      this.lanternGlass.opacity = 0.45;
+      this.lanternGlass.depthWrite = false;
+    }
 
     // The curtain hangs from the top of the mouth; it melts upwards into its lintel.
     const [mx, mz] = xz(world, s.curtain[0] ?? 0);
