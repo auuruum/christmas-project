@@ -143,7 +143,7 @@ export class CaveView {
   private readonly straws: THREE.Group[];
   private readonly spruce: THREE.Group;
   private readonly table: THREE.Group;
-  private readonly slabs: THREE.Group[] = [];
+  private readonly slabs: THREE.Object3D[] = [];
   private readonly eyes: THREE.Group;
   private readonly lights: {
     elf: THREE.PointLight;
@@ -344,6 +344,10 @@ export class CaveView {
     this.fill.name = 'Cave_Fill';
     this.root.add(this.fill, this.fill.target);
     this.hall.visible = false;
+    const slab = kit.compact('Snow_Slab');
+    slab.visible = false;
+    this.outside.add(slab);
+    this.slabs.push(slab);
     this.update(0, false);
   }
 
@@ -717,8 +721,7 @@ export class CaveView {
   private updateSlabs(): void {
     const lying = slabsOf(this.sim);
     while (this.slabs.length < lying.length) {
-      const first = this.slabs[0];
-      const obj = first ? first.clone() : new THREE.Group();
+      const obj = (this.slabs[0] as THREE.Object3D).clone();
       this.outside.add(obj);
       this.slabs.push(obj);
     }
@@ -727,15 +730,6 @@ export class CaveView {
       obj.visible = !!s;
       if (s) obj.position.set(s.x, heightAt(this.sim.world, s.x, s.z), s.z);
     });
-  }
-
-  /** Called once by the game view: the slab model comes from the kit. */
-  setSlabModel(kit: Kit): void {
-    if (this.slabs.length > 0) return;
-    const obj = kit.compact('Snow_Slab');
-    obj.visible = false;
-    this.outside.add(obj);
-    this.slabs.push(obj);
   }
 
   /** The summit's rock fades while it hides the elf (when the camera is turned away). */
