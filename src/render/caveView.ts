@@ -106,8 +106,9 @@ function footprintGeometry(): THREE.BufferGeometry {
     p.dispose();
   }
   merged.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  // Shape space (x, y) onto the ground (x, z), toes along +z.
-  merged.rotateX(Math.PI / 2);
+  // Shape space (x, y) onto the ground (x, z), toes along +z. The turn alone leaves the faces
+  // looking down; mirroring across x turns them up to the camera (the print is symmetric).
+  merged.rotateX(Math.PI / 2).scale(-1, 1, 1);
   merged.computeVertexNormals();
   return merged;
 }
@@ -518,7 +519,7 @@ export class CaveView {
       const [nx, nz] = xz(world, next);
       // Walking down from the cave: the toes point back along the path.
       const yaw = Math.atan2(x - nx, z - nz);
-      const side = (k / PRINT_EVERY) % 2 === 0 ? 1 : -1;
+      const side = marks.length % 2 === 0 ? 1 : -1;
       const px = x + Math.cos(yaw) * 0.14 * side + rng.range(-0.05, 0.05);
       const pz = z - Math.sin(yaw) * 0.14 * side + rng.range(-0.05, 0.05);
       marks.push(
