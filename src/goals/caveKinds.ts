@@ -22,6 +22,8 @@ const TABLE_TOP = 0.75;
 const SPRUCE_TOP = 1.5;
 /** The carried ember lights a torch this close (m): from anywhere across the ledge. */
 export const TORCH_REACH = 2.3;
+/** ...and only this close to the torch's height: one ramp's rise, never the turn above or below. */
+export const TORCH_HEIGHT_REACH = 1.2;
 
 function caveSites(ctx: GoalContext): CaveSites {
   if (!ctx.cave) throw new Error(`Goal ${ctx.def.id} needs the cave's goal sites`);
@@ -106,6 +108,7 @@ export function emberGoal(ctx: GoalContext): EmberRuntime {
       const p = ctx.player;
       s.torches.forEach((t, k) => {
         if (state.torches[k] || Math.hypot(p.x - t.x, p.z - t.z) > TORCH_REACH) return;
+        if (Math.abs(p.y - heightAt(ctx.world, t.x, t.z)) > TORCH_HEIGHT_REACH) return;
         state.torches[k] = true;
         ctx.events.emit('torch:lit', { index: k, x: t.x, z: t.z });
       });

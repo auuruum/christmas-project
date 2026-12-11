@@ -295,7 +295,7 @@ export interface GoalContext {
   readonly cave: CaveSites | null;
   readonly rng: Rng;
   readonly events: EventBus;
-  readonly player: { readonly x: number; readonly z: number };
+  readonly player: { readonly x: number; readonly y: number; readonly z: number };
   isActive(): boolean;
   /** Whether the elf already carries something for any goal (he has two hands, one thing). */
   handsFull(): boolean;
