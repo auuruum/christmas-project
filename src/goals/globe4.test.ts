@@ -7,7 +7,7 @@ import { caveReach } from '../world/cave';
 import { TileFlag } from '../world/grid';
 import { heightAt, heightStep } from '../world/height';
 import type { CaveSites } from '../world/types';
-import { KUCIOS_ITEMS } from './caveKinds';
+import { KUCIOS_ITEMS, TORCH_REACH } from './caveKinds';
 
 const IDLE = { moveX: 0, moveZ: 0 };
 const FALL_TICKS = Math.round(FALL_TIME * 60);
@@ -182,6 +182,37 @@ describe('globe 4 goals', () => {
     expect(ember?.state.ember).toBe('fire');
     expect(useAt(s, 'lantern/ember')).toBe(true);
     expect(Math.hypot(s.player.x - torch.x, s.player.z - torch.z)).toBeLessThan(1.4);
+  });
+
+  it('a torch is lit only from its own stretch of the ledge, not from the turn above or below', () => {
+    let tried = 0;
+    for (let seed = 0; seed < 30; seed++) {
+      const s = sim(seed);
+      const sites = sitesOf(s);
+      const ember = s.goals?.runtime('ember');
+      const { grid } = s.world;
+      sites.torches.forEach((torch, k) => {
+        const level = heightAt(s.world, torch.x, torch.z);
+        const away = grid
+          .indices((i) => grid.has(i, TileFlag.Walkable) && !grid.has(i, TileFlag.Chasm))
+          .map((i) => grid.tileCenter(grid.pos(i).x, grid.pos(i).z))
+          .find(
+            (c) =>
+              Math.hypot(c.x - torch.x, c.z - torch.z) <= TORCH_REACH &&
+              Math.abs(heightAt(s.world, c.x, c.z) - level) >= 2,
+          );
+        if (!away) return;
+        tried++;
+        if (ember?.state.ember !== 'carried') expect(useAt(s, 'lantern/ember')).toBe(true);
+        s.teleport(away.x, away.z);
+        s.tick(IDLE);
+        expect(ember?.state.torches[k], `seed ${seed} torch ${k}`).toBe(false);
+        s.teleport(torch.x, torch.z);
+        s.tick(IDLE);
+        expect(ember?.state.torches[k], `seed ${seed} torch ${k}`).toBe(true);
+      });
+    }
+    expect(tried).toBeGreaterThan(0);
   });
 
   it('a shake douses the carried ember; it can be fetched again', () => {

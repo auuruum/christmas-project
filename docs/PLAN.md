@@ -927,7 +927,7 @@ Slenksčiai 12 / 56 / 88.
 **4-asis gaublys (12-10)** – `src/goals/globe4.ts`, rūšys `src/goals/caveKinds.ts`:
 
 - `ember` – „Grinčo žiburys“ (mokomasis): žarija iš seno laužo papėdėje nešama keliu aplink
-  kalną iki didžiojo žibinto prie olos. Pakeliui ji uždega fakelus (`torch:lit`, ≤ 2,3 m).
+  kalną iki didžiojo žibinto prie olos. Pakeliui ji uždega fakelus (`torch:lit`, ≤ 2,3 m ir ≤ 1,2 m aukščiu – ne iš kitos vijos).
   Įkritus į plyšį ar purtymui ją užgesinus, nauja žarija rusena prie paskutinio uždegto fakelo
   (jei nėra – lauže). Uždegus žibintą varveklių uždanga ištirpsta (plytelė tampa grindimis),
   šukė – prie žiočių.
