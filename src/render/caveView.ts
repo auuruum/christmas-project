@@ -69,6 +69,23 @@ function xz(world: WorldData, i: number): [number, number] {
   return [c.x, c.z];
 }
 
+/** Planes (in the level's space, facing in) round the hall: its walls, floor and vault. */
+function hallPlanes(s: CaveSites): THREE.Plane[] {
+  const r = s.hallRadius + 1;
+  const out: THREE.Plane[] = [];
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    const ux = Math.cos(a);
+    const uz = Math.sin(a);
+    out.push(
+      new THREE.Plane(new THREE.Vector3(-ux, 0, -uz), s.summit.x * ux + s.summit.z * uz + r),
+    );
+  }
+  out.push(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(s.floor - 0.4)));
+  out.push(new THREE.Plane(new THREE.Vector3(0, -1, 0), s.floor + s.ceiling + 0.6));
+  return out;
+}
+
 /** A clawed footprint: a long sole and three claws, lying flat (+z = toes). */
 function footprintGeometry(): THREE.BufferGeometry {
   const sole = new THREE.Shape();
@@ -141,6 +158,11 @@ export class CaveView {
   private readonly head = new THREE.Vector3();
   private readonly ray = new THREE.Raycaster();
   private readonly hits: THREE.Intersection[] = [];
+  /** Scratch vectors, so nothing is allocated per frame. */
+  private readonly slot = new THREE.Vector3();
+  private readonly torchAt = new THREE.Vector3();
+  /** The hall's clip planes (the hall never moves in the level's space). */
+  private readonly hallPlanes: THREE.Plane[];
   private time = 0;
   /** Seconds since the curtain began to melt (-1: still whole). */
   private melt = -1;
@@ -160,6 +182,7 @@ export class CaveView {
     if (!world.cave || !world.heights) throw new Error('Missing cave layout');
     const s = world.cave;
     this.sites = s;
+    this.hallPlanes = hallPlanes(s);
     this.root.name = 'Cave';
     this.outside.name = 'Cave_Outside';
     this.hall.name = 'Cave_Inside';
@@ -349,22 +372,8 @@ export class CaveView {
    * Inside the hall: planes (in the level's space, facing in) round it, so whatever rules put
    * on the ledges outside is cut off. Null outside.
    */
-  clipPlanes(): THREE.Plane[] | null {
-    if (!this.shownInside) return null;
-    const s = this.sites;
-    const r = s.hallRadius + 1;
-    const out: THREE.Plane[] = [];
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      const ux = Math.cos(a);
-      const uz = Math.sin(a);
-      out.push(
-        new THREE.Plane(new THREE.Vector3(-ux, 0, -uz), s.summit.x * ux + s.summit.z * uz + r),
-      );
-    }
-    out.push(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(s.floor - 0.4)));
-    out.push(new THREE.Plane(new THREE.Vector3(0, -1, 0), s.floor + s.ceiling + 0.6));
-    return out;
+  clipPlanes(): readonly THREE.Plane[] | null {
+    return this.shownInside ? this.hallPlanes : null;
   }
 
   /** Whether a thing lying at a point is in the part shown now (the hall or the mountain). */
@@ -623,16 +632,18 @@ export class CaveView {
 
   private nearestTorch(torches: readonly boolean[], lit: boolean): THREE.Vector3 | null {
     const p = this.sim.player;
-    let best: THREE.Vector3 | null = null;
+    let best = -1;
     let bestD = Infinity;
     this.sites.torches.forEach((t, k) => {
       if (!torches[k] && !lit) return;
       const d = Math.hypot(t.x - p.x, t.z - p.z);
       if (d >= bestD) return;
       bestD = d;
-      best = new THREE.Vector3(t.x, heightAt(this.sim.world, t.x, t.z) + TORCH_Y, t.z);
+      best = k;
     });
-    return best;
+    const t = this.sites.torches[best];
+    if (!t) return null;
+    return this.torchAt.set(t.x, heightAt(this.sim.world, t.x, t.z) + TORCH_Y, t.z);
   }
 
   private candleLit(): boolean {
@@ -660,10 +671,9 @@ export class CaveView {
         this.inHands(obj, elf, 0.6);
       } else if (t.state === 'placed') {
         const slot = TABLE_SLOTS[k] ?? [0, 0.75, 0];
-        const local = new THREE.Vector3(...slot).applyAxisAngle(
-          THREE.Object3D.DEFAULT_UP,
-          this.table.rotation.y,
-        );
+        const local = this.slot
+          .set(...slot)
+          .applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.table.rotation.y);
         obj.position.copy(this.table.position).add(local);
         obj.rotation.y = this.table.rotation.y;
         obj.scale.setScalar(1);
@@ -688,10 +698,9 @@ export class CaveView {
         obj.scale.setScalar(1.3);
       } else if (t.state === 'placed') {
         const slot = SPRUCE_SLOTS[hung++] ?? [0, 0.8, 0.2];
-        const local = new THREE.Vector3(...slot).applyAxisAngle(
-          THREE.Object3D.DEFAULT_UP,
-          this.spruce.rotation.y,
-        );
+        const local = this.slot
+          .set(...slot)
+          .applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.spruce.rotation.y);
         obj.position.copy(this.spruce.position).add(local);
         obj.position.y -= 0.32;
         obj.rotation.y = this.time * 0.8 + k;

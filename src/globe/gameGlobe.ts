@@ -210,7 +210,6 @@ export class GameGlobe {
     this.writeFlakes();
   }
 
-  /** Zoom is 0 on the elf and 1 for the whole globe; shakePresence is 0 outside an active shake. */
   /** Hides the glass, the snow, the pedestal and the hands: only the level is left. */
   setHidden(on: boolean): void {
     if (on === this.hidden) return;
@@ -220,6 +219,7 @@ export class GameGlobe {
     }
   }
 
+  /** Zoom is 0 on the elf and 1 for the whole globe; shakePresence is 0 outside an active shake. */
   setGlare(zoom: number, shakePresence: number, dt: number): void {
     this.glass.uSpec.value = 0.12 + 0.88 * zoom;
     this.shakeGlareTime =

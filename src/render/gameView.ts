@@ -36,6 +36,8 @@ const CAMERA_DISTANCE = 60;
 const VIEW_HEIGHT = 9.5;
 /** How much closer the camera is in the cave's hall. */
 const HALL_VIEW = 0.8;
+/** Shared, never filled: no clipping without allocating a new array every frame. */
+const NO_PLANES: THREE.Plane[] = [];
 const MOON_OFFSET = new THREE.Vector3(-12, 22, 8);
 const MOON_DIR = MOON_OFFSET.clone().normalize();
 /** Knocked over: seconds to hit the snow, seconds to get back up, how far he leans (rad). */
@@ -405,7 +407,7 @@ export class GameView implements ViewHost {
     this.updateClip();
     this.hud.update();
     this.postFx.render(this.scene, this.camera, frameDt);
-    this.renderer.clippingPlanes = [];
+    this.renderer.clippingPlanes = NO_PLANES;
   }
 
   private updateVeil(): void {
@@ -419,7 +421,7 @@ export class GameView implements ViewHost {
   private updateClip(): void {
     const local = this.cave?.inside ? this.cave.clipPlanes() : null;
     if (!local) {
-      this.renderer.clippingPlanes = [];
+      this.renderer.clippingPlanes = NO_PLANES;
       return;
     }
     this.worldRoot.updateWorldMatrix(true, false);
@@ -542,7 +544,7 @@ export class GameView implements ViewHost {
     this.dim.style.opacity = '0';
     this.veilOpacity = 0;
     this.veil.style.opacity = '0';
-    this.renderer.clippingPlanes = [];
+    this.renderer.clippingPlanes = NO_PLANES;
   }
 
   private updateDim(): void {
