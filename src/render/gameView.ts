@@ -624,7 +624,6 @@ export class GameView implements ViewHost {
   private buildLevel(sim: Simulation, models: Models): LevelHandles {
     if (sim.world.cave) {
       this.cave = new CaveView(sim, models.kit);
-      this.cave.setSlabModel(models.kit);
       this.own(this.cave.root);
       return NO_LEVEL_HANDLES;
     }

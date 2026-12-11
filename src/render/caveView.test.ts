@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { solveGoal, waitForShake } from '../debug/autoplay';
 import { Simulation } from '../sim/simulation';
 import { CaveView } from './caveView';
 import { Kit } from './kit';
@@ -66,5 +67,25 @@ describe('the cave view', () => {
         expect(sides[k], `seed ${seed}, print ${k}`).toBe(-(sides[k - 1] ?? 0));
       }
     }
+  });
+
+  it('shows a snow slab that already lies when the view is made, from its model', () => {
+    const sim = new Simulation({ seed: 4, globeIndex: 4, rules: [] });
+    solveGoal(sim, 'lantern');
+    waitForShake(sim);
+    sim.shake.force('snow-slab');
+    for (let t = 0; t < 120 && sim.shake.phase !== 'idle'; t++) sim.tick({ moveX: 0, moveZ: 0 });
+    expect(sim.shake.lastEvent).toBe('snow-slab');
+    const view = new CaveView(sim, kit);
+    const shown: THREE.Object3D[] = [];
+    view.root.traverse((o) => {
+      if (o.name === 'Snow_Slab' && o.visible) shown.push(o);
+    });
+    expect(shown.length).toBe(1);
+    let meshes = 0;
+    shown[0]?.traverse((o) => {
+      if (o instanceof THREE.Mesh) meshes++;
+    });
+    expect(meshes).toBeGreaterThan(0);
   });
 });
