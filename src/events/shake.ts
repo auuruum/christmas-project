@@ -10,9 +10,10 @@ export const SHAKE_THRESHOLDS: readonly number[] = [36, 70, 100];
 const LAKES_SHAKE_THRESHOLDS = [16, ...SHAKE_THRESHOLDS.slice(1)];
 // The bridges: after two planks (one may slide off), then while beacons or the letter remain.
 const BRIDGES_SHAKE_THRESHOLDS = [12, 56, 88];
-// The cave: once the lantern burns (no shake on the tutorial's climb), then among the Kūčių items
-// and the ornaments, and once more near the end.
-const CAVE_SHAKE_THRESHOLDS = [22, 47, 72];
+// The cave: once the lantern burns (no shake on the tutorial's climb), then with two of the three
+// things on the table or the spruce, whichever comes first, and again in the other one, so an item
+// or an ornament can be knocked off (lantern 10 + shard 12, each carry goal 5 a thing, 6 + 12 done).
+const CAVE_SHAKE_THRESHOLDS = [22, 32, 65];
 /** Seconds the Grinch's hands close in before the kick. */
 export const SHAKE_WARN = 0.8;
 /** Seconds the controls stay locked from the kick. */
