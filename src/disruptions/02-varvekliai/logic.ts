@@ -44,8 +44,9 @@ export interface IcicleHit {
 }
 
 /**
- * Icicles hang along each rock's overhang, spread around it, and under the world's overhangs (the
- * ledges and the cave ceiling of globe 4); never over protected tiles.
+ * Icicles hang along each rock's overhang, spread around it, never over protected tiles; and under
+ * every one of the world's overhangs (the ledges and the hall vault of globe 4), which the
+ * generator already keeps clear.
  */
 export function placeIcicles(world: WorldData, rng: Rng): Icicle[] {
   const out: Icicle[] = [];
@@ -63,8 +64,7 @@ export function placeIcicles(world: WorldData, rng: Rng): Icicle[] {
     }
   }
   for (const o of world.overhangs) {
-    const tile = world.grid.worldToIndex(o.x, o.z);
-    if (tile < 0 || world.protectedTiles.has(tile)) continue;
+    if (world.grid.worldToIndex(o.x, o.z) < 0) continue;
     out.push({
       id: out.length,
       x: o.x,

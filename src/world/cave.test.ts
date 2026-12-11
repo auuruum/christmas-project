@@ -273,6 +273,20 @@ describe('generateCave', () => {
     }
   });
 
+  it('keeps the hall vault icicles off the corridor and the way in', () => {
+    for (const seed of SEEDS.slice(0, 120)) {
+      const w = generateCave({ seed });
+      const s = sitesOf(w);
+      const entry = { x: s.summit.x - s.inX * s.hallRadius, z: s.summit.z - s.inZ * s.hallRadius };
+      for (const o of w.overhangs.filter((q) => s.interior.includes(tileAt(w, q)))) {
+        expect(Math.hypot(o.x - s.summit.x, o.z - s.summit.z), `seed ${seed}`).toBeLessThan(
+          s.hallRadius,
+        );
+        expect(Math.hypot(o.x - entry.x, o.z - entry.z), `seed ${seed}`).toBeGreaterThan(1.5);
+      }
+    }
+  });
+
   it('protects every tile by a hole', () => {
     for (const seed of SEEDS.slice(0, 60)) {
       const w = generateCave({ seed });

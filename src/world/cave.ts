@@ -906,13 +906,20 @@ function placeOverhangs(d: Draft, rng: Rng): void {
     if (d.overhangs.some((q) => dist(q, c) < 3)) continue;
     d.overhangs.push({ x: c.x, z: c.z, y: c.y, ground: c.ground, nx: c.nx, nz: c.nz });
   }
-  // From the hall's vault, over its floor near the walls (not over the table, seat or spruce).
+  // From the hall's vault, over its floor near the walls: not over the table, seat or spruce, nor
+  // in the corridor or right where it opens into the hall.
   const clear = [d.table, d.seat, d.spruce, ...d.strawFloor, hallPoint(d, 1, 0)];
+  const entry = hallPoint(d, CAVE.hall, 0);
   const spots = rng.shuffle(
     d.interior
       .filter((i) => d.kind[i] === Kind.Hall)
       .map((i) => centre(grid, i))
-      .filter((c) => clear.every((q) => dist(q, c) > 0.9) && fromSummit(d, c) > 1.5),
+      .filter((c) => {
+        const r = fromSummit(d, c);
+        return (
+          clear.every((q) => dist(q, c) > 0.9) && r > 1.5 && r < CAVE.hall && dist(entry, c) > 1.5
+        );
+      }),
   );
   let hung = 0;
   for (const c of spots) {
@@ -967,6 +974,8 @@ function finish(d: Draft, seed: number, fallback: boolean): WorldData {
       spruce: hallPoint(d, 0, d.side),
     },
   };
+  const guarded = protectedTiles(d, sites);
+  const interior = new Set(d.interior);
   return {
     seed,
     theme: 'cave',
@@ -977,14 +986,19 @@ function finish(d: Draft, seed: number, fallback: boolean): WorldData {
     houses: [],
     rocks: [],
     obstacles: d.obstacles,
-    protectedTiles: protectedTiles(d, sites),
+    protectedTiles: guarded,
     trees: [],
     props: d.props,
     sites: null,
     lakes: null,
     bridges: null,
     cave: sites,
-    overhangs: d.overhangs,
+    // Ledge lips stay off what rules must leave alone (the way into the cave); the hall's whole
+    // floor is guarded from rules, but its vault keeps its own clearances above.
+    overhangs: d.overhangs.filter((o) => {
+      const i = grid.worldToIndex(o.x, o.z);
+      return interior.has(i) || !guarded.has(i);
+    }),
     chokepoints: chokepoints(d),
     laterFloor: d.curtain,
     heights: d.heights,

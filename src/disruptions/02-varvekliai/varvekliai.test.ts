@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../../core/rng';
 import { PLAYER_ID, Simulation } from '../../sim/simulation';
+import { generateCave } from '../../world/cave';
 import { createFlatWorld } from '../../world/flatWorld';
 import klampiosPusnys, { DRIFT_TAG } from '../01-klampios-pusnys';
 import { EASE_TICKS } from '../01-klampios-pusnys/logic';
@@ -186,5 +187,18 @@ describe('trukdis-02 Varvekliai', () => {
     expect(sim.stats.modifierCount()).toBe(0);
     expect(sim.tickHookCount()).toBe(0);
     expect(sim.stats.get('player.moveSpeed', PLAYER_ID)).toBe(4);
+  });
+});
+
+describe('trukdis-02 in the cave', () => {
+  it('hangs an icicle from every overhang, the hall vault included', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const world = generateCave({ seed });
+      const interior = new Set(world.cave?.interior);
+      const icicles = placeIcicles(world, createRng(seed));
+      expect(icicles.length, `seed ${seed}`).toBe(world.overhangs.length);
+      const inHall = icicles.filter((c) => interior.has(world.grid.worldToIndex(c.x, c.z)));
+      expect(inHall.length, `seed ${seed}`).toBeGreaterThan(0);
+    }
   });
 });
