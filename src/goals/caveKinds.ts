@@ -20,6 +20,8 @@ const LANTERN_TOP = 1.9;
 /** Height of the table top and the spruce's star, for the shards' flight. */
 const TABLE_TOP = 0.75;
 const SPRUCE_TOP = 1.5;
+/** The carried ember lights a torch this close (m): from anywhere across the ledge. */
+export const TORCH_REACH = 2.3;
 
 function caveSites(ctx: GoalContext): CaveSites {
   if (!ctx.cave) throw new Error(`Goal ${ctx.def.id} needs the cave's goal sites`);
@@ -29,20 +31,26 @@ function caveSites(ctx: GoalContext): CaveSites {
 export interface EmberRuntime extends GoalRuntime {
   readonly state: EmberState;
   carried(): number | null;
-  /** Shake event: the carried ember goes out, a new one glows at the old campfire. */
+  /** Where a new ember glows now: the highest lit torch, or the old campfire. */
+  source(): Point;
+  /** Shake event: the carried ember goes out, a new one glows at the last torch or the fire. */
   douse(): void;
 }
 
 /**
  * Grinčo žiburys (the tutorial): an ember still glows in the old campfire at the foot of the
- * mountain. Carried up the terraces to the big lantern at the cave mouth, it lights it: the icicle
- * curtain melts and the cave opens. Into the abyss with it, or a shake, and it is out: a new one
- * glows at the campfire.
+ * mountain. Carried up the ledge to the big lantern at the cave mouth, it lights it: the icicle
+ * curtain melts and the cave opens. On the way it lights the torches on the cliff. Into the abyss
+ * with it, or a shake, and it is out: a new one glows at the highest lit torch (or the campfire).
  */
 export function emberGoal(ctx: GoalContext): EmberRuntime {
   const s = caveSites(ctx);
   const { grid } = ctx.world;
-  const state: EmberState = { kind: 'ember', ember: 'fire' };
+  const state: EmberState = { kind: 'ember', ember: 'fire', torches: s.torches.map(() => false) };
+  const source = (): Point => {
+    const k = state.torches.lastIndexOf(true);
+    return k >= 0 ? (s.torches[k] ?? s.fire) : s.fire;
+  };
   const back = (reason: 'fell' | 'shake'): void => {
     if (state.ember !== 'carried') return;
     state.ember = 'fire';
@@ -50,8 +58,12 @@ export function emberGoal(ctx: GoalContext): EmberRuntime {
   };
   ctx.interact({
     id: 'ember',
-    x: s.fire.x,
-    z: s.fire.z,
+    get x() {
+      return source().x;
+    },
+    get z() {
+      return source().z;
+    },
     radius: REACH,
     verb: 'act.takeEmber',
     enabled: () => state.ember === 'fire' && !ctx.handsFull(),
@@ -85,8 +97,18 @@ export function emberGoal(ctx: GoalContext): EmberRuntime {
     state,
     progress: () => ({ n: state.ember === 'lit' ? 1 : 0, total: 1 }),
     carried: () => (state.ember === 'carried' ? 0 : null),
+    source,
     douse: () => {
       back('shake');
+    },
+    update: () => {
+      if (state.ember !== 'carried') return;
+      const p = ctx.player;
+      s.torches.forEach((t, k) => {
+        if (state.torches[k] || Math.hypot(p.x - t.x, p.z - t.z) > TORCH_REACH) return;
+        state.torches[k] = true;
+        ctx.events.emit('torch:lit', { index: k, x: t.x, z: t.z });
+      });
     },
   };
 }

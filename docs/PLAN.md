@@ -126,7 +126,8 @@ Kiekvienas atliktas tikslas atveria vieną žvaigždės šukę: 4 gaubliai × 3 
   „Išbandyti“ – trumpas gaublys tik su tuo prakeiksmu, kad vertintojai galėtų greitai pamatyti
   kiekvieną.
 
-Dabartinė (12-11) versija: žaidžiami visi keturi gaubliai (olos prisiminimas ir finalas dar kuriami:
+Dabartinė (12-11) versija: žaidžiami visi keturi gaubliai, ola – aukštas Ledinis kalnas su atskira
+Grinčo sale (olos prisiminimas ir finalas dar kuriami:
 įveikus olą, iš palangės grįžtama tiesiai į kambarį). „Žaisti“ veda į pirmą neįveiktą,
 įveiktus galima žaisti iš naujo. #1, #3 ir #4 aktyvūs nuo 1-ojo gaublio, #5 „Trys rakto dalys“ –
 nuo tiltų, #2 „Varvekliai“ – nuo 4-ojo (Grinčo ola, ledo uolos). Katalogo „Išbandyti“ paleidžia 1-ąjį gaublį tik su tuo prakeiksmu;
@@ -437,11 +438,16 @@ tikrasis 1-ojo gaublio generatorius `src/world/generate.ts` nuo jos skiriasi tai
   x arba z, su bent viena bedugnės plytele tarp dalių. Stulpas gali turėti rampą į aukštesnę
   pakopą (lygiai 0–3, 1 m). Patikra užlieja abi sugriuvusio tilto būsenas; 500 sėklų – 0
   atsarginių.
-- **4-asis gaublys (12-10)** – `src/world/cave.ts`: Ledinis kalnas – terasų žiedai aplink
-  viršūnę su ola, po vieną rampą tarp žiedų (kelias vingiuoja aukštyn), papėdė tik lanku, kitur
-  bedugnė, plyšiai su trapaus ledo trumpiniu, slidaus ledo lopai, iškyšos varvekliams.
-  Žiotis uždaro varveklių uždanga (`laterFloor`). Patikra užlieja abi uždangos būsenas be
-  trapaus ledo; 500 sėklų – 0 atsarginių, ~2 ms pasauliui.
+- **4-asis gaublys (12-10, perdirbta 12-11)** – `src/world/cave.ts`: Ledinis kalnas gaublio
+  viduryje – viena atbraila (~2,5 m pločio) spirale du kartus apsivija viršūnę. Kiekvienoje
+  ketvirčio linijoje (viršūnės eilutėje / stulpelyje) – viena rampa per atbrailos vidurį (+1 m),
+  šalia – uolos laiptelis, nuo kurio galima nušokti (`drops`); 8 rampos, žiotys 8 m aukštyje, tarp
+  vijų – 4 m uolos. Viršūnėje iškirsta apvali Grinčo salė (spindulys 3,35, ≥ 30 plytelių),
+  koridorius ketvirčio linija į žiotis, jo galas – varveklių uždanga (`laterFloor`). Plyšiai – tik
+  atbrailos išoriniame krašte (skylė + trapus ledas, niekada ne vienintelis kelias), slidaus ledo
+  lopai, trys fakelai po 2, 4 ir 6 rampų, iškyšos (#2) uolose 2,1 m virš atbrailos ir salės
+  skliaute. Patikra užlieja abi uždangos būsenas be trapaus ledo; 500 sėklų – 0 atsarginių,
+  ~4 ms pasauliui.
 
 ```ts
 export interface WorldGenOptions {
@@ -920,14 +926,21 @@ Slenksčiai 12 / 56 / 88.
 
 **4-asis gaublys (12-10)** – `src/goals/globe4.ts`, rūšys `src/goals/caveKinds.ts`:
 
-- `ember` – „Grinčo žiburys“ (mokomasis): žarija iš seno laužo papėdėje nešama terasomis iki
-  didžiojo žibinto prie olos. Įkritus į bedugnę ar purtymui ją užgesinus, nauja žarija vėl
-  rusena lauže. Uždegus žibintą varveklių uždanga ištirpsta (plytelė tampa grindimis), šukė –
-  prie žiočių.
-- `kucios` – „Kūčių stalas“: dubenėlis kūčiukų, žvakė ir šieno sauja terasose, nešami po vieną
-  ant tuščio stalo oloje.
-- `ornaments` – „Kreiva eglutė“: trys šiaudinukai ant toliausiai nuo kelio esančių atbrailų,
+- `ember` – „Grinčo žiburys“ (mokomasis): žarija iš seno laužo papėdėje nešama keliu aplink
+  kalną iki didžiojo žibinto prie olos. Pakeliui ji uždega fakelus (`torch:lit`, ≤ 2,3 m).
+  Įkritus į plyšį ar purtymui ją užgesinus, nauja žarija rusena prie paskutinio uždegto fakelo
+  (jei nėra – lauže). Uždegus žibintą varveklių uždanga ištirpsta (plytelė tampa grindimis),
+  šukė – prie žiočių.
+- `kucios` – „Kūčių stalas“: dubenėlis kūčiukų, žvakė ir šieno sauja ant viršutinės vijos
+  (iki ~0,85 apsukimo žemiau žiočių), nešami po vieną ant tuščio stalo salėje.
+- `ornaments` – „Kreiva eglutė“: trys šiaudinukai ant atbrailos žemiau (iki ~1,35 apsukimo),
   kabinami ant kreivos eglutės.
+
+Vaizdas (`src/render/caveView.ts`, uolos – `src/render/mountain.ts`): kamera eina ratu kartu su
+elfu (`cameraYaw`, Q / E prideda 90°). Salė – atskira vieta: įžengus už uždangos ekranas
+patamsėja (`VEIL_TIME` 0,5 s), kalnas, stiklas ir sniegas paslepiami, kamera priartėja (0,8),
+artimosios sienos atsuktos nugara (nupiešiamos tik tolimosios), taisyklių daiktai už salės
+nukerpami (`clipPlanes`). Purtant salėje kamera lieka viduje.
 
 Elfas neša tik vieną daiktą (`GoalContext.handsFull`). Purtymo įvykiai oloje: užgęsta nešama
 žarija (`ember-out`), nuo stalo nuslysta daiktas į žemesnę terasą (`item-slide`), nuo eglutės

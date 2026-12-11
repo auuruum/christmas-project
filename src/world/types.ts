@@ -179,14 +179,16 @@ export interface Overhang extends Point {
 
 /** Goal sites of the cave globe (docs/ISTORIJA.md, Grinčo ola). */
 export interface CaveSites {
-  /** The summit the terraces ring; the cave is carved into the rock around it. */
+  /** The summit the ledge winds round; the hall is carved into the rock under it. */
   summit: Point;
-  /** The ramp tile up from each terrace ring (0→1, 1→2, 2→3). */
+  /** The ramp tiles up the ledge, from the foot (ramp k climbs from level k to k + 1). */
   ramps: number[];
   /** The old campfire at the foot (where the ember glows). */
   fire: Point;
   /** The big unlit lantern at the cave mouth (an obstacle). */
   lantern: Point;
+  /** Torches on the cliff along the way up, in climbing order (facing out from the rock). */
+  torches: Facing[];
   /** Tiles of the icicle curtain closing the mouth (in `WorldData.laterFloor`). */
   curtain: number[];
   /** First tile outside the mouth, on the top ring, and the unit way into the cave. */
@@ -195,9 +197,10 @@ export interface CaveSites {
   inZ: number;
   /** Walkable tiles inside the cave (the corridor and the curtain included). */
   interior: number[];
-  /** Floor height of the cave and its ceiling above that floor (metres). */
+  /** Floor height of the cave, its vault above that floor and the hall's radius (metres). */
   floor: number;
   ceiling: number;
+  hallRadius: number;
   /** The empty Kūčių table (an obstacle), facing the mouth, and the seat behind it. */
   table: Facing;
   seat: Point;

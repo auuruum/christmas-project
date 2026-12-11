@@ -11,8 +11,9 @@ Spiėk iki Kūčių vidurnakčio – ir sužinok, ką Kalėdų Senelis padarė p
 
 **Būsena:** kuriama. Žaidžiami keturi gaubliai: **Užburtas eglių miškas**, **Užšalę ežerai**,
 **Griūvantys ledo tiltai** ir **Grinčo ola**. Kitą gaublį atrakina surinktos trys šukės. Ežeruose
-įsibėgėk ant ledo, tiltuose pataisyk taką ir pereik trapų ledą nesustodamas, o oloje užnešk žarijas
-terasomis iki didžiojo žibinto. Ketvirto gaublio prisiminimas ir finalas – dar kuriami.
+įsibėgėk ant ledo, tiltuose pataisyk taką ir pereik trapų ledą nesustodamas, o ant Ledinio kalno
+užnešk žariją keliu aplink kalną iki didžiojo žibinto ir užeik į Grinčo olą. Ketvirto gaublio
+prisiminimas ir finalas – dar kuriami.
 
 ## Paleidimas
 

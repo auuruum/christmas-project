@@ -110,11 +110,11 @@ export const lt = {
   'goal.farLetter.hintCompact': 'Pasiek tolimiausią uolą ir paimk laišką.',
   'goal.lantern.title': 'Grinčo žiburys',
   'goal.lantern.hint':
-    'Sename lauže papėdėje dar rusena žarija. Nunešk ją terasomis aukštyn iki didžiojo žibinto prie olos. Įkritus į bedugnę ar Grinčui supurčius, ji užgęsta – teks grįžti prie laužo.',
+    'Sename lauže kalno papėdėje dar rusena žarija. Nunešk ją keliu aplink kalną aukštyn iki didžiojo žibinto prie olos. Pakeliui ji uždega fakelus ant uolų. Įkritus į plyšį ar Grinčui supurčius, žarija užgęsta – naują paimsi prie paskutinio uždegto fakelo.',
   'goal.lantern.hintCompact': 'Nešk žariją nuo laužo iki žibinto prie olos.',
   'goal.table.title': 'Kūčių stalas',
   'goal.table.hint':
-    'Oloje stovi tuščias stalas. Terasose surask dubenėlį kūčiukų, žvakę ir šieno saują ir nunešk juos ant stalo.',
+    'Oloje stovi tuščias stalas. Ant viršutinių atbrailų surask dubenėlį kūčiukų, žvakę ir šieno saują ir nunešk juos ant stalo.',
   'goal.table.hintCompact': 'Nešk kūčiukus, žvakę ir šieną ant stalo oloje.',
   'goal.spruce.title': 'Kreiva eglutė',
   'goal.spruce.hint':
@@ -129,6 +129,7 @@ export const lt = {
   'hud.shardGo': 'Prieik prie šviečiančios šukės – tik ją paėmus atsiras kita užduotis',
   'hud.shardCollected': 'Šukė {n}/{total}!',
   'hud.lampLit': 'Žibintas uždegtas ({n}/{total})',
+  'hud.torchLit': 'Fakelas uždegtas – čia rusens nauja žarija',
   'hud.starLit': 'Eglės žvaigždė vėl šviečia!',
   'hud.presentPicked': 'Neši {color} dovaną',
   'hud.presentDelivered': 'Dovana įteikta!',

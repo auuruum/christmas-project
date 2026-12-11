@@ -8,6 +8,12 @@ import { themeForGlobe } from './themes';
 import type { CaveSites, Point, WorldData } from './types';
 
 const SEEDS = Array.from({ length: 500 }, (_, i) => i * 37 + 11);
+const DIRS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
 
 function sitesOf(w: WorldData): CaveSites {
   if (!w.cave) throw new Error('world has no cave');
@@ -66,29 +72,70 @@ describe('generateCave', () => {
     expect(worldHash(w)).toBe(worldHash(fixedCave(99)));
   });
 
-  it('three ramps climb a level each, their sides walls, from the foot to the top ring', () => {
+  it('eight narrow ramps climb a level each up the ledge, their sides walls, to the mouth', () => {
     for (const seed of SEEDS.slice(0, 80)) {
       const w = generateCave({ seed });
       const s = sitesOf(w);
-      expect(s.ramps).toHaveLength(3);
+      expect(s.ramps).toHaveLength(CAVE.ramps);
       s.ramps.forEach((r, level) => {
         expect(w.levels[r], `seed ${seed}`).toBe(level);
-        const open = (
-          [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-          ] as const
-        ).filter(([dx, dz]) => edgeOpen(w, r, dx, dz));
+        const open = DIRS.filter(([dx, dz]) => edgeOpen(w, r, dx, dz));
         expect(open.length, `seed ${seed}`).toBe(2);
         const c = w.grid.pos(r);
         const ys = open.map(([dx, dz]) => heightAt(w, ...centreOf(w, c.x + dx, c.z + dz)));
         expect([...ys].sort()).toEqual([level, level + 1]);
       });
       expect(heightAt(w, w.spawn.x, w.spawn.z)).toBe(0);
-      expect(heightAt(w, s.mouth.x, s.mouth.z)).toBe(3);
-      expect(s.floor).toBe(3);
+      expect(heightAt(w, s.mouth.x, s.mouth.z)).toBe(CAVE.ramps);
+      expect(s.floor).toBe(CAVE.ramps);
+    }
+  });
+
+  it('beside a ramp the ledge steps up a rock the elf may hop down but never climb', () => {
+    for (const seed of SEEDS.slice(0, 40)) {
+      const w = generateCave({ seed });
+      const h = w.heights;
+      if (!h) throw new Error('no heights');
+      const steps = w.grid.indices((i) => (h.drops[i] ?? 0) !== 0);
+      expect(steps.length, `seed ${seed}`).toBeGreaterThanOrEqual(CAVE.ramps);
+      const ramps = new Set(sitesOf(w).ramps);
+      for (const i of steps) {
+        const p = w.grid.pos(i);
+        const down = DIRS.filter(([dx, dz]) => {
+          const j = w.grid.idx(p.x + dx, p.z + dz);
+          if (ramps.has(j)) return false;
+          return edgeOpen(w, i, dx, dz) && (w.levels[j] ?? 0) === (w.levels[i] ?? 0) - 1;
+        });
+        expect(down.length, `seed ${seed}`).toBeGreaterThan(0);
+        for (const [dx, dz] of down) {
+          const j = w.grid.idx(p.x + dx, p.z + dz);
+          expect(edgeOpen(w, j, -dx, -dz), `seed ${seed}: climbed a step`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('is a tall mountain: the ledge winds round twice, a cliff of four levels between turns', () => {
+    for (const seed of SEEDS.slice(0, 40)) {
+      const w = generateCave({ seed });
+      const s = sitesOf(w);
+      const h = w.heights;
+      if (!h) throw new Error('no heights');
+      // Somewhere on every side of the summit the ledge passes twice, one turn over the other.
+      let cliffs = 0;
+      for (const i of w.grid.indices((j) => w.grid.has(j, TileFlag.Walkable))) {
+        const p = w.grid.pos(i);
+        for (const [dx, dz] of DIRS) {
+          const j = w.grid.idx(p.x + dx, p.z + dz);
+          if (!w.grid.has(j, TileFlag.Walkable) || s.interior.includes(j)) continue;
+          if ((w.levels[j] ?? 0) - (w.levels[i] ?? 0) >= 3) cliffs++;
+        }
+      }
+      expect(cliffs, `seed ${seed}`).toBeGreaterThan(60);
+      // The summit's rock stands well above the hall's vault.
+      const top = Math.max(...w.grid.indices().map((i) => h.corners[i * 4] ?? 0));
+      expect(top).toBeGreaterThan(s.floor + s.ceiling + 3);
+      expect(s.interior.length).toBeGreaterThanOrEqual(30);
     }
   });
 
@@ -154,7 +201,7 @@ describe('generateCave', () => {
     for (const seed of SEEDS.slice(0, 120)) {
       const w = generateCave({ seed });
       const s = sitesOf(w);
-      expect(w.chokepoints.filter((c) => c.kind === 'ramp')).toHaveLength(3);
+      expect(w.chokepoints.filter((c) => c.kind === 'ramp')).toHaveLength(CAVE.ramps);
       expect(w.chokepoints.filter((c) => c.kind === 'mouth')).toHaveLength(1);
       for (const c of w.chokepoints) {
         const closed = reachWith(w, [{ x: c.x, z: c.z, r: 0.59 }]);
@@ -179,12 +226,17 @@ describe('generateCave', () => {
       const open = caveReach(w, true);
       expect(s.path[0]).toBe(tileAt(w, w.spawn));
       expect(s.interior).toContain(s.path.at(-1));
-      expect(s.path.length, `seed ${seed}`).toBeGreaterThan(20);
+      expect(s.path.length, `seed ${seed}`).toBeGreaterThan(110);
       for (const i of s.path) expect(open[i]).toBe(1);
       expect(s.items).toHaveLength(3);
       expect(s.straws).toHaveLength(3);
-      expect(new Set(s.items.map((p) => heightAt(w, p.x, p.z)))).toEqual(new Set([0, 1, 2]));
-      expect(new Set(s.straws.map((p) => heightAt(w, p.x, p.z)))).toEqual(new Set([1, 2, 3]));
+      // Short trips from the cave: the items on the upper turn, the straws a little lower.
+      for (const p of s.items)
+        expect(heightAt(w, p.x, p.z), `seed ${seed}`).toBeGreaterThanOrEqual(4);
+      for (const p of s.straws)
+        expect(heightAt(w, p.x, p.z), `seed ${seed}`).toBeGreaterThanOrEqual(2);
+      expect(s.torches).toHaveLength(CAVE.torches);
+      for (const t of s.torches) expect(canReach(w.grid, open, t, 1.3), `seed ${seed}`).toBe(true);
       for (const p of [...s.items, ...s.straws, ...s.itemSpots]) {
         const i = tileAt(w, p);
         expect(w.grid.has(i, TileFlag.Fragile) || w.grid.has(i, TileFlag.Slippery)).toBe(false);
@@ -206,8 +258,8 @@ describe('generateCave', () => {
     for (const seed of SEEDS.slice(0, 80)) {
       const w = generateCave({ seed });
       const s = sitesOf(w);
-      const ledges = w.overhangs.filter((o) => o.ground < s.floor);
-      const ceiling = w.overhangs.filter((o) => o.ground === s.floor);
+      const ledges = w.overhangs.filter((o) => !s.interior.includes(tileAt(w, o)));
+      const ceiling = w.overhangs.filter((o) => s.interior.includes(tileAt(w, o)));
       expect(ledges.length, `seed ${seed}`).toBeGreaterThanOrEqual(6);
       expect(ceiling.length, `seed ${seed}`).toBeGreaterThan(0);
       for (const o of w.overhangs) {
@@ -221,7 +273,7 @@ describe('generateCave', () => {
     }
   });
 
-  it('protects every tile at the edge of a drop', () => {
+  it('protects every tile by a hole', () => {
     for (const seed of SEEDS.slice(0, 60)) {
       const w = generateCave({ seed });
       const { grid } = w;

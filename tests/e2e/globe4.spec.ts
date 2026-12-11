@@ -32,14 +32,42 @@ test('the cave opens after the bridges, renders and the lantern melts its curtai
         { getObjectByName(name: string): { visible: boolean } | undefined } | undefined;
       return scene?.getObjectByName(n)?.visible;
     }, name);
-  for (const name of ['Cave_Terraces', 'Cave_Peak', 'Old_Campfire', 'Big_Lantern', 'Grinch_Eyes']) {
+  for (const name of [
+    'Cave_Outside',
+    'Cave_Mountain',
+    'Cave_Peak',
+    'Summit_Crown',
+    'Old_Campfire',
+    'Wall_Torch_0',
+    'Big_Lantern',
+  ]) {
     expect(await visible(name), name).toBe(true);
   }
   expect(await visible('Cave_Curtain')).toBe(true);
+  // The hall is a place of its own: not drawn while the elf is outside.
+  expect(await visible('Cave_Inside')).toBe(false);
   await page.evaluate(() => {
     window.__game?.debug.solve('lantern');
   });
   await expect(page.locator('.hud-goals li[data-goal="table"]')).toBeVisible();
   await expect.poll(() => visible('Cave_Curtain'), { timeout: 10_000 }).toBe(false);
+
+  // Into the hall: dark for a moment, then the hall alone, without the mountain or the glass.
+  await page.evaluate(() => {
+    const s = window.__game?.sim.world.cave;
+    if (s) window.__game?.teleport(s.shards.table.x, s.shards.table.z);
+  });
+  await expect.poll(() => visible('Cave_Inside'), { timeout: 10_000 }).toBe(true);
+  expect(await visible('Cave_Outside')).toBe(false);
+  expect(await visible('Grinch_Eyes')).toBe(true);
+  const veil = page.locator('.screen-veil');
+  await expect.poll(() => veil.evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
+  // And out again onto the ledge: the mountain is back.
+  await page.evaluate(() => {
+    const s = window.__game?.sim.world.cave;
+    if (s) window.__game?.teleport(s.mouth.x, s.mouth.z);
+  });
+  await expect.poll(() => visible('Cave_Outside'), { timeout: 10_000 }).toBe(true);
+  expect(await visible('Cave_Inside')).toBe(false);
   expect(errors).toEqual([]);
 });

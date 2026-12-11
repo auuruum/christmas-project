@@ -68,6 +68,7 @@ export type Events = {
   'ember:taken': Record<string, never>;
   /** It went out (a fall into the abyss, a shake): a new one glows at the campfire. */
   'ember:lost': { reason: 'fell' | 'shake' };
+  'torch:lit': { index: number; x: number; z: number };
   /** The big lantern burns: the icicle curtain over the cave mouth melts. */
   'lantern:lit': { x: number; z: number };
   /** Kūčių items carried to the table and straw ornaments hung on the spruce. */

@@ -101,18 +101,22 @@ describe('globe 4 goals', () => {
     expect(s.goals?.entries.map((e) => e.status)).toEqual(['done', 'active', 'active']);
   });
 
-  it('the ember carried up the terraces lights the lantern: the curtain melts, the cave opens', () => {
+  it('the ember carried up the ledge lights the lantern: the curtain melts, the cave opens', () => {
     const s = sim(7);
     const sites = sitesOf(s);
     const lit = events(s, 'lantern:lit');
+    const torches = events(s, 'torch:lit');
     expect(useAt(s, 'lantern/lantern')).toBe(false);
     expect(useAt(s, 'lantern/ember')).toBe(true);
     expect(s.goals?.carrying()).toBe(true);
     expect(s.goals?.runtime('ember')?.state.ember).toBe('carried');
-    // Really walk it up: from the campfire, ramp by ramp, to the lantern.
+    // Really walk it up: from the campfire, ramp by ramp, twice round the mountain to the lantern.
     walkPath(s, sites.mouth);
     expect(s.fall).toBeNull();
-    expect(s.player.y).toBe(3);
+    expect(s.player.y).toBe(8);
+    expect(sites.floor).toBe(8);
+    // Every torch on the way caught the carried ember.
+    expect(torches.map((e) => (e as { index: number }).index)).toEqual([0, 1, 2]);
     expect(s.goals?.runtime('ember')?.state.ember).toBe('carried');
     for (const i of sites.curtain) expect(s.world.grid.has(i, TileFlag.Walkable)).toBe(false);
     s.tick({ ...IDLE, pressed: new Set(['interact']) });
@@ -155,6 +159,29 @@ describe('globe 4 goals', () => {
     expect(s.goals?.runtime('ember')?.state.ember).toBe('fire');
     expect(s.goals?.carrying()).toBe(false);
     expect(useAt(s, 'lantern/ember')).toBe(true);
+  });
+
+  it('a lit torch keeps a new ember after the carried one goes out', () => {
+    const s = sim(11);
+    const sites = sitesOf(s);
+    const ember = s.goals?.runtime('ember');
+    expect(useAt(s, 'lantern/ember')).toBe(true);
+    // Nothing is lit by walking past without the ember.
+    expect(ember?.state.torches).toEqual([false, false, false]);
+    const torch = sites.torches[1];
+    if (!torch) throw new Error('no torch');
+    walkPath(s, torch);
+    expect(ember?.state.torches).toEqual([true, true, false]);
+    s.shake.force('ember-out');
+    waitForShake(s);
+    expect(ember?.state.ember).toBe('fire');
+    // The new ember glows in the highest lit torch, not down at the campfire.
+    s.teleport(sites.fire.x, sites.fire.z);
+    s.tick(IDLE);
+    s.tick({ ...IDLE, pressed: new Set(['interact']) });
+    expect(ember?.state.ember).toBe('fire');
+    expect(useAt(s, 'lantern/ember')).toBe(true);
+    expect(Math.hypot(s.player.x - torch.x, s.player.z - torch.z)).toBeLessThan(1.4);
   });
 
   it('a shake douses the carried ember; it can be fetched again', () => {

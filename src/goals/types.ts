@@ -228,8 +228,10 @@ export interface FarLetterState {
 
 export interface EmberState {
   kind: 'ember';
-  /** At the old campfire, in the elf's hands, or burning in the lantern. */
+  /** Glowing where a new one can be taken, in the elf's hands, or burning in the lantern. */
   ember: 'fire' | 'carried' | 'lit';
+  /** Torches up the mountain the carried ember has lit (in climbing order, any of them). */
+  torches: boolean[];
 }
 
 /** The Kūčių items, in table order: a bowl of kūčiukai, a candle, hay for under the cloth. */

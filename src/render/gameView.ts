@@ -34,6 +34,8 @@ const NO_LEVEL_HANDLES: LevelHandles = {
 const ISO_ELEVATION = Math.atan(1 / Math.SQRT2);
 const CAMERA_DISTANCE = 60;
 const VIEW_HEIGHT = 9.5;
+/** How much closer the camera is in the cave's hall. */
+const HALL_VIEW = 0.8;
 const MOON_OFFSET = new THREE.Vector3(-12, 22, 8);
 const MOON_DIR = MOON_OFFSET.clone().normalize();
 /** Knocked over: seconds to hit the snow, seconds to get back up, how far he leans (rad). */
@@ -74,6 +76,12 @@ export class GameView implements ViewHost {
   /** Dark overlay driven by the `view.visibility` stat; under the HUD and touch controls. */
   private readonly dim: HTMLElement;
   private dimOpacity = 0;
+  /** Black over the screen while going into the cave's hall or out of it. */
+  private readonly veil: HTMLElement;
+  private veilOpacity = 0;
+  /** Planes (in the level's space) round the hall while inside; the level outside is cut off. */
+  private readonly hallClip: THREE.Plane[] = [];
+  private readonly black = new THREE.Color(0x020305);
   private profile: QualityProfile | null = null;
   private reducedMotion = false;
   /** 0 = gameplay framing on the elf, 1 = the whole globe in view. */
@@ -124,6 +132,9 @@ export class GameView implements ViewHost {
     this.dim.className = 'screen-dim';
     this.dim.style.opacity = '0';
     this.renderer.domElement.after(this.dim);
+    this.veil = document.createElement('div');
+    this.veil.className = 'screen-veil';
+    this.dim.after(this.veil);
     this.scene.add(this.hemi);
     this.moon.position.copy(MOON_OFFSET);
     this.moon.castShadow = true;
@@ -344,7 +355,9 @@ export class GameView implements ViewHost {
     if (!sim || sim.shake.phase === 'idle') this.tumbleShake = false;
     const focusGoal = this.tumble >= 0 || this.tumbleShake ? 1 : 0;
     this.tumbleFocus += (focusGoal - this.tumbleFocus) * (1 - Math.exp(-8 * frameDt));
-    this.zoomOut = Math.max(this.landingZoom, grinch * 0.9 * (1 - this.tumbleFocus), this.userZoom);
+    // In the cave's hall a shake rocks the hall; the camera stays with the elf.
+    const shakeZoom = this.cave?.inside ? 0 : grinch * 0.9 * (1 - this.tumbleFocus);
+    this.zoomOut = Math.max(this.landingZoom, shakeZoom, this.userZoom);
     const dark = 1 - grinch * 0.45;
     const light = this.cave ? CAVE_LIGHTING : this.bridges ? BRIDGES_LIGHTING : LIGHTING;
     this.hemi.color.set(light.sky);
@@ -352,8 +365,19 @@ export class GameView implements ViewHost {
     this.moon.color.set(light.moon);
     this.hemi.intensity = light.hemi * dark;
     this.moon.intensity = 1.6 * dark;
-    const goal = isoAzimuth(this.camStep);
-    this.azimuth += (goal - this.azimuth) * (1 - Math.exp(-12 * frameDt));
+    const inside = this.cave?.inside ?? false;
+    if (inside) {
+      // The hall is a place of its own: no moon, no glass, no snow.
+      this.hemi.intensity = light.hemi * 0.8 * dark;
+      this.moon.intensity = 0;
+    }
+    this.globe?.setHidden(inside);
+    if (this.globe) this.scene.background = inside ? this.black : this.globe.background;
+    // On the mountain the camera goes round with the elf, the rock always behind him.
+    const yaw = sim && this.cave ? this.cave.cameraYaw(sim.player.x, sim.player.z) : null;
+    const goal = yaw === null ? isoAzimuth(this.camStep) : yaw + this.camStep * (Math.PI / 2);
+    const turn = Math.atan2(Math.sin(goal - this.azimuth), Math.cos(goal - this.azimuth));
+    this.azimuth += turn * (1 - Math.exp(-(yaw === null ? 12 : 4) * frameDt));
     this.updateProjection();
     this.placeCamera();
     this.updateShadowFrame();
@@ -377,8 +401,32 @@ export class GameView implements ViewHost {
     this.puff.update(frameDt);
     for (const fn of this.frameFns) fn(alpha);
     this.updateDim();
+    this.updateVeil();
+    this.updateClip();
     this.hud.update();
     this.postFx.render(this.scene, this.camera, frameDt);
+    this.renderer.clippingPlanes = [];
+  }
+
+  private updateVeil(): void {
+    const v = Math.round((this.cave?.veil ?? 0) * 100) / 100;
+    if (v === this.veilOpacity) return;
+    this.veilOpacity = v;
+    this.veil.style.opacity = String(v);
+  }
+
+  /** Inside the hall, whatever rules put outside it (on the ledges) is cut away. */
+  private updateClip(): void {
+    const local = this.cave?.inside ? this.cave.clipPlanes() : null;
+    if (!local) {
+      this.renderer.clippingPlanes = [];
+      return;
+    }
+    this.worldRoot.updateWorldMatrix(true, false);
+    while (this.hallClip.length < local.length) this.hallClip.push(new THREE.Plane());
+    this.hallClip.length = local.length;
+    local.forEach((p, k) => this.hallClip[k]?.copy(p).applyMatrix4(this.worldRoot.matrixWorld));
+    this.renderer.clippingPlanes = this.hallClip;
   }
 
   private updateElf(
@@ -492,6 +540,9 @@ export class GameView implements ViewHost {
   clearDim(): void {
     this.dimOpacity = 0;
     this.dim.style.opacity = '0';
+    this.veilOpacity = 0;
+    this.veil.style.opacity = '0';
+    this.renderer.clippingPlanes = [];
   }
 
   private updateDim(): void {
@@ -503,7 +554,9 @@ export class GameView implements ViewHost {
   }
 
   private updateProjection(): void {
-    const play = orthoViewHeight(VIEW_HEIGHT, this.aspect);
+    // In the cave's hall the camera comes closer: a room, not a mountain.
+    const near = this.cave?.inside ? HALL_VIEW : 1;
+    const play = orthoViewHeight(VIEW_HEIGHT * near, this.aspect);
     // The whole globe, pedestal included, fits the shorter side.
     const shape = this.globe?.shape;
     const r = shape ? shape.domeRadius : 13;
