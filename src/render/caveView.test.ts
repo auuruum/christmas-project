@@ -128,4 +128,20 @@ describe('the cave view', () => {
       }
     }
   });
+
+  it('swaps to the hall under a fully black veil, even on a long frame', () => {
+    const { sim, view } = cave();
+    const s = sim.world.cave;
+    if (!s) throw new Error('no cave');
+    solveGoal(sim, 'lantern');
+    sim.teleport(s.table.x + 1, s.table.z);
+    view.advance(0.24);
+    expect(view.inside).toBe(false);
+    // One 0.25 s frame (the loop's longest) takes it past the middle: the swap frame is black.
+    view.advance(0.25);
+    expect(view.inside).toBe(true);
+    expect(view.veil).toBe(1);
+    view.advance(0.1);
+    expect(view.veil).toBeLessThan(1);
+  });
 });

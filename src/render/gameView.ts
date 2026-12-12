@@ -357,6 +357,7 @@ export class GameView implements ViewHost {
     if (!sim || sim.shake.phase === 'idle') this.tumbleShake = false;
     const focusGoal = this.tumble >= 0 || this.tumbleShake ? 1 : 0;
     this.tumbleFocus += (focusGoal - this.tumbleFocus) * (1 - Math.exp(-8 * frameDt));
+    this.cave?.advance(frameDt);
     // In the cave's hall a shake rocks the hall; the camera stays with the elf.
     const shakeZoom = this.cave?.inside ? 0 : grinch * 0.9 * (1 - this.tumbleFocus);
     this.zoomOut = Math.max(this.landingZoom, shakeZoom, this.userZoom);
