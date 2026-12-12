@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { solveGoal, waitForShake } from '../debug/autoplay';
 import { Simulation } from '../sim/simulation';
+import { TileFlag } from '../world/grid';
 import { CaveView } from './caveView';
 import { Kit } from './kit';
 
@@ -143,5 +144,36 @@ describe('the cave view', () => {
     expect(view.veil).toBe(1);
     view.advance(0.1);
     expect(view.veil).toBeLessThan(1);
+  });
+
+  it('fragile ice cracks under the elf, is gone once broken and freezes over again', () => {
+    const { sim, view } = cave(4);
+    const { grid } = sim.world;
+    const tiles = grid.indices((i) => grid.has(i, TileFlag.Fragile));
+    expect(tiles.length).toBeGreaterThan(0);
+    const ice = instanced(view.root, 'Cave_Fragile_Ice');
+    const cracks = instanced(view.root, 'Cave_Fragile_Crack');
+    const frame = (): void => {
+      view.advance(1 / 60);
+      view.update(1 / 60, false);
+    };
+    frame();
+    expect(ice.count).toBe(tiles.length);
+    expect(cracks.count).toBe(0);
+    const tile = tiles[0] ?? -1;
+    const at = grid.tileCenter(grid.pos(tile).x, grid.pos(tile).z);
+    sim.teleport(at.x, at.z);
+    const idle = { moveX: 0, moveZ: 0 };
+    for (let t = 0; t < 600 && sim.fragile.stage(tile) !== 'cracked'; t++) sim.tick(idle);
+    frame();
+    expect(cracks.count).toBe(1);
+    for (let t = 0; t < 600 && sim.fragile.stage(tile) !== 'broken'; t++) sim.tick(idle);
+    sim.advance(60, idle);
+    frame();
+    expect(ice.count).toBe(tiles.length - 1);
+    for (let t = 0; t < 6000 && sim.fragile.stage(tile) !== null; t++) sim.tick(idle);
+    frame();
+    expect(ice.count).toBe(tiles.length);
+    expect(cracks.count).toBe(0);
   });
 });

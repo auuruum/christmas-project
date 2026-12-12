@@ -220,8 +220,6 @@ export function buildMountain(world: WorldData, s: CaveSites): MountainMeshes {
       color.set(
         Math.hypot(c.x, c.z) > 13 ? PALETTE.iceDeep : n % 3 ? PALETTE.snow : PALETTE.snowAlt,
       );
-    } else if (grid.has(i, TileFlag.Fragile)) {
-      color.set(PALETTE.iceBridge);
     } else if (grid.has(i, TileFlag.Slippery)) {
       color.set(PALETTE.caveIce);
     } else if (ramps.has(i)) {
@@ -230,8 +228,11 @@ export function buildMountain(world: WorldData, s: CaveSites): MountainMeshes {
       color.set(onPath.has(i) ? PALETTE.plaza : n % 3 === 0 ? PALETTE.snowAlt : PALETTE.snow);
     }
     const [q0, q1, q2, q3] = q as [Vertex, Vertex, Vertex, Vertex];
-    out.tri(q0, q2, q3, color);
-    out.tri(q0, q3, q1, color);
+    // Fragile ice cracks, breaks and freezes again: the cave view draws its top on its own.
+    if (!grid.has(i, TileFlag.Fragile) || !walk(i)) {
+      out.tri(q0, q2, q3, color);
+      out.tri(q0, q3, q1, color);
+    }
     const p = grid.pos(i);
     for (const side of SIDES) {
       const x = p.x + side.dx;
