@@ -327,11 +327,15 @@ function wallInward(out: MeshBuilder, seed: number, a: Vertex, b: Vertex, top: n
 
 /**
  * The dark doorway in the cliff at the mouth, seen from outside: a black box filling the
- * curtain's tile under the lintel, its front a little in from the cliff.
+ * curtain's tile under the lintel, its front a little in from the cliff. Only its inner faces
+ * are drawn, so once the curtain melts the elf walking into the tile stays in front of the dark.
  */
 function mouthDark(world: WorldData, s: CaveSites): THREE.Mesh {
   const geo = new THREE.BoxGeometry(0.96, MOUTH_HEIGHT - 0.03, 0.9);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x05070b }));
+  const mesh = new THREE.Mesh(
+    geo,
+    new THREE.MeshBasicMaterial({ color: 0x05070b, side: THREE.BackSide }),
+  );
   const ci = s.curtain[0] ?? 0;
   const p = world.grid.pos(ci);
   const c = world.grid.tileCenter(p.x, p.z);

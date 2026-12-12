@@ -103,4 +103,29 @@ describe('the cave view', () => {
       expect(m.depthWrite).toBe(false);
     }
   });
+
+  it('never hides an elf standing in the opened cave mouth behind its dark', () => {
+    for (const seed of [4, 9, 12]) {
+      const { sim, view } = cave(seed);
+      const s = sim.world.cave;
+      if (!s) throw new Error('no cave');
+      const dark = named(view.root, 'Cave_Mouth_Dark');
+      const t = sim.world.grid.pos(s.curtain[0] ?? 0);
+      const c = sim.world.grid.tileCenter(t.x, t.z);
+      view.root.updateMatrixWorld(true);
+      const elf = new THREE.Vector3(c.x, s.floor + 0.8, c.z);
+      // Seen from out on the ledge, from the front and from either side.
+      for (const side of [-1, 0, 1]) {
+        const eye = new THREE.Vector3(
+          c.x - s.inX * 3 + s.inZ * side * 2,
+          s.floor + 2.5,
+          c.z - s.inZ * 3 - s.inX * side * 2,
+        );
+        const dir = elf.clone().sub(eye);
+        const far = dir.length();
+        const hits = new THREE.Raycaster(eye, dir.normalize(), 0, far).intersectObject(dark);
+        expect(hits.length, `seed ${seed}, side ${side}`).toBe(0);
+      }
+    }
+  });
 });
