@@ -350,6 +350,7 @@ export class CaveView {
     this.fill.name = 'Cave_Fill';
     this.root.add(this.fill, this.fill.target);
     this.hall.visible = false;
+    this.advance(0);
     const slab = kit.compact('Snow_Slab');
     slab.visible = false;
     this.outside.add(slab);
@@ -565,7 +566,6 @@ export class CaveView {
 
   update(dt: number, cheap: boolean, camera?: THREE.Camera, elf?: THREE.Object3D): void {
     this.time += dt;
-    this.updateSwap(dt);
     const goals = this.sim.goals;
     const st = goals?.runtime('ember')?.state;
     const ember = st?.ember ?? 'fire';
@@ -621,8 +621,11 @@ export class CaveView {
     if (camera && elf) this.fade(camera, elf, dt, cheap);
   }
 
-  /** Going in or out of the hall: dark first, the scenes swap in the dark, then light again. */
-  private updateSwap(dt: number): void {
+  /**
+   * Going in or out of the hall: dark first, the scenes swap in the dark, then light again. Called
+   * at the start of a frame, before anything reads `inside`, so the whole frame agrees on it.
+   */
+  advance(dt: number): void {
     const { grid } = this.sim.world;
     const here = grid.worldToIndex(this.sim.player.x, this.sim.player.z);
     // Past the curtain is inside; while falling, nothing changes.
@@ -634,6 +637,8 @@ export class CaveView {
     const before = this.swap;
     this.swap += dt;
     if (before < VEIL_TIME / 2 && this.swap >= VEIL_TIME / 2) {
+      // However long the frame, the one that swaps the scenes is fully dark.
+      this.swap = VEIL_TIME / 2;
       this.shownInside = this.wantInside;
       this.outside.visible = !this.shownInside;
       this.hall.visible = this.shownInside;
