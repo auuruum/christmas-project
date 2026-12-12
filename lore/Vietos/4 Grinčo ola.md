@@ -16,8 +16,8 @@ galima nušokti žemyn, bet ne užlipti. Tarp vijų – keturių metrų uolos, a
 uolų karūna su sniegu. Kalnas visada vienodas (stovi gaublio viduryje), sėkla keičia, į kurią
 pusę ir nuo kur vingiuoja kelias, plyšius, slidų ledą ir daiktų vietas.
 
-Kamera eina ratu kartu su elfu: kalnas visada už jo, priekyje – žemesnės vijos ir bedugnė
-žvaigždžių tamsa.
+Kamera eina ratu kartu su elfu: kol jos nepasuki (Q / E), kalnas visada už jo, priekyje –
+žemesnės vijos ir bedugnė žvaigždžių tamsa.
 
 **Fakelai.** Nešama žarija pakeliui uždega tris fakelus ant uolų. Užgesus (plyšys, purtymas)
 nauja žarija rusena prie paskutinio uždegto fakelo – nereikia leistis iki papėdės.

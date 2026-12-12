@@ -946,7 +946,10 @@ Elfas neša tik vieną daiktą (`GoalContext.handsFull`). Purtymo įvykiai oloje
 žarija (`ember-out`), nuo stalo nuslysta daiktas į žemesnę terasą (`item-slide`), nuo eglutės
 nukrenta šiaudinukas ant olos grindų (`straw-fall`), sniego luitas 6 s užverčia rampos papėdę
 (`snow-slab`, niekada ne ant elfo), elfas nusirita – niekada į bedugnę ir nuo tvirto pagrindo ne
-ant trapaus ledo. Slenksčiai 22 / 32 / 65 (antras ir trečias – kai ant stalo ar eglutės jau du daiktai, kad būtų ką numesti).
+ant trapaus ledo. Slenksčiai – sukaupto džiaugsmo taškai 22 / 32 / 65: einant tikslus iš eilės antras purtymas
+ateina, kai ant pirmo (stalo ar eglutės) jau du daiktai, trečias – kai du ant antro. Numetimo
+įvykiai tinka tik kol tas tikslas aktyvus ir jame yra bent vienas daiktas; nešiojant pakaitomis
+purtymas gali ateiti ir kitu metu (pvz., abu tikslus užbaigus), tada lieka kiti įvykiai.
 
 Sąveika – `src/sim/interact.ts` (artimiausias pasiekiamas objektas, `Tarpas`/`Enter` arba lietimo
 mygtukas su veiksmažodžiu). Šukė tūpia 1,2 s, paimama priėjus ≤ 0,9 m. Visos 3 → `globe:complete`.
