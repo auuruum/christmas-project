@@ -144,6 +144,10 @@ export class CaveView {
   private readonly spruce: THREE.Group;
   private readonly table: THREE.Group;
   private readonly slabs: THREE.Object3D[] = [];
+  private readonly fragileTiles: readonly number[];
+  private readonly ice: THREE.InstancedMesh;
+  private readonly cracks: THREE.InstancedMesh;
+  private readonly iceMatrix = new THREE.Matrix4();
   private readonly eyes: THREE.Group;
   private readonly lights: {
     elf: THREE.PointLight;
@@ -350,6 +354,26 @@ export class CaveView {
     this.fill.name = 'Cave_Fill';
     this.root.add(this.fill, this.fill.target);
     this.hall.visible = false;
+    const { grid } = sim.world;
+    this.fragileTiles = grid.indices((i) => grid.has(i, TileFlag.Fragile));
+    const many = Math.max(1, this.fragileTiles.length);
+    this.ice = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: PALETTE.iceBridge, flatShading: true }),
+      many,
+    );
+    this.ice.name = 'Cave_Fragile_Ice';
+    this.ice.receiveShadow = true;
+    this.cracks = new THREE.InstancedMesh(
+      kit.instanced('Bridge_Ice_Crack').body,
+      kit.vertexColorMaterial,
+      many,
+    );
+    this.cracks.name = 'Cave_Fragile_Crack';
+    for (const m of [this.ice, this.cracks]) {
+      m.frustumCulled = false;
+      this.outside.add(m);
+    }
     this.advance(0);
     const slab = kit.compact('Snow_Slab');
     slab.visible = false;
@@ -592,6 +616,7 @@ export class CaveView {
     this.updateItems(elf);
     this.updateStraws(elf);
     this.updateSlabs();
+    this.updateIce();
 
     // Green eyes in the dark, blinking now and then.
     this.blinkAt -= dt;
@@ -727,6 +752,32 @@ export class CaveView {
         obj.scale.setScalar(1.5);
       }
     });
+  }
+
+  /** Fragile ice: whole, cracked under a lingering elf, falling away once broken, then gone. */
+  private updateIce(): void {
+    const { sim, iceMatrix: m } = this;
+    let whole = 0;
+    let cracked = 0;
+    for (const i of this.fragileTiles) {
+      const [x, z] = xz(sim.world, i);
+      let y = heightAt(sim.world, x, z);
+      if (sim.isHole(i)) {
+        const damage = sim.fragile.tiles.get(i);
+        if (damage?.stage !== 'broken') continue;
+        const age = Math.max(0, sim.clock.tick - damage.since) / 60;
+        if (age >= 0.8) continue;
+        y -= 12 * age ** 2;
+      }
+      this.ice.setMatrixAt(whole++, m.makeTranslation(x, y, z));
+      if (sim.fragile.stage(i) === 'cracked') {
+        this.cracks.setMatrixAt(cracked++, m.makeTranslation(x, y + 0.015, z));
+      }
+    }
+    this.ice.count = whole;
+    this.cracks.count = cracked;
+    this.ice.instanceMatrix.needsUpdate = true;
+    this.cracks.instanceMatrix.needsUpdate = true;
   }
 
   private updateSlabs(): void {
