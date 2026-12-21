@@ -26,7 +26,7 @@ import { RoomView, type RoomPick } from './room/roomView';
 import type { RuleDef } from './rules/rule';
 import { Simulation } from './sim/simulation';
 import { FullscreenButton } from './ui/fullscreenButton';
-import { GoalHud } from './ui/goalHud';
+import { actionLabel, GoalHud } from './ui/goalHud';
 import { Hud } from './ui/hud';
 import { Menu, showFatal } from './ui/menu';
 import {
@@ -437,6 +437,7 @@ function boot(app: HTMLElement): void {
     touch.setPlaying(next === 'Playing');
     pause.setButtonVisible(next === 'Playing');
     pausedDrawn = false;
+    if (!inGlobe) delete app.dataset['stage'];
     if (next !== 'Playing') promptDialog.update(null);
     if (next === 'Paused') pause.show(sim.seed, sim.world.tree ? 'pause.tree' : 'pause.fire');
     else pause.hide();
@@ -491,13 +492,15 @@ function boot(app: HTMLElement): void {
 
   const loop = new FixedLoop(
     () => {
-      const actions = [...keyboard.drain(), ...touch.drain()];
-      if (states.current === 'Paused' && actions.includes('pause')) {
+      const actions = [...keyboard.drain(), ...touch.drain(), ...hud.drain()];
+      // Esc leaves a rule's scene or puzzle first; otherwise it pauses, like P and the button.
+      const pausing = actions.includes('pause') || (!sim.stage && actions.includes('cancel'));
+      if (states.current === 'Paused' && pausing) {
         states.go('Playing');
         return;
       }
       if (states.current !== 'Playing') return;
-      if (actions.includes('pause')) {
+      if (pausing) {
         states.go('Paused');
         return;
       }
@@ -539,7 +542,9 @@ function boot(app: HTMLElement): void {
           !!sim.world.heights?.rails[tile] && !sim.fall,
         );
         stepFrom = { x: p.x, z: p.z };
-        touch.setAction(sim.focus ? t(sim.focus.verb) : null);
+        touch.setAction(sim.focus ? actionLabel(sim.focus) : null);
+        if (sim.stage) app.dataset['stage'] = sim.stage.mode;
+        else delete app.dataset['stage'];
         promptDialog.update(sim.prompt);
         curtain.set(curtain.value - frameDt / CURTAIN_FADE);
       } else if (states.current === 'Paused') {
