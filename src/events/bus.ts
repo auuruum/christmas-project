@@ -94,6 +94,13 @@ export type Events = {
   /** Trukdis #5: a key part picked up (`n` held of `total`) and the gate unlocked at (x, z). */
   'key:part': { index: number; n: number; total: number };
   'gate:unlocked': { x: number; z: number };
+  /** Trukdis #15: the elf came upon the glade; the show lit a spruce; he touched one. */
+  'glade:found': Record<string, never>;
+  'glade:lit': { tree: number };
+  'glade:touched': { tree: number; right: boolean };
+  /** A round repeated right (`n` done), and the way to the lone house open. */
+  'glade:round': { n: number };
+  'glade:open': Record<string, never>;
   cheer: { amount: number; total: number };
   'globe:complete': Record<string, never>;
   'shake:start': { strength: number; dirX: number; dirZ: number };
