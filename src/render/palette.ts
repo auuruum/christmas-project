@@ -65,6 +65,9 @@ export const PALETTE = {
   ember: 0xff5a1f,
   grinchEye: 0xc6ff4a,
   grinchCloak: 0x3a2f2a,
+  /** Trukdis #11: a spruce turned to ice, its lit and its deep facets. */
+  iceSpell: 0x93d6f5,
+  iceSpellDeep: 0x4696cc,
 } as const;
 
 export type PaletteName = keyof typeof PALETTE;
