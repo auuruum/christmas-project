@@ -66,3 +66,15 @@ it('skipping memory II silences its tune and its drawer', () => {
     expect(stops.get(`/audio/${name}.mp3`)).toHaveBeenCalledTimes(2);
   }
 });
+
+it('memory III: the tune starts with the letter and is gone after the drawer', () => {
+  const menu = new MenuSound('/', 25, true);
+  menu.activate();
+  menu.memory('letterTaken');
+  expect(plays.get('/audio/memory-study.mp3')).toHaveBeenCalledTimes(1);
+  menu.memory('drawerShut');
+  expect(plays.get('/audio/drawer-shut.mp3')).toHaveBeenCalledTimes(1);
+  // Once before it plays, once at the cut to the study now.
+  menu.memory('present');
+  expect(stops.get('/audio/memory-study.mp3')).toHaveBeenCalledTimes(2);
+});

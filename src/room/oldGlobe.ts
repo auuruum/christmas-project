@@ -76,7 +76,7 @@ export class OldGlobe {
 
   /** Lends the globe's light to another place in the room (world space) until the next `wake`. */
   lendLight(place: THREE.Vector3, intensity: number): void {
-    this.light.position.copy(this.root.worldToLocal(place));
+    this.light.position.copy(this.root.worldToLocal(place.clone()));
     this.light.intensity = intensity;
   }
 }

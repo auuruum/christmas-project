@@ -38,8 +38,11 @@ test('memory I plays through its three places and glides back to the room', asyn
 test('Esc in the past goes straight back to the room; a click on the picture does not', async ({
   page,
 }) => {
-  await openMemory(page);
+  // The room shot at rest: once the memory opens, the camera is already gliding away from it.
+  await page.goto('./?seed=12345&debug=1');
+  await page.waitForFunction(() => window.__game?.roomReady === true);
   const room = await page.evaluate(() => window.__game?.roomCamera());
+  await openMemory(page);
   await seek(page, 7);
   await page.mouse.click(300, 300);
   expect(await state(page)).toBe('Memory');
