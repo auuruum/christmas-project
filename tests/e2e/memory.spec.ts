@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openMemory } from './memory';
+import { openMemory, openRoom, playMemory } from './memory';
 
 const state = (page: Page) => page.evaluate(() => window.__game?.state);
 const seek = (page: Page, time: number) =>
@@ -38,8 +38,10 @@ test('memory I plays through its three places and glides back to the room', asyn
 test('Esc in the past goes straight back to the room; a click on the picture does not', async ({
   page,
 }) => {
-  await openMemory(page);
+  await openRoom(page);
+  // Before the memory starts: its camera glides away at once.
   const room = await page.evaluate(() => window.__game?.roomCamera());
+  await playMemory(page);
   await seek(page, 7);
   await page.mouse.click(300, 300);
   expect(await state(page)).toBe('Memory');
@@ -102,25 +104,18 @@ test('memory II plays through the letter, the wind and the drawer', async ({ pag
 test('memory II leaves the study as it was, played out or skipped', async ({ page }) => {
   test.slow();
   const calls = () => page.evaluate(() => window.__game?.renderInfo().calls ?? 0);
-  // Reloaded with the lakes done: the study before any memory was played in it.
-  await openMemory(page, 2);
-  await page.reload();
-  await page.waitForFunction(() => window.__game?.roomReady === true);
+  // The study before any memory was played in it.
+  await openRoom(page, 2);
   await expect.poll(calls).toBeGreaterThan(20);
   await page.waitForTimeout(1500);
   const untouched = await calls();
 
-  const replay = async (): Promise<void> => {
-    await page.getByRole('button', { name: 'Istorija' }).click();
-    await page.getByRole('button', { name: 'Žiūrėti: Prisiminimas II ·' }).click();
-    await page.waitForFunction(() => window.__game?.state === 'Memory');
-  };
-  await replay();
+  await playMemory(page, 2);
   await seek(page, 21.2);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => window.__game?.state === 'Menu');
   await expect.poll(calls).toBe(untouched);
-  await replay();
+  await playMemory(page, 2);
   await seek(page, 26.55);
   await page.waitForFunction(() => window.__game?.state === 'Menu');
   // Once the camera is back at the room shot, nothing extra is drawn.
