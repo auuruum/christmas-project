@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 const GLOBES = ['forest', 'lakes', 'bridges', 'cave'];
-const TITLES = ['Prisiminimas I ·', 'Prisiminimas II ·', 'Prisiminimas III ·'];
+const TITLES = ['Prisiminimas I ·', 'Prisiminimas II ·', 'Prisiminimas III ·', 'Finalas ·'];
 
 /** Opens the room with the first `globe` globes done and plays the last one's memory from „Istorija“. */
 export async function openMemory(page: Page, globe = 1): Promise<string[]> {
