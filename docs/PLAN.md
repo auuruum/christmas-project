@@ -862,7 +862,8 @@ neprasideda ir veikia tik jos veiksmai. Fiksuotą kadrą duoda `ctx.view.addShot
 tikslų daiktų paimti negalima; `full` – ar rankose jau kas nors yra. **Smūgiai ore** negalioja:
 `ctx.knockback`, `ctx.hurt` ir `ctx.hop` krentant ar šokant nieko nedaro. `ctx.interact` papildomai
 priima `bars` (metrai aplink veiksmą, kur kol jis galioja kiti veiksmai nepasiekiami – sargas prieš
-duris) ir `passive` (visada po ranka esantis veiksmas, neužstojantis užuominos apie šukę).
+duris), `passive` (visada po ranka esantis veiksmas, neužstojantis užuominos apie šukę) ir `yields` (užleidžia vietą
+bet kuriam kitam pasiekiamam veiksmui).
 
 Viskas, kas registruojama per `RuleContext`, sekama taisyklės `Disposer`, todėl **išvalymas
 automatinis**: taisyklę galima įjungti / išjungti gyvai iš derinimo skydelio ir ji neturi palikti
