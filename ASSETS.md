@@ -5,6 +5,9 @@ tik CC0 / CC-BY arba savi / DI sugeneruoti ištekliai (įrankis ir užklausa nur
 
 | Failas                    | Šaltinis                                                                                                                                                                                                                                          | Autorius                 | Licencija      | Pakeitimai                                                                                                             |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `favicon.svg`             | Sava piktograma: suskilusi Kelrodė žvaigždė (SVG, Claude)                                                                                                                                                                                         | Projekto kūrėjai (su DI) | Kaip projektas | Nėra                                                                                                                   |
+| `favicon.png`             | Sava: 48 px `favicon.svg` atvaizdas (`rsvg-convert`)                                                                                                                                                                                              | Projekto kūrėjai (su DI) | Kaip projektas | Eksportuota iš `favicon.svg` (komandos apačioje)                                                                       |
+| `apple-touch-icon.png`    | Sava: 180 px `favicon.svg` atvaizdas be apvalintų kampų (`rsvg-convert`)                                                                                                                                                                          | Projekto kūrėjai (su DI) | Kaip projektas | Eksportuota iš `favicon.svg` (komandos apačioje)                                                                       |
 | `models/room.glb`         | Savas: sugeneruotas `art/blender/room.py` (Blender 5.3)                                                                                                                                                                                           | Projekto kūrėjai (su DI) | Kaip projektas | Eksportuota iš skripto: `blender -b --factory-startup --python art/blender/room.py -- --export public/models/room.glb` |
 | `models/kit.glb`          | Savas: sugeneruotas `art/blender/kit.py` (Blender 5.3)                                                                                                                                                                                            | Projekto kūrėjai (su DI) | Kaip projektas | `pnpm models kit`: eksportas iš skripto, meshopt glaudinimas (`scripts/optimize-models.ts`)                            |
 | `models/elf.glb`          | Savas: sugeneruotas `art/blender/elf.py` (Blender 5.3)                                                                                                                                                                                            | Projekto kūrėjai (su DI) | Kaip projektas | `pnpm models elf`: eksportas su skeletu ir animacijomis, meshopt glaudinimas                                           |
@@ -106,3 +109,11 @@ stuktelėjimas, užuolaidų šnaresys, truputį šiurpus Grinčo akordas ir gaub
 Lango beldimas – tikro stiklo įrašas: naudojamos pirmos 0,34 s, 85–7500 Hz dažnių filtras ir
 palaipsnis nutildymas nuo 0,24 s. Židinio traškesys – 2–20,45 s įrašo ištrauka: 180–7500 Hz
 filtras, 0,45 s galų suliejimas, 18 s ciklas.
+
+Pakeitus `public/favicon.svg`, PNG atkuriami taip (iOS kampus užapvalina pati). Užklausa: suskilusi
+auksinė žvaigždė su atskilusia šuke naktiniame fone, įskaitoma ir 16 px dydžiu.
+
+```sh
+rsvg-convert -w 48 -h 48 public/favicon.svg -o public/favicon.png
+sed 's/ rx="15"//' public/favicon.svg | rsvg-convert -w 180 -h 180 -o public/apple-touch-icon.png
+```
