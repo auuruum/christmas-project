@@ -1,5 +1,18 @@
 export const lt = {
   'game.title': 'Supurtytos Kalėdos',
+  'credits.tagline': 'Žvaigždė vėl šviečia',
+  'credits.createdBy': 'Sukūrė',
+  'credits.auuruum': 'auuruum',
+  'credits.crastinator': 'Procrastinator',
+  'credits.profile': '{name} – „GitHub“ profilis (atsidarys naujame skirtuke)',
+  'credits.disruptions': 'Grinčo trukdžiai, kuriuos įveikei',
+  'credits.sounds': 'Garsai',
+  'credits.tools': 'Sukurta su',
+  'credits.software': 'Three.js · TypeScript · Blender',
+  'credits.challenge': 'TECHIN „Kalėdų vibe coding 2026“',
+  'credits.soundAuthors': 'Vrymaa · Anthousai · rubberduck · Kenney',
+  'credits.thanks': 'Ačiū, kad žaidei!',
+  'credits.wishes': 'Gražių Kalėdų',
   'game.tagline':
     'Grinčas sudaužė Kelrodę žvaigždę ir paslėpė jos šukes sniego gaubliuose. Surink jas iki Kūčių vidurnakčio!',
   'menu.play': 'Žaisti',

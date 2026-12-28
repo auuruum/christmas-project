@@ -29,6 +29,23 @@ for (const [name, size] of [
       await page.evaluate(() => {
         window.__game?.seekMemory(60);
       });
+      if (globe === 4) {
+        const credits = page.locator('.credits');
+        await expect(credits).toBeVisible();
+        await page.evaluate(() => window.__game?.seekMemory(68));
+        const author = credits.getByRole('link', { name: 'auuruum' });
+        await expect(author).toBeInViewport({ ratio: 1 });
+        expect(await author.evaluate((node) => node.clientHeight)).toBeGreaterThanOrEqual(44);
+        await page
+          .context()
+          .route('https://github.com/**', (route) => route.fulfill({ body: 'OK' }));
+        const popup = page.waitForEvent('popup');
+        await author.tap();
+        const profile = await popup;
+        await expect(profile).toHaveURL('https://github.com/auuruum');
+        await profile.close();
+        await skip.tap();
+      }
       await page.waitForFunction(() => window.__game?.state === 'Menu');
       await playMemory(page, globe);
       await page.touchscreen.tap(size.width / 2, size.height / 2);

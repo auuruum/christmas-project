@@ -16,7 +16,7 @@ export interface TestApi {
   seekPrologue(time: number): void;
   /** Seconds into a memory cutscene, null when none is playing. */
   readonly memoryTime: number | null;
-  /** Jumps the playing memory cutscene to a time. */
+  /** Jumps forward in a memory. Once the credits open, their time follows the finale. */
   seekMemory(time: number): void;
   /** Page coordinates of a sill globe, for clicking it in tests. */
   globeScreenPos(index: number): { x: number; y: number } | null;
