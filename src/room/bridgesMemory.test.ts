@@ -6,7 +6,7 @@ import { beforeAll, expect, it, vi } from 'vitest';
 import { createRng } from '../core/rng';
 import { B, MEMORY_III } from '../cutscene/memoryBridges';
 import { CutscenePlayer } from '../cutscene/timeline';
-import { Kit } from '../render/kit';
+import { isMesh, Kit } from '../render/kit';
 import { BridgesMemory } from './bridgesMemory';
 import { LetterFlight, rock } from './letterFlight';
 import { OldGlobe } from './oldGlobe';
@@ -106,6 +106,64 @@ it('ends on the old globe, with Santa and the corner that then disappear out of 
         points.some((p) => seen.containsPoint(p)),
         `${name} at ${aspect.toFixed(2)}`,
       ).toBe(false);
+    }
+  }
+});
+
+it('folds the corner over the rim progressively before the drawer closes', () => {
+  const stage = new BridgesMemory({
+    scene: new THREE.Scene(),
+    kit,
+    oldGlobe: new OldGlobe(kit),
+    reducedMotion: false,
+  });
+  const study = stage.places[1]?.scene;
+  const corner = study?.getObjectByName('Letter_Corner');
+  if (!study || !corner) throw new Error('no corner');
+  const bounds = new THREE.Box3();
+  let height = 0;
+  for (let t: number = B.drop; t < B.closed; t += 1 / 60) {
+    stage.update(t);
+    study.updateMatrixWorld(true);
+    const next = corner.visible
+      ? bounds.setFromObject(corner, true).getSize(new THREE.Vector3()).y
+      : 0;
+    expect(Math.abs(next - height)).toBeLessThan(0.015);
+    height = next;
+  }
+  expect(height).toBeGreaterThan(0.02);
+});
+
+it('keeps the mittens and closing letter clear of the desktop', () => {
+  const stage = new BridgesMemory({
+    scene: new THREE.Scene(),
+    kit,
+    oldGlobe: new OldGlobe(kit),
+    reducedMotion: false,
+  });
+  const study = stage.places[1]?.scene;
+  if (!study) throw new Error('no study');
+  const arms = study.getObjectsByProperty('name', 'Santa_Arm');
+  const letter = study.getObjectByName('Child_Letter');
+  expect(arms).toHaveLength(2);
+  if (!letter) throw new Error('no letter');
+  const top = new THREE.Box3(
+    new THREE.Vector3(1.05, 0.72, -1.375),
+    new THREE.Vector3(2.35, 0.78, -0.625),
+  );
+  const p = new THREE.Vector3();
+  for (let t: number = B.land; t < B.closed; t += 1 / 60) {
+    stage.update(t);
+    study.updateMatrixWorld(true);
+    for (const obj of [...arms, letter]) {
+      obj.traverseVisible((o) => {
+        if (!isMesh(o)) return;
+        const pos = o.geometry.getAttribute('position');
+        for (let i = 0; i < pos.count; i++) {
+          p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+          if (top.containsPoint(p)) throw new Error(`${obj.name} inside desk at ${t}s`);
+        }
+      });
     }
   }
 });

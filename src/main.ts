@@ -377,7 +377,12 @@ function boot(app: HTMLElement): void {
   const canShowMemory = (index: number): boolean => MEMORIES[index] !== undefined && room.loaded;
 
   const startMemory = (next: Memory): void => {
-    room.setProgress(save.completed);
+    // Replays show the night as it was after that globe. Menu restores the actual save.
+    room.setProgress(
+      memoryReplay === null
+        ? save.completed
+        : GLOBES.slice(0, memoryReplay + 1).map((globe) => globe.id),
+    );
     room.startMemory(next, reducedMotion);
     memoryScene = new CutscenePlayer(next.cutscene, reducedMotion);
     canvas.style.cursor = '';

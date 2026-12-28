@@ -64,7 +64,7 @@ describe('the finale', () => {
 
   it('has the landing sleigh in the picture, with reduced motion too', () => {
     // Where it comes down (LAND_AT in src/room/finaleStage.ts).
-    const landed = new Vector3(4.4, 0.6, -0.6);
+    const landed = new Vector3(4.4, 0.6, -0.28);
     for (const reduced of [false, true]) {
       for (const aspect of ASPECTS) {
         const player = new CutscenePlayer(FINALE, reduced);

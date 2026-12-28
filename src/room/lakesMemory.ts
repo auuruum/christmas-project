@@ -5,6 +5,7 @@ import { M, MEMORY_II } from '../cutscene/memoryLakes';
 import { disposeTree } from '../render/dispose';
 import { isMesh, type Kit } from '../render/kit';
 import { armReach } from './armReach';
+import { ChildArm } from './childArm';
 import { ChildLetter, LETTER_LINES } from './childLetter';
 import { DeskDrawer } from './deskDrawer';
 import type { MemoryPlace, MemoryRoom, MemoryStage } from './memoryStage';
@@ -42,18 +43,21 @@ const LAKES = [
 /** The top of the stone he writes on, and the letter on it. */
 const STONE = new THREE.Vector3(0, 0.15, -0.6);
 const ON_STONE = new THREE.Vector3(0.1, 0.152, -0.45);
-const CANDLE = new THREE.Vector3(0.31, 0.15, -0.66);
+const CANDLE = new THREE.Vector3(0.21, 0.15, -0.79);
 const LETTER_SCALE = 0.9;
 const PAPER_GLOW = 0.3;
 /** From the hand to the middle of the letter it holds by the lower edge. */
 const GRIP = 0.1;
-const CHILD_ARM = 0.35;
+const TILT = Math.PI / 2 - 0.12;
+/** Each stroke is followed by a short lift and a return to the left margin. */
+const RETURN = 0.24;
+const STROKE = (M.lift - 0.4 - M.past - (LETTER_LINES - 1) * RETURN) / LETTER_LINES;
 /** The hand on the pen, from its nib. */
-const PEN_HOLD = new THREE.Vector3(0.025, 0.06, 0.055);
+const PEN_HOLD = new THREE.Vector3(0, 0.105, 0);
 /** Where he lays it down. */
-const PEN_LAID = new THREE.Vector3(0.32, 0.165, -0.42);
+const PEN_LAID = new THREE.Vector3(0.282, 0.156, -0.37);
 /** The hand with the letter over his head. */
-const ALOFT = new THREE.Vector3(0.23, 0.76, -0.12);
+const ALOFT = new THREE.Vector3(0.23, 0.71, -0.12);
 /** Where the wind takes it, after his hand. */
 const FLIGHT = [
   [0.75, 1.5, -1.6],
@@ -91,7 +95,7 @@ export class LakesMemory implements MemoryStage {
   ];
   private readonly oldGlobe: OldGlobe;
   private readonly child: THREE.Group;
-  private readonly arm: THREE.Group | null;
+  private readonly arm: ChildArm | null;
   private readonly star: GuidingStar;
   private readonly snow: PastSnow;
   private readonly letter: ChildLetter;
@@ -111,6 +115,7 @@ export class LakesMemory implements MemoryStage {
 
   private readonly hand = new THREE.Vector3();
   private readonly aim = new THREE.Vector3();
+  private readonly nextLine = new THREE.Vector3();
   private time = 0;
 
   constructor({ scene: room, kit, oldGlobe }: Pick<MemoryRoom, 'scene' | 'kit' | 'oldGlobe'>) {
@@ -124,7 +129,7 @@ export class LakesMemory implements MemoryStage {
     // The one green thing in the picture.
     const child = greenChild(kit);
     this.child = child.root;
-    this.arm = child.arm;
+    this.arm = child.arm ? new ChildArm(child.arm) : null;
     this.snow = new PastSnow(rng);
     this.letter = new ChildLetter(kit, true);
     // Bright on its way: the wind and the far light carry it.
@@ -143,7 +148,7 @@ export class LakesMemory implements MemoryStage {
     this.candle.position.copy(CANDLE).add(new THREE.Vector3(0.02, 0.2, 0.03));
     this.past.add(this.child, this.snow.points, this.letter.root, this.quill, stub, this.candle);
     this.flight = new THREE.CatmullRomCurve3([
-      ALOFT.clone().setY(ALOFT.y + GRIP),
+      new THREE.Vector3(0, 0, -GRIP).applyEuler(new THREE.Euler(TILT, 0, 0)).add(ALOFT),
       ...FLIGHT.map((p) => new THREE.Vector3(...p)),
     ]);
 
@@ -181,11 +186,16 @@ export class LakesMemory implements MemoryStage {
 
   /** He writes; then he puts the pen down, lifts the letter over his head and lets it go. */
   private updateChild(t: number): void {
-    const written = LETTER_LINES * clamp((t - M.past) / (M.lift - 0.3 - M.past), 0, 1);
-    const writing = 1 - smoothstep(t, M.lift - 0.2, M.lift + 0.3);
-    const up = smoothstep(t, M.lift + 0.3, M.lifted);
+    const elapsed = Math.max(0, t - M.past);
+    const line = Math.min(LETTER_LINES - 1, Math.floor(elapsed / (STROKE + RETURN)));
+    const along = elapsed - line * (STROKE + RETURN);
+    const stroke = clamp(along / STROKE, 0, 1);
+    const returning = line < LETTER_LINES - 1 ? smoothstep(along, STROKE, STROKE + RETURN) : 0;
+    const laid = smoothstep(t, M.lift - 0.4, M.lift);
+    const grip = smoothstep(t, M.lift, M.lift + 0.34);
+    const up = smoothstep(t, M.lift + 0.34, M.lifted);
     const gone = t >= M.release;
-    this.letter.write(written, t >= M.lift);
+    this.letter.write(line + stroke, true);
 
     // Bent over the stone, then stretched after the letter.
     this.child.rotation.x = lerp(-0.34, -0.02, up);
@@ -193,15 +203,16 @@ export class LakesMemory implements MemoryStage {
     this.child.updateMatrixWorld(true);
 
     const letter = this.letter.root;
-    const tug = smoothstep(t, M.gust - 0.5, M.release) * (gone ? 0 : 1);
+    const tug =
+      smoothstep(t, M.gust - 0.5, M.gust) * (1 - smoothstep(t, M.release - 0.16, M.release));
     if (gone) this.fly(t - M.release);
     else {
       letter.scale.setScalar(LETTER_SCALE);
       if (this.sheet) this.sheet.emissiveIntensity = PAPER_GLOW;
-      letter.rotation.set(up * (Math.PI / 2 - 0.12), 0.1 * (1 - up), 0);
+      letter.rotation.set(up * TILT, 0.1 * (1 - up), 0);
       letter.rotation.x += tug * Math.sin(t * 21) * 0.13;
       letter.rotation.z = tug * Math.sin(t * 17) * 0.1;
-      this.hand.lerpVectors(this.aim.set(0.12, 0.17, -0.31), ALOFT, up);
+      this.hand.lerpVectors(this.aim.set(0.12, 0.203, -0.31), ALOFT, up);
       // Out to his side on the way up, past his head.
       this.hand.x += Math.sin(up * Math.PI) * 0.09;
       this.hand.z -= Math.sin(up * Math.PI) * 0.12;
@@ -213,27 +224,35 @@ export class LakesMemory implements MemoryStage {
     letter.updateMatrixWorld(true);
 
     // The pen runs along the lines, then lies beside them.
-    this.letter.pen(Math.min(written, LETTER_LINES - 0.001), this.aim);
-    const laid = 1 - writing;
-    this.quill.position.copy(this.aim);
-    this.quill.position.y += 0.006 + Math.abs(Math.sin(t * 9)) * 0.004;
-    this.quill.position.lerp(PEN_LAID, laid);
+    if (laid < 1) {
+      this.letter.pen(line, stroke, this.aim);
+      if (returning > 0) {
+        this.aim.lerp(this.letter.pen(line + 1, 0, this.nextLine), returning);
+        this.aim.y += 0.033 * Math.sin(Math.PI * returning);
+      }
+      this.aim.y += 0.003;
+      this.quill.position.lerpVectors(this.aim, PEN_LAID, laid);
+      this.quill.position.y += 0.05 * Math.sin(Math.PI * laid);
+    } else this.quill.position.copy(PEN_LAID);
     this.quill.rotation.set(
-      lerp(0.5, -1.45, laid),
-      0.4 * laid,
-      (-0.45 + Math.sin(t * 9) * 0.05) * writing,
+      lerp(0.5, -Math.PI / 2, laid),
+      0,
+      (-0.45 + Math.sin(t * 9) * 0.05) * (1 - laid),
     );
     if (!this.arm) return;
     if (gone) {
       // His hand stays up, a little lower with every moment.
       this.hand.copy(ALOFT);
       this.hand.y -= 0.03 * smoothstep(t, M.release + 1.5, M.present);
-      this.hand.y += Math.sin(t * 13) * 0.004;
-    } else if (writing > 0) {
-      this.aim.add(PEN_HOLD);
-      this.hand.lerpVectors(this.hand, this.aim, writing);
+      this.hand.y += Math.sin((t - M.release) * 13) * 0.004;
+    } else if (grip < 1) {
+      // Hold the shaft until it is down, then lift the empty hand over to the paper.
+      this.aim.copy(PEN_HOLD).applyQuaternion(this.quill.quaternion).add(this.quill.position);
+      this.aim.y += 0.045 * laid;
+      this.hand.lerp(this.aim, 1 - grip);
+      this.hand.y += 0.09 * Math.sin(Math.PI * grip);
     }
-    armReach(this.arm, this.child.worldToLocal(this.hand), CHILD_ARM);
+    this.arm.reach(this.child.worldToLocal(this.hand));
     this.lightCandle(t);
   }
 
@@ -251,11 +270,9 @@ export class LakesMemory implements MemoryStage {
     const letter = this.letter.root;
     // Snatched away, then carried.
     this.flight.getPoint(u ** 0.85, letter.position);
-    // Far off the ink would only darken the small bright sheet.
-    this.letter.write(LETTER_LINES * (1 - smoothstep(u, 0.2, 0.45)), u < 0.45);
     // One turn over as it leaves him, then it sways with its face to us.
     letter.rotation.set(
-      Math.PI / 2 - 0.12 + Math.PI * 2 * smoothstep(s, 0, 1.6) + Math.sin(s * 3.1) * 0.35,
+      TILT + Math.PI * 2 * smoothstep(s, 0, 1.6) + Math.sin(s * 3.1) * 0.35,
       Math.sin(s * 1.9) * 0.4,
       Math.sin(s * 2.6) * 0.8,
     );
@@ -281,7 +298,7 @@ export class LakesMemory implements MemoryStage {
 
     // From the edge of the desk to the knob.
     this.drawer.knob(this.hand);
-    this.hand.z += 0.03;
+    this.hand.z += 0.043;
     this.hand.lerp(this.aim.copy(DESK_EDGE), 1 - holds);
     // Above the letter, not on it.
     this.drawer.inside.getWorldPosition(this.aim);

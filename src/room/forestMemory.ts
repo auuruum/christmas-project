@@ -128,6 +128,8 @@ export class ForestMemory implements MemoryStage {
       opacity: REFLECTION,
     });
     const figure = kit.compact('Santa');
+    // Turning him towards us also swaps left and right. Undo that swap in the glass.
+    figure.scale.x = -1;
     const depths: THREE.Mesh[] = [];
     figure.traverse((o) => {
       if (!isMesh(o)) return;

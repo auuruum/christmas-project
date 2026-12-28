@@ -103,8 +103,8 @@ export const FINALE: MemoryDef = {
       move: 2.0,
       pose: { position: [-0.35, 1.86, 0.95], target: [0.5, 1.66, -2.4], fov: 42 },
       drift: { position: [-0.33, 1.85, 0.72], target: [0.52, 1.66, -2.4], fov: 42 },
-      portrait: { position: [-0.35, 1.86, 1.4], target: [0.38, 1.62, -2.4], fov: 60 },
-      portraitDrift: { position: [-0.34, 1.85, 1.2], target: [0.4, 1.62, -2.4], fov: 60 },
+      portrait: { position: [-0.25, 1.86, 2.12], target: [0.87, 1.62, -2.4], fov: 77 },
+      portraitDrift: { position: [-0.24, 1.85, 1.94], target: [0.87, 1.62, -2.4], fov: 77 },
     },
     {
       // Out of the dark of the cave, behind him.
@@ -128,29 +128,29 @@ export const FINALE: MemoryDef = {
       // This time it turns.
       at: F.land,
       move: 0,
-      pose: { position: [-3.3, 1.8, 0.4], target: [3.0, 2.7, -6.5], fov: 46 },
-      drift: { position: [-3.2, 1.75, 0.35], target: [3.8, 2.0, -3.4], fov: 46 },
-      portrait: { position: [-3.0, 1.75, 1.0], target: [4.4, 2.4, -4.6], fov: 62 },
-      portraitDrift: { position: [-2.9, 1.7, 0.9], target: [4.4, 1.6, -0.9], fov: 62 },
+      pose: { position: [-3.6, 1.95, 0.5], target: [4.1, 2.4, -5.27], fov: 48 },
+      drift: { position: [-4.65, 2.08, 0.25], target: [4.1, 1.55, 2.22], fov: 57 },
+      portrait: { position: [-4.6, 2.2, -0.5], target: [4.4, 1.9, -3.2], fov: 72 },
+      portraitDrift: { position: [-6.1, 2.75, -1.66], target: [4.4, 1.3, 2.49], fov: 80 },
       stillAtDrift: true,
     },
     {
       // Face to face.
       at: F.meet,
       move: 0,
-      pose: { position: [-0.75, 1.78, -1.95], target: [2.0, 1.32, -0.7], fov: 38 },
-      drift: { position: [-0.6, 1.76, -1.85], target: [2.0, 1.32, -0.7], fov: 38 },
-      portrait: { position: [-1.15, 1.8, -2.25], target: [2.2, 1.18, -0.8], fov: 46 },
-      portraitDrift: { position: [-1.0, 1.78, -2.15], target: [2.2, 1.18, -0.8], fov: 46 },
+      pose: { position: [-0.5, 1.7, -3.08], target: [1.15, 1.3, -1.08], fov: 42 },
+      drift: { position: [-0.43, 1.68, -2.92], target: [1.15, 1.3, -1.08], fov: 42 },
+      portrait: { position: [-1.19, 1.68, -4.65], target: [1.12, 1.21, -1.1], fov: 71 },
+      portraitDrift: { position: [-1.09, 1.66, -4.48], target: [1.12, 1.21, -1.1], fov: 71 },
     },
     {
       // The stool.
       at: F.stool,
       move: 0,
-      pose: { position: [1.35, 1.35, -5.7], target: [1.25, 0.8, -0.6], fov: 38 },
-      drift: { position: [1.3, 1.33, -5.35], target: [1.2, 0.8, -0.6], fov: 38 },
-      portrait: { position: [1.3, 1.4, -6.7], target: [1.25, 0.75, -0.6], fov: 56 },
-      portraitDrift: { position: [1.28, 1.38, -6.3], target: [1.22, 0.75, -0.6], fov: 56 },
+      pose: { position: [2.26, 1.35, -6.08], target: [1.25, 0.8, -0.98], fov: 38 },
+      drift: { position: [2.19, 1.33, -5.73], target: [1.2, 0.8, -0.98], fov: 38 },
+      portrait: { position: [2.4, 1.4, -7.28], target: [1.25, 0.75, -0.98], fov: 56 },
+      portraitDrift: { position: [2.33, 1.38, -7], target: [1.22, 0.75, -0.98], fov: 56 },
     },
     {
       // A table for two, both places taken. Up and away.
@@ -158,7 +158,7 @@ export const FINALE: MemoryDef = {
       move: 0,
       pose: { position: [0.0, 1.5, 3.4], target: [0.6, 1.35, -6], fov: 42 },
       drift: { position: [-0.4, 4.4, 10.5], target: [2.2, 1.6, -10], fov: 42 },
-      portrait: { position: [0.1, 1.5, 5.2], target: [0.7, 1.6, -6], fov: 58 },
+      portrait: { position: [0.1, 1.5, 5.85], target: [0.27, 1.6, -6], fov: 58 },
       portraitDrift: { position: [-0.4, 4.4, 11.5], target: [2.2, 2.2, -10], fov: 56 },
     },
     { at: F.home, move: 0, ...HOME },
