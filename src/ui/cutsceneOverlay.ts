@@ -1,4 +1,5 @@
 import { t, type StringKey } from '../i18n';
+import { Credits } from './credits';
 import { el } from './dom';
 
 /** Part of a subtitle's time spent typing it out; the rest it stands whole. */
@@ -30,7 +31,10 @@ export class CutsceneOverlay {
   private shownLine: StringKey | null = null;
   private onSkip: (() => void) | null = null;
 
-  constructor(parent: HTMLElement) {
+  readonly credits: Credits;
+
+  constructor(parent: HTMLElement, reducedMotion: boolean) {
+    this.credits = new Credits(reducedMotion);
     this.root.hidden = true;
     const top = el('div', 'cutscene-bar cutscene-bar-top');
     const bottom = el('div', 'cutscene-bar cutscene-bar-bottom');
@@ -59,7 +63,16 @@ export class CutsceneOverlay {
     this.skipButton.addEventListener('keydown', (e) => {
       if (e.repeat) e.preventDefault();
     });
-    this.root.append(this.black, top, bottom, this.note, line, this.live, this.skipButton);
+    this.root.append(
+      this.black,
+      this.credits.root,
+      top,
+      bottom,
+      this.note,
+      line,
+      this.live,
+      this.skipButton,
+    );
     parent.append(this.root);
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !e.repeat && !this.root.hidden) {
@@ -89,6 +102,7 @@ export class CutsceneOverlay {
   }
 
   hide(): void {
+    this.credits.hide();
     this.onSkip = null;
     this.root.hidden = true;
     this.root.classList.remove('playing');

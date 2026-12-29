@@ -231,6 +231,9 @@ function boot(app: HTMLElement): void {
     const pending = startWhenLoaded;
     startWhenLoaded = null;
     pending?.();
+    if (import.meta.env.DEV && (params.has('credits') || params.has('finalas'))) {
+      replayMemory(MEMORIES.indexOf(FINALE));
+    }
   };
   room
     .load(modelUrl('room.glb'), models)
@@ -246,7 +249,8 @@ function boot(app: HTMLElement): void {
   /** Index of a memory watched again from „Istorija“; null = the globe just finished. */
   let memoryReplay: number | null = null;
   let memoryScene: CutscenePlayer<MemoryCue> | null = null;
-  const cutsceneOverlay = new CutsceneOverlay(app);
+  const cutsceneOverlay = new CutsceneOverlay(app, reducedMotion);
+  const credits = cutsceneOverlay.credits;
   let prologue: CutscenePlayer<PrologueCue> | null = null;
   /** The globe the prologue leads into; null = it was watched from „Istorija“. */
   let prologueThen: number | null = null;
@@ -385,6 +389,9 @@ function boot(app: HTMLElement): void {
     );
     room.startMemory(next, reducedMotion);
     memoryScene = new CutscenePlayer(next.cutscene, reducedMotion);
+    if (import.meta.env.DEV && params.has('credits') && next === FINALE) {
+      memoryScene.seek(next.cutscene.duration - 0.5);
+    }
     canvas.style.cursor = '';
     cutsceneOverlay.show(memoryScene.blackout(), () => {
       finishMemory(true);
@@ -395,10 +402,10 @@ function boot(app: HTMLElement): void {
     if (!memoryScene || states.current !== 'Memory') return;
     memoryScene = null;
     memoryReplay = null;
+    if (!credits.open) roomSound.endMemory(skipped);
     cutsceneOverlay.hide();
     // Skipped, it may be in the past's own coordinates: straight back to the room shot.
     room.endMemory(!skipped && !reducedMotion);
-    roomSound.endMemory(skipped);
     states.go('Menu');
   };
 
@@ -739,8 +746,15 @@ function boot(app: HTMLElement): void {
           memoryReplay = null;
           states.go('Menu');
         }
-        if (memoryScene?.done) finishMemory(false);
-        if (memoryScene) {
+        if (credits.open) {
+          if (credits.update(frameDt)) finishMemory(false);
+        } else if (memoryScene?.done) {
+          // Keep the finale's last frame under the credits, but let the room sound return.
+          if (memoryScene.def === FINALE.cutscene) {
+            roomSound.endMemory(false);
+            credits.show();
+          } else finishMemory(false);
+        } else if (memoryScene) {
           for (const cue of memoryScene.advance(frameDt)) roomSound.memory(cue);
           room.updateMemory(memoryScene.time);
           room.setCutsceneCamera(memoryScene.camera(room.aspect, cutsceneFrame));
@@ -807,6 +821,10 @@ function boot(app: HTMLElement): void {
       },
       seekMemory: (time) => {
         if (!memoryScene) return;
+        if (credits.open) {
+          credits.seek(time - memoryScene.def.duration);
+          return;
+        }
         for (const cue of memoryScene.seek(time)) roomSound.memory(cue);
       },
       get roomReady() {

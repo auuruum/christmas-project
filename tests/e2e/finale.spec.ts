@@ -28,6 +28,21 @@ test('the finale plays through the past, the study and the mountain to the room'
     expect(info?.triangles).toBeLessThanOrEqual(300_000);
   }
   await seek(page, 57.5);
+  const credits = page.locator('.credits');
+  await expect(credits).toBeVisible();
+  await seek(page, 66);
+  for (const [name, login] of [
+    ['auuruum', 'auuruum'],
+    ['Procrastinator', 'crastinator'],
+  ] as const) {
+    const link = credits.getByRole('link', { name });
+    await expect(link).toBeInViewport({ ratio: 1 });
+    await expect(link).toHaveAttribute('href', 'https://github.com/' + login);
+    await expect(link).toHaveAttribute('target', '_blank');
+  }
+  await expect(credits).toContainText('Klampios pusnys');
+  await expect(credits).toContainText('Ačiū, kad žaidei!');
+  await seek(page, 180);
   await page.waitForFunction(() => window.__game?.state === 'Menu');
   await expect(page.locator('.cutscene')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Žaisti' })).toBeVisible();
@@ -85,6 +100,8 @@ test('the first time, the star waits for the finale; then the room keeps it whol
   expect(before?.star).toBeLessThan(1);
   expect(before?.hour).toBe(23);
   await seek(page, 57.5);
+  await expect(page.locator('.credits')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.waitForFunction(() => window.__game?.state === 'Menu');
   expect(await page.evaluate(() => window.__game?.roomNight())).toEqual({ star: 1, hour: 24 });
 });
@@ -95,6 +112,15 @@ test('with reduced motion the finale still plays to its end', async ({ page }) =
   await seek(page, 46);
   await expect(line(page)).toContainText('Man tas pats');
   await seek(page, 57.5);
+  const credits = page.locator('.credits');
+  await expect(credits).toBeFocused();
+  await expect(credits.locator('.credits-roll')).toHaveCSS('transform', 'none');
+  await page.keyboard.press('End');
+  await expect(credits.getByText('Ačiū, kad žaidei!')).toBeInViewport();
+  await expect
+    .poll(() => credits.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+    .toBeLessThanOrEqual(1);
+  await seek(page, 180);
   await page.waitForFunction(() => window.__game?.state === 'Menu');
   expect(errors).toEqual([]);
 });

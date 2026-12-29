@@ -18,6 +18,9 @@ mygtuku „Praleisti“ arba Esc). Matytas scenas galima peržiūrėti meniu ski
 Pirmą kartą įveikus kiekvieną iš pirmųjų trijų gaublių, kat-scena parodo prisiminimą iš laikų prieš
 50 metų.
 Įveikus Grinčo olą, finalas užbaigia istoriją: žvaigždė vėl susideda, o Grinčas pasirodo visas.
+Po finalo rodomi titrai su kūrėjų „GitHub“ nuorodomis ir Grinčo trukdžių sąrašu.
+Jei įjungtas sumažintas judesys, titrus slink pats. Pasiekus pabaigą žaidimas grįžta į meniu.
+Anksčiau grįši paspaudęs „Praleisti“ arba Esc.
 
 ## Paleidimas
 
