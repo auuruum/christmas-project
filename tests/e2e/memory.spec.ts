@@ -182,3 +182,19 @@ test('with reduced motion memory II still plays to its end', async ({ page }) =>
   await page.waitForFunction(() => window.__game?.state === 'Menu');
   expect(errors).toEqual([]);
 });
+
+test('replays use the night of each memory and leave the completed save alone', async ({
+  page,
+}) => {
+  test.slow();
+  await openRoom(page, 4);
+  const night = () => page.evaluate(() => window.__game?.roomNight());
+  for (const globe of [1, 2, 3]) {
+    await playMemory(page, globe);
+    await seek(page, globe === 3 ? 25 : 19);
+    await expect.poll(night).toEqual({ star: globe / 4, hour: 20 + globe });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.__game?.state === 'Menu');
+    expect(await night()).toEqual({ star: 1, hour: 24 });
+  }
+});

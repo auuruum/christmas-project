@@ -69,6 +69,8 @@ export class OldGlobe {
     this.glass.uDim.value = 0.4 * (1 - k);
     this.halo.material.opacity = k * 0.26;
     this.halo.visible = k > 0;
+    // Only the inner shell has to disappear when the globe sleeps.
+    this.glass.uFade.value = k;
     this.farShell.visible = k > 0;
     this.light.position.copy(this.lightPlace);
     this.light.intensity = k * 0.22;

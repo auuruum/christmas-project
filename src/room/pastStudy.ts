@@ -44,8 +44,9 @@ const LETTER: readonly LetterMark[] = [
 /** How it leans in the drawer, a corner over the front; from the middle of the drawer's floor. */
 const IN_DRAWER = new THREE.Vector3(-0.08, 0.055, 0.04);
 const LEANING = -0.7;
-/** Where his hands hold it, on the letter: the right one, and the left mirrored. */
-const GRIP = new THREE.Vector3(0.15, 0.02, 0.09);
+/** Mitten centres in paper coordinates. Their inside edges grip the two lower corners. */
+const RIGHT_GRIP = new THREE.Vector3(0.223, 0.102, 0.11);
+const LEFT_GRIP = new THREE.Vector3(-0.234, 0.111, 0.11);
 
 /**
  * Santa's study fifty years ago, by one candle: the letter comes in at the open window, he reads
@@ -128,14 +129,20 @@ export class PastStudy implements MemoryPlace {
     );
     if (dropped > 0) {
       this.drawer.root.updateMatrixWorld(true);
+      // As the drawer closes, its lip presses the sheet down under the desktop.
+      const close = smoothstep(t, B.shut, B.closed);
       this.drawer.inside.localToWorld(point.copy(IN_DRAWER));
+      point.y -= 0.02 * close;
       this.letter.position.lerp(point, dropped);
-      this.letter.rotation.x = lerp(this.letter.rotation.x, LEANING, dropped);
+      this.letter.rotation.x = lerp(this.letter.rotation.x, LEANING + 0.4 * close, dropped);
     }
     this.letter.updateMatrixWorld(true);
     this.letter.visible = t < B.closed;
     // One corner of it stays over the drawer's edge.
-    this.corner.visible = t >= B.dropped - 0.1;
+    const fold = smoothstep(t, B.dropped - 0.23, B.dropped + 0.12);
+    this.corner.visible = fold > 0;
+    this.corner.scale.set(1, fold, fold);
+    this.corner.rotation.x = -0.8 * (1 - fold);
   }
 
   private moveSanta(t: number): void {
@@ -163,24 +170,28 @@ export class PastStudy implements MemoryPlace {
     this.santa.pose(lean + breath, bow, look);
 
     // The left hand picks the letter up, the right one takes it over and has it to the drawer.
-    this.letter.localToWorld(hand.copy(GRIP));
+    this.letter.localToWorld(hand.copy(RIGHT_GRIP));
     const holding = smoothstep(t, B.take, B.read) * (1 - smoothstep(t, B.dropped, B.shut + 0.4));
+    hand.y += 0.07 * Math.sin(Math.PI * holding) * (1 - back);
     this.santa.reach('right', hand, holding);
 
     // The left one then goes over the map and stops where it is empty.
     mapRoute(smoothstep(t, B.trace, B.stop), hand).add(MAP);
-    hand.y += 0.055;
+    hand.y += 0.193;
     hand.z += 0.09;
-    this.letter.localToWorld(point.set(-GRIP.x, GRIP.y, GRIP.z));
-    hand.lerp(point, 1 - smoothstep(t, B.lower, B.trace));
+    this.letter.localToWorld(point.copy(LEFT_GRIP));
+    point.y += (0.015 + 0.18 * Math.sin(Math.PI * taking)) * (1 - smoothstep(t, B.take, B.read));
+    const toMap = smoothstep(t, B.lower, B.trace);
+    hand.lerp(point, 1 - toMap);
+    hand.x -= 0.1 * Math.sin(Math.PI * toMap);
     this.drawer.knob(point);
     point.y += 0.02;
-    point.z += 0.05;
+    point.z += 0.06;
     const toKnob = smoothstep(t, B.leave, B.open);
     hand.lerp(point, toKnob);
     // Off the paper in an arc, not through the desk's edge.
     hand.y += Math.sin(toKnob * Math.PI) * 0.16;
-    hand.z += Math.sin(toKnob * Math.PI) * 0.1;
+    hand.z += Math.sin(toKnob * Math.PI) * 0.23;
     this.santa.reach('left', hand, taking * (1 - smoothstep(t, B.closed + 0.1, B.present)));
   }
 }

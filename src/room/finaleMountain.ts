@@ -58,7 +58,8 @@ function furnish(kit: Kit, scene: THREE.Scene, rng: Rng, faded: boolean): Finale
   land.name = 'Finale_Land';
   const put = (name: string, x: number, y: number, z: number, scale: number, turn = 0) =>
     land.add(placed(kit, name, x, y, z, scale, turn));
-  put('Mountain_Terrace', 0, SNOW, 0, 1, Math.PI);
+  // Leave snow under the full length of the runners as well as the front pair of deer.
+  put('Mountain_Terrace', 0, SNOW, 0, 1.14, Math.PI);
   put('Cave_Mouth', CAVE.x, 0, CAVE.z, 1, CAVE_TURN);
   put('Summit_Crown', -9.5, -2.5, 6.5, 2.2, 0.4);
   put('Summit_Crown', -10.5, -7, -4, 2.4, 2.1);

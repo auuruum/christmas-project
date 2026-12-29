@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { hingeAt, isMesh, type Kit } from '../render/kit';
+import { Jointed, type Joint } from './jointed';
 
 const { lerp } = THREE.MathUtils;
 
@@ -46,9 +47,11 @@ interface Arm {
  */
 export class GrinchFigure {
   readonly root = new THREE.Group();
-  /** Everything above the feet; the bow of his back turns it. */
+  /** The head and arms follow the top of the spine. */
   private readonly trunk = new THREE.Group();
   private readonly stand: THREE.Group;
+  private readonly waist: Joint = { from: 0.38, to: 0.68, at: HIP.stand, angle: 0 };
+  private readonly body: Jointed;
   private readonly sit: THREE.Group;
   private readonly head = new THREE.Group();
   private readonly gaze: THREE.Object3D[] = [];
@@ -63,6 +66,7 @@ export class GrinchFigure {
 
   constructor(kit: Kit) {
     this.stand = kit.compact('Grinch_Stand');
+    this.body = new Jointed(this.stand, [this.waist]);
     this.sit = kit.compact('Grinch_Sit');
     const hinges = {
       Lid: EYE,
@@ -81,7 +85,11 @@ export class GrinchFigure {
         const part = head.getObjectByName(`Grinch_${kind}_${tag}`);
         const at = hinges[kind].clone();
         at.x *= sign;
-        if (part) this.face[kind].push(hingeAt(part, at));
+        if (!part) continue;
+        const hinge = hingeAt(part, at);
+        // The flats between the lid's twelve ribs must clear even the raised glints.
+        if (kind === 'Lid') hinge.scale.setScalar(1.11);
+        this.face[kind].push(hinge);
       }
     }
     for (const name of eyes) {
@@ -102,8 +110,8 @@ export class GrinchFigure {
       return { upper, fore, sign };
     };
     this.arms = { left: arm(1), right: arm(-1) };
-    this.trunk.add(this.stand, this.sit, this.head);
-    this.root.add(this.trunk);
+    this.trunk.add(this.sit, this.head);
+    this.root.add(this.stand, this.trunk);
     this.seat(false);
   }
 
@@ -117,6 +125,13 @@ export class GrinchFigure {
 
   /** Bends him forward by `lean`; the head nods by `nod` and turns to his left by `turn`. */
   pose(lean: number, nod: number, turn: number): void {
+    // Bend about the hips. The feet stay planted as he reaches for the stool.
+    if (this.stand.visible && this.waist.angle !== lean) {
+      this.waist.angle = lean;
+      this.body.update();
+    }
+    const pivot = this.stand.visible ? this.waist.at : 0;
+    this.trunk.position.set(0, pivot * (1 - Math.cos(lean)), -pivot * Math.sin(lean));
     this.trunk.rotation.x = lean;
     this.head.rotation.set(nod, turn, 0, 'YXZ');
     this.root.updateMatrixWorld(true);

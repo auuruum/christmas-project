@@ -49,12 +49,11 @@ export class ChildLetter {
     if (this.seal) this.seal.visible = sealed;
   }
 
-  /** Where the pen is after `written` lines, in the world. */
-  pen(written: number, out: THREE.Vector3): THREE.Vector3 {
-    const i = Math.min(this.lines.length - 1, Math.floor(written));
+  /** A point along one stroke, in the world. The end of a line and start of the next are distinct. */
+  pen(i: number, progress: number, out: THREE.Vector3): THREE.Vector3 {
     const line = this.lines[i];
     if (!line) return this.root.getWorldPosition(out);
-    out.copy(line.at).addScaledVector(line.half, 2 * Math.min(1, written - i) - 1);
+    out.copy(line.at).addScaledVector(line.half, 2 * progress - 1);
     return (line.node.parent ?? this.root).localToWorld(out);
   }
 }

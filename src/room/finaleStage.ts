@@ -6,7 +6,7 @@ import { disposeTree } from '../render/dispose';
 import { glowSprite } from '../render/glow';
 import type { Kit } from '../render/kit';
 import { PALETTE } from '../render/palette';
-import { armReach } from './armReach';
+import { ChildArm } from './childArm';
 import { CLOCK_START_HOUR } from './clock';
 import {
   CAVE,
@@ -33,15 +33,13 @@ const SEAT_TOP = 0.46;
 const HIS_STOOL = v(-0.98, 0, 0.1);
 const GUEST_STOOL = v(0.98, 0, 0.1);
 const CHILD_SHOULDER = v(-0.13, 0.53, 0);
-/** From the shoulder to the hand (Child_Lantern_Arm in art/blender/kit.py). */
-const CHILD_ARM = 0.32;
 const LANTERN_HOME = v(-0.52, TABLE_TOP + 0.01, 0.02);
 /** The lantern's ring when he holds it up. */
-const LANTERN_UP = v(-0.68, 1.31, -0.12);
-const LANTERN_SUNK = v(-0.62, 1.0, -0.06);
+const LANTERN_UP = v(-0.68, 1.27, -0.09);
+const LANTERN_SUNK = v(-0.56, TABLE_TOP + Lantern.RING + 0.006, -0.06);
 
 /** The sleigh of fifty years ago, far out over the valley: past the star, never nearer. */
-const FLYPAST = [v(-9, 4.3, -44), v(37, 13.1, -44)] as const;
+const PASS_STAR = (F.sleighIn + F.sleighOut) / 2;
 const SHARDS = 12;
 
 /** Santa at the study's window. */
@@ -51,13 +49,15 @@ const AT_WINDOW = v(0.66, 0.12, -1.3);
 const GRINCH_AT_MOUTH = CAVE.clone()
   .addScaledVector(OUT, 0.9)
   .add(v(-0.42, 0, -0.15));
-const GRINCH_MEETS = v(0.28, 0, -0.9);
-const SANTA_MEETS = v(2.3, 0, -0.75);
+// Stand clear of the tablecloth, including the arm on the far side of the cape.
+const MEETING_Z = -1.1;
+const GRINCH_MEETS = v(0.25, 0, MEETING_Z);
+const SANTA_MEETS = v(2.3, 0, MEETING_Z - 0.03);
 /** The second stool, before and after he pushes it over. */
-const STOOL_KEPT = v(0.86, 0, -0.78);
-const STOOL_GIVEN = v(1.5, 0, -0.76);
-const LAND_AT = v(4.4, 0, -0.6);
-const LAND_FACING = -0.35;
+const STOOL_KEPT = v(0.94, 0, MEETING_Z - 0.47);
+const STOOL_GIVEN = v(1.35, 0, MEETING_Z - 0.47);
+const LAND_AT = v(4.4, 0, -0.28);
+const LAND_FACING = 0.025;
 
 const TIRED: GrinchFace = { eyes: 0, brows: 0, ears: 0, mouth: 0, lookX: 0, lookY: 0 };
 
@@ -118,7 +118,7 @@ function cameras(from: number, until: number): THREE.Vector3[] {
 class ThenOnMountain {
   readonly mountain: FinaleMountain;
   private readonly child: THREE.Group;
-  private readonly arm: THREE.Group;
+  private readonly arm: ChildArm;
   private readonly sleigh: Sleigh;
   private readonly ring = new THREE.Vector3();
   private readonly hand = new THREE.Vector3();
@@ -129,9 +129,10 @@ class ThenOnMountain {
     his.position.copy(HIS_STOOL);
     guest.position.copy(GUEST_STOOL);
     this.child = kit.compact('Child_Stand');
-    this.arm = kit.compact('Child_Lantern_Arm');
-    this.arm.position.copy(CHILD_SHOULDER);
-    this.child.add(this.arm);
+    const arm = kit.compact('Child_Lantern_Arm');
+    arm.position.copy(CHILD_SHOULDER);
+    this.child.add(arm);
+    this.arm = new ChildArm(arm);
     this.child.position.copy(HIS_STOOL).setY(SEAT_TOP);
     this.sleigh = new Sleigh(kit);
     this.sleigh.silhouette(0x1d130a);
@@ -143,10 +144,12 @@ class ThenOnMountain {
     const { star, snow, lantern } = this.mountain;
     star.shimmer(t);
     snow.update(t);
-    const fly = (t - F.sleighIn) / (F.sleighOut - F.sleighIn);
-    this.sleigh.root.visible = fly > 0 && fly < 1;
-    this.sleigh.root.position.lerpVectors(FLYPAST[0], FLYPAST[1], fly);
-    this.sleigh.root.rotation.set(0, Math.PI / 2, 0.19, 'ZYX');
+    // Keep flying beyond both edges of even a wide shot. Follow the tangent
+    // of the path, with the original speed and climb as they pass the star.
+    const dt = t - PASS_STAR;
+    this.sleigh.root.position.set(13 + 10 * dt + dt ** 3, 8.6 + 1.9 * dt, -44);
+    const pitch = Math.atan2(1.9, 10 + 3 * dt * dt);
+    this.sleigh.root.rotation.set(0, Math.PI / 2, pitch, 'ZYX');
     this.sleigh.run(t, 1);
 
     const take = phase(t, F.take, F.lift);
@@ -157,9 +160,9 @@ class ThenOnMountain {
     this.ring.y += Lantern.RING;
     this.ring.lerp(LANTERN_UP, up).lerp(LANTERN_SUNK, sink);
     this.ring.x += wave;
-    lantern.root.position.copy(this.ring);
-    lantern.root.position.y -= Lantern.RING;
     lantern.root.rotation.z = -wave * 2;
+    lantern.root.position.copy(this.ring);
+    lantern.root.translateY(-Lantern.RING);
     lantern.burn(1 - phase(t, F.out, F.out + 0.35), t);
 
     // He looks along the valley; his eyes follow the sleigh, and then he looks at nothing.
@@ -169,7 +172,7 @@ class ThenOnMountain {
     // Hanging by his side until he takes the lantern by its ring.
     const side = this.hand.set(-0.22, 0.28, 0.03);
     const hold = this.child.worldToLocal(this.ring.clone());
-    armReach(this.arm, side.lerp(hold, take), CHILD_ARM);
+    this.arm.reach(side.lerp(hold, take));
   }
 }
 
@@ -276,6 +279,7 @@ class StarInStudy {
     this.letter.position.copy(palm);
     this.letter.position.y += 0.07;
     this.letter.rotation.set(1.05, root.rotation.y, 0, 'YXZ');
+    this.letter.translateY(0.027);
     this.santa.reach('right', palm, 0);
   }
 
@@ -296,6 +300,7 @@ class NowOnMountain {
   /** The star's light on whoever stands in it; dark until the beam has climbed. */
   private readonly starlight = new THREE.DirectionalLight(0xffe0a6, 0);
   private readonly beam = new THREE.Vector3();
+  private readonly contact = new THREE.Vector3();
   private readonly at = new THREE.Vector3();
 
   constructor(kit: Kit) {
@@ -374,12 +379,12 @@ class NowOnMountain {
       lerp(-30, LAND_AT.z, down),
     );
     root.rotation.set(
-      lerp(0.22, 0, phase(k, 0.55, 0.95)),
+      lerp(0.22, 0, phase(k, 0.25, 0.49)),
       lerp(-0.1, LAND_FACING, phase(k, 0.3, 1)),
       0,
       'YXZ',
     );
-    this.sleigh.run(t, 1 - phase(t, F.landed - 0.8, F.landed));
+    this.sleigh.run(t, 1 - phase(k, 0.53, 0.76));
   }
 
   /** From the dark: a shape, a hand against the light, a face. */
@@ -437,16 +442,15 @@ class NowOnMountain {
     const palm = s.root.localToWorld(this.at.set(-0.1, 1.13, 0.52));
     s.reach('right', palm, 1);
     this.letter.position.copy(palm);
-    this.letter.position.y += 0.075;
+    this.letter.position.y += 0.068;
     this.letter.rotation.set(0.5, s.root.rotation.y, 0, 'YXZ');
     s.reach('left', palm, 0);
 
     // He looks at the letter, then past it, at the stool.
     g.seat(false);
     g.root.position.copy(GRINCH_MEETS);
-    g.root.position.x += 0.22 * push;
-    g.root.rotation.y = Math.PI / 2 + 0.28;
-    g.pose(0.03 + 0.36 * bend, 0.02 + 0.2 * bend - 0.36 * softer, 0.26 - 0.3 * softer * (1 - bend));
+    g.root.rotation.y = Math.PI / 2;
+    g.pose(0.03 + 0.5 * bend, 0.02 + 0.15 * bend - 0.36 * softer, 0.28 * bend);
     g.express({
       eyes: 0.5 - 0.35 * bend + 0.2 * softer,
       brows: 0.75 + 0.25 * softer,
@@ -455,12 +459,17 @@ class NowOnMountain {
       lookX: 0,
       lookY: -0.4 + 0.7 * softer,
     });
-    g.rest('right', new THREE.Vector3(0.36, 0.55, 0.05));
-    const side = g.root.localToWorld(new THREE.Vector3(0.36, 0.55, 0.1));
-    const seat = this.at.copy(guest.position);
-    seat.x -= 0.17;
-    seat.y = SEAT_TOP + 0.05;
-    g.reach('left', side.lerp(seat, bend), undefined, DOWN);
+    g.rest('right', this.at.set(0.46, 0.55, 0.22));
+    // Push the near rim with the fingers. The elbow stays outside the cape,
+    // and the hand lifts clear of the seat on its way back.
+    const side = g.root.localToWorld(this.at.set(0.49, 0.56, 0.18));
+    const seat = this.contact.copy(guest.position);
+    // The wrist trails farther behind the edge as the fingers turn from vertical to diagonal.
+    seat.x -= lerp(0.262, 0.359, push) + 0.017 * Math.sin(Math.PI * push);
+    seat.y = SEAT_TOP + 0.12;
+    side.lerp(seat, bend);
+    side.y += 0.12 * Math.sin(Math.PI * bend);
+    g.reach('left', side, RAISED, TO_RIM);
   }
 
   private atTheTable(t: number): void {
@@ -472,8 +481,8 @@ class NowOnMountain {
     const look = phase(t, F.table + 1.2, F.table + 2.4);
     g.pose(0.05, -0.06 - 0.06 * look, 0.55 * look + Math.sin(t * 0.9) * 0.02);
     g.express({ ...TIRED, eyes: 0.35, brows: 0.8, ears: 0.85, mouth: 1 });
-    g.reach('right', this.at.set(-0.5, TABLE_TOP + 0.06, 0.26), undefined, DOWN);
-    g.reach('left', this.at.set(-0.5, TABLE_TOP + 0.06, -0.2), undefined, DOWN);
+    g.reach('right', this.at.set(-0.5, TABLE_TOP + 0.173, 0.29), undefined, DOWN);
+    g.reach('left', this.at.set(-0.5, TABLE_TOP + 0.156, -0.21), undefined, DOWN);
     // Sitting, his long coat hides the stool and goes on under the snow.
     s.root.position.copy(GUEST_STOOL).setY(-0.5);
     s.root.rotation.y = -Math.PI / 2;
@@ -487,4 +496,5 @@ class NowOnMountain {
 
 const RAISED = new THREE.Vector3(0.9, -0.3, 0.2);
 const TO_FACE = new THREE.Vector3(0, 0, -1);
+const TO_RIM = new THREE.Vector3(0, 0, 1);
 const DOWN = new THREE.Vector3(0, -1, 0.2);

@@ -92,3 +92,56 @@ it("the star's pool of light lies above all the snow it falls on", () => {
   }
   expect(light.y - top).toBeGreaterThan(0.05);
 });
+
+it('lifts the nib between lines, rests it clear of the candle and keeps the ink in flight', () => {
+  const { stage } = staged();
+  const scene = stage.places[0]?.scene;
+  if (!scene) throw new Error('no ledge');
+  const quill = named(scene, 'Quill');
+  const arm = named(scene, 'Child_Arm_hinge');
+  const seal = named(scene, 'Letter_Seal');
+  const ink = [1, 2, 3, 4].map((i) => named(scene, `Letter_Line_${i}`));
+  const previous = new THREE.Vector3();
+  stage.update(M.past);
+  previous.copy(quill.position);
+  let returns = 0;
+  let movingLeft = false;
+  for (let t: number = M.past; t < M.lift; t += 1 / 60) {
+    stage.update(t);
+    expect(quill.position.distanceTo(previous)).toBeLessThan(0.035);
+    const left = quill.position.x < previous.x - 0.001;
+    if (left && !movingLeft) returns++;
+    movingLeft = left;
+    previous.copy(quill.position);
+    expect(arm.scale.y).toBe(1);
+    expect(seal.visible).toBe(true);
+  }
+  expect(returns).toBe(3);
+  stage.update(M.lift);
+  const laid = quill.position.clone();
+  const widths = ink.map((o) => o.scale.x);
+  const wax = new THREE.Box3().setFromObject(named(scene, 'Candle_Stub'), true);
+  expect(wax.intersectsBox(new THREE.Box3().setFromObject(quill, true))).toBe(false);
+  for (const t of [M.lifted, M.release, 14, 15, M.far]) {
+    stage.update(t);
+    expect(quill.position.equals(laid)).toBe(true);
+    expect(ink.map((o) => o.scale.x)).toEqual(widths);
+    expect([...ink, seal].every((o) => o.visible)).toBe(true);
+  }
+});
+
+it('fades only the inner shell as the old globe goes dark', () => {
+  const { oldGlobe } = staged();
+  const shells: THREE.ShaderMaterial[] = [];
+  oldGlobe.root.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material instanceof THREE.ShaderMaterial)
+      shells.push(o.material);
+  });
+  const fade = (side: THREE.Side) =>
+    shells.find((m) => m.side === side)?.uniforms['uFade']?.value as number;
+  for (const k of [1, 0.5, 0.001, 0]) {
+    oldGlobe.wake(k);
+    expect(fade(THREE.BackSide)).toBeCloseTo(k, 5);
+    expect(fade(THREE.FrontSide)).toBe(1);
+  }
+});
