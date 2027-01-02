@@ -1086,18 +1086,26 @@
 
 /* Small phones in landscape: no room in the middle, so everything starts right of the scraps. */
 @media (max-width: 700px) and (max-height: 500px) {
-  .hud-indicators {
-    left: calc(max(0.75rem, env(safe-area-inset-left)) + 14rem);
-    right: calc(max(0.75rem, env(safe-area-inset-right)) + 10rem);
+  .hud-indicators,
+  .hud-toasts {
+    /* Clear the rotated quest scrap even when a third tag starts a new row. */
+    left: calc(max(0.75rem, env(safe-area-inset-left)) + max(14rem, 36vw + 0.6rem));
+    right: max(0.75rem, env(safe-area-inset-right));
     width: auto;
     max-width: none;
     transform: none;
   }
 
-  .hud-toasts {
-    left: calc(max(0.75rem, env(safe-area-inset-left)) + 14rem);
-    right: max(0.75rem, env(safe-area-inset-right));
-    width: auto;
-    transform: none;
+  .hud-indicators {
+    right: calc(max(0.75rem, env(safe-area-inset-right)) + 11rem);
+  }
+
+  /* A wider system font must wrap inside the gap, not spill over the stamps. */
+  .hud-indicator {
+    max-width: 100%;
+    padding-inline: 0.4rem;
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
   }
 }

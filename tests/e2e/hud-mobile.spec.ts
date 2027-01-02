@@ -44,11 +44,15 @@ for (const viewport of [
     });
     await expect(page.locator('.hud-toast').last()).toBeVisible();
 
-    const tags = '.hud-indicator';
-    expect(await overlaps(page, tags, '.hud-vitals, .hud-quest, .hud-toast, .hud-sigil')).toEqual(
-      [],
-    );
+    const neighbors = '.hud-vitals, .hud-quest, .hud-toast, .hud-curses-toggle';
+    expect(await overlaps(page, '.hud-indicator', neighbors)).toEqual([]);
     expect(await overlaps(page, '.hud-toast', '.hud-vitals, .hud-quest')).toEqual([]);
+
+    // Reproduce wider glyph metrics without depending on the runner's installed fonts.
+    if (viewport.width === 640) {
+      await page.addStyleTag({ content: '.hud-indicators { letter-spacing: 0.06em; }' });
+      expect(await overlaps(page, '.hud-indicator', neighbors)).toEqual([]);
+    }
   });
 }
 
